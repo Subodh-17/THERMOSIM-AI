@@ -5,6 +5,11 @@
 **Status:** Complete (`16 passed in 10.28s` inside project-local Python 3.11 `.venv`)  
 **Summary:** Initialized Git, created Python 3.11 `.venv` with verified CUDA `torch 2.14.0+cu130` on `NVIDIA GeForce RTX 5070 Laptop GPU`, implemented `thermosim.physics` and `thermosim.reference`, verified $O(\Delta x^2 + \Delta t^2)$ MMS convergence (`1.95`–`2.04`) and First-Law Simpson energy conservation.
 
+## Completed: TASK 003.5 — Independent Scientific and Reproducibility Audit
+
+**Status:** Complete (**PASS**, `20 passed in 11.35s`; `19 passed` portable `-m "not hardware"`; clean-venv lockfile `33` packages resolved in `1.47s`)  
+**Reports:** `reports/TASK_003_5_INDEPENDENT_AUDIT.md`, `reports/TASK_003_5_SCIENTIFIC_VERIFICATION.md`, `reports/TASK_003_5_REPRODUCIBILITY_REPORT.md`
+
 ---
 
 ## Next Task (Pending Separate Project-Owner Approval): TASK 004 — Core PyTorch PINN & Parallel Benchmarking

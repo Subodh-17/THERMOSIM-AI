@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import math
 import sys
 
+import numpy as np
 import pytest
 import torch
 from pydantic import ValidationError
@@ -11,33 +13,85 @@ from pydantic import ValidationError
 from thermosim.physics import (
     BoundaryCondition,
     MaterialProperties,
+    ProblemSpec,
     get_canonical_case,
     list_canonical_cases,
 )
+from thermosim.physics.cases import CARBON_STEEL
 
 
-def test_python_311_and_cuda_rtx_5070() -> None:
-    """Verify project runs on Python 3.11 with CUDA-capable PyTorch and TF32 off."""
+def test_python_311_and_tf32_policy() -> None:
+    """Verify Python 3.11 and TF32 disablement (CUDA checked when available)."""
     assert sys.version_info[:2] == (3, 11)
+    if torch.cuda.is_available():
+        torch.backends.cuda.matmul.allow_tf32 = False
+        torch.backends.cudnn.allow_tf32 = False
+        torch.set_float32_matmul_precision("highest")
+        assert torch.backends.cuda.matmul.allow_tf32 is False
+        assert torch.get_float32_matmul_precision() == "highest"
+
+
+@pytest.mark.hardware
+def test_cuda_rtx_5070_hardware() -> None:
+    """Verify local NVIDIA GeForce RTX 5070 Laptop GPU availability."""
     assert torch.cuda.is_available(), "CUDA must be available on RTX 5070 Laptop GPU"
     assert "RTX 5070" in torch.cuda.get_device_name(0)
-    torch.backends.cuda.matmul.allow_tf32 = False
-    torch.backends.cudnn.allow_tf32 = False
-    torch.set_float32_matmul_precision("highest")
-    assert torch.backends.cuda.matmul.allow_tf32 is False
-    assert torch.get_float32_matmul_precision() == "highest"
 
 
 def test_material_and_bc_validation() -> None:
-    """Verify invalid physical parameters raise Pydantic ValidationError."""
+    """Verify invalid, NaN/Inf, or partial physical parameters raise errors."""
     with pytest.raises(ValidationError):
         MaterialProperties(name="BadK", k=-1.0, rho=1000.0, cp=500.0)
+    with pytest.raises(ValidationError):
+        MaterialProperties(name="NaNK", k=math.nan, rho=1000.0, cp=500.0)
     with pytest.raises(ValidationError):
         MaterialProperties(name="ZeroRho", k=10.0, rho=0.0, cp=500.0)
     with pytest.raises(ValidationError):
         BoundaryCondition(kind="robin", h=-5.0, t_inf=300.0)
     with pytest.raises(ValidationError):
         BoundaryCondition(kind="dirichlet")
+    with pytest.raises(ValidationError):
+        ProblemSpec(
+            case_id="BadOverride",
+            description="Partial scaling override",
+            dimension=1,
+            Lx=0.2,
+            t_max=10.0,
+            material=CARBON_STEEL,
+            ic_fn=lambda x: 300.0,
+            bcs={
+                "left": BoundaryCondition(kind="dirichlet", value=300.0),
+                "right": BoundaryCondition(kind="dirichlet", value=300.0),
+            },
+            t_ref_override=300.0,
+        )
+
+
+def test_compute_scaling_captures_time_varying_source() -> None:
+    """Verify compute_scaling probes q'''(x, t) across t > 0, not only t = 0."""
+    prob = ProblemSpec(
+        case_id="DelayedSource",
+        description="Source starts at 0 at t=0 and peaks at t_max/2",
+        dimension=1,
+        Lx=0.5,
+        t_max=100.0,
+        material=CARBON_STEEL,
+        ic_fn=lambda x: np.full_like(x, 300.0),
+        bcs={
+            "left": BoundaryCondition(kind="dirichlet", value=300.0),
+            "right": BoundaryCondition(kind="dirichlet", value=300.0),
+        },
+        source_fn=lambda x, t: 1.0e5 * np.sin(np.pi * t / 100.0) * np.ones_like(x),
+    )
+    sc = prob.compute_scaling()
+    expected_dt = 1.0e5 * (0.5**2) / CARBON_STEEL.k  # 500.0 K
+    assert sc.Delta_T_ref >= 0.99 * expected_dt
+    # Vectorized eval_source support for TASK 004 collocation batches
+    xs = np.array([0.1, 0.25, 0.4])
+    ts = np.array([0.0, 50.0, 100.0])
+    q_vec = prob.eval_source(xs, ts)
+    assert q_vec.shape == (3,)
+    assert q_vec[1] > 9.9e4
 
 
 def test_canonical_cases_manifests_and_scaling() -> None:

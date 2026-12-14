@@ -91,6 +91,7 @@ def audit_energy_conservation(
         dT_dn_bdry: Optional exact outward normal derivative arrays on boundaries
             (e.g. from PINN autograd). If omitted, 2nd-order one-sided FD is used.
     """
+    T_arr = np.asarray(T_field, dtype=np.float64)
     scaling = problem.compute_scaling()
     rho_cp = problem.material.rho * problem.material.cp
     k = problem.material.k
@@ -100,10 +101,14 @@ def audit_energy_conservation(
     dx = float(x[1] - x[0])
 
     if problem.dimension == 1:
-        if T_field.shape != (nt, x.shape[0]):
-            raise ValueError(f"Expected T_field shape {(nt, x.shape[0])}, got {T_field.shape}.")
+        if T_arr.shape != (nt, x.shape[0]):
+            raise ValueError(f"Expected T_field shape {(nt, x.shape[0])}, got {T_arr.shape}.")
+        if dT_dn_bdry is not None:
+            for face in ("left", "right"):
+                if face not in dT_dn_bdry or np.asarray(dT_dn_bdry[face]).shape != (nt,):
+                    raise ValueError(f"dT_dn_bdry['{face}'] must have shape {(nt,)}.")
         domain_measure = problem.Lx  # unit cross-section A_c = 1 m^2
-        U = rho_cp * ((T_field - scaling.T_base) @ wx)
+        U = rho_cp * ((T_arr - scaling.T_base) @ wx)
 
         q_bdry_rate = np.zeros(nt, dtype=np.float64)
         q_gen_rate = np.zeros(nt, dtype=np.float64)
@@ -112,28 +117,39 @@ def audit_energy_conservation(
                 dn_left = float(dT_dn_bdry["left"][m])
                 dn_right = float(dT_dn_bdry["right"][m])
             else:
-                dn_left, dn_right = _second_order_outward_normal_deriv_1d(T_field[m], dx)
+                dn_left, dn_right = _second_order_outward_normal_deriv_1d(T_arr[m], dx)
             q_bdry_rate[m] = k * (dn_left + dn_right)
             if problem.source_fn is not None:
                 q_gen_rate[m] = float(problem.eval_source(x, float(t[m])) @ wx)
     else:
-        assert y is not None
-        if T_field.shape != (nt, x.shape[0], y.shape[0]):
+        if y is None:
+            raise ValueError("2D energy conservation audit requires y coordinates.")
+        if T_arr.shape != (nt, x.shape[0], y.shape[0]):
             raise ValueError(
-                f"Expected T_field shape {(nt, x.shape[0], y.shape[0])}, got {T_field.shape}."
+                f"Expected T_field shape {(nt, x.shape[0], y.shape[0])}, got {T_arr.shape}."
             )
+        if dT_dn_bdry is not None:
+            expected_shapes = {
+                "left": (nt, y.shape[0]),
+                "right": (nt, y.shape[0]),
+                "bottom": (nt, x.shape[0]),
+                "top": (nt, x.shape[0]),
+            }
+            for face, exp_shape in expected_shapes.items():
+                if face not in dT_dn_bdry or np.asarray(dT_dn_bdry[face]).shape != exp_shape:
+                    raise ValueError(f"dT_dn_bdry['{face}'] must have shape {exp_shape}.")
         wy = simpson_weights_1d(y)
         dy = float(y[1] - y[0])
         domain_measure = problem.Lx * float(problem.Ly)  # unit thickness H_z = 1 m
         # 2D integral: contract along x then y
-        U = rho_cp * np.einsum("txy,x,y->t", T_field - scaling.T_base, wx, wy)
+        U = rho_cp * np.einsum("txy,x,y->t", T_arr - scaling.T_base, wx, wy)
 
         q_bdry_rate = np.zeros(nt, dtype=np.float64)
         q_gen_rate = np.zeros(nt, dtype=np.float64)
         X, Y = np.meshgrid(x, y, indexing="ij") if problem.source_fn is not None else (None, None)
 
         for m in range(nt):
-            Tm = T_field[m]
+            Tm = T_arr[m]
             if dT_dn_bdry is not None:
                 dn_left = dT_dn_bdry["left"][m]
                 dn_right = dT_dn_bdry["right"][m]
@@ -175,3 +191,59 @@ def audit_energy_conservation(
         max_imbalance=float(np.max(imbalance_ratio)),
         E_scale=E_scale,
     )
+
+
+def compute_boundary_flux_mismatch(
+    problem: ProblemSpec,
+    x: np.ndarray,
+    t: np.ndarray,
+    T_field: np.ndarray,
+    dT_dn_bdry: dict[str, np.ndarray],
+    y: np.ndarray | None = None,
+) -> dict[str, float]:
+    """Cross-check evaluated k*dT/dn against prescribed Neumann/Robin target fluxes [W/m^2]."""
+    T_arr = np.asarray(T_field, dtype=np.float64)
+    k = problem.material.k
+    mismatches: dict[str, float] = {}
+    for face, bc in problem.bcs.items():
+        if bc.kind == "dirichlet":
+            continue
+        coords = problem._face_sample_coords(face)
+        if problem.dimension == 1:
+            t_bdry = T_arr[:, 0] if face == "left" else T_arr[:, -1]
+            q_pred = k * np.asarray(dT_dn_bdry[face], dtype=np.float64)
+            q_target = np.array(
+                [
+                    float(bc.eval_value(coords, float(tv))[0])
+                    if bc.kind == "neumann"
+                    else -bc.h * (float(t_bdry[m]) - float(bc.eval_value(coords, float(tv))[0]))
+                    for m, tv in enumerate(t)
+                ],
+                dtype=np.float64,
+            )
+        else:
+            if y is None:
+                raise ValueError("2D boundary flux check requires y coordinates.")
+            if face == "left":
+                coords = np.column_stack([np.zeros(y.shape[0]), y])
+                t_bdry = T_arr[:, 0, :]
+            elif face == "right":
+                coords = np.column_stack([np.full(y.shape[0], problem.Lx), y])
+                t_bdry = T_arr[:, -1, :]
+            elif face == "bottom":
+                coords = np.column_stack([x, np.zeros(x.shape[0])])
+                t_bdry = T_arr[:, :, 0]
+            else:
+                coords = np.column_stack([x, np.full(x.shape[0], float(problem.Ly))])
+                t_bdry = T_arr[:, :, -1]
+            q_pred = k * np.asarray(dT_dn_bdry[face], dtype=np.float64)
+            q_target = np.vstack(
+                [
+                    bc.eval_value(coords, float(tv))
+                    if bc.kind == "neumann"
+                    else -bc.h * (t_bdry[m] - bc.eval_value(coords, float(tv)))
+                    for m, tv in enumerate(t)
+                ]
+            )
+        mismatches[face] = float(np.sqrt(np.mean((q_pred - q_target) ** 2)))
+    return mismatches

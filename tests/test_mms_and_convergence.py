@@ -137,6 +137,123 @@ def test_2d_mms_mixed_bc_corners_and_source() -> None:
     assert metrics.relative_l2_delta_t < 5e-4
 
 
+@pytest.mark.mms
+def test_2d_mms_robin_robin_corners_and_temporal_order() -> None:
+    """Verify 2D Robin-Robin corners and O(dt^2) temporal convergence on time-varying MMS-2D."""
+    Lx, Ly = 0.4, 0.3
+    t_max = 500.0
+    gamma = 0.4 / t_max
+    kx, ky = np.pi / Lx, np.pi / Ly
+    phi_x, phi_y = 0.35, 0.25
+    k = CARBON_STEEL.k
+    rho_cp = CARBON_STEEL.rho * CARBON_STEEL.cp
+    h = 150.0
+
+    def T_star(x: np.ndarray, y: np.ndarray, t: float) -> np.ndarray:
+        return 300.0 + 50.0 * np.exp(-gamma * t) * np.cos(kx * x + phi_x) * np.cos(ky * y + phi_y)
+
+    def dT_dx(x: np.ndarray, y: np.ndarray, t: float) -> np.ndarray:
+        return -50.0 * kx * np.exp(-gamma * t) * np.sin(kx * x + phi_x) * np.cos(ky * y + phi_y)
+
+    def dT_dy(x: np.ndarray, y: np.ndarray, t: float) -> np.ndarray:
+        return -50.0 * ky * np.exp(-gamma * t) * np.cos(kx * x + phi_x) * np.sin(ky * y + phi_y)
+
+    prob_rr = ProblemSpec(
+        case_id="MMS-2D-RR",
+        description="2D smooth MMS with Robin-Robin and Dirichlet-Robin corners + q'''",
+        dimension=2,
+        Lx=Lx,
+        Ly=Ly,
+        t_max=t_max,
+        material=CARBON_STEEL,
+        ic_fn=lambda x, y: T_star(x, y, 0.0),
+        bcs={
+            "left": BoundaryCondition(
+                kind="dirichlet",
+                fn=lambda coords, t: T_star(coords[:, 0], coords[:, 1], t),
+            ),
+            "right": BoundaryCondition(
+                kind="robin",
+                h=h,
+                fn=lambda coords, t: T_star(coords[:, 0], coords[:, 1], t)
+                + (k / h) * dT_dx(coords[:, 0], coords[:, 1], t),
+            ),
+            "bottom": BoundaryCondition(
+                kind="robin",
+                h=h,
+                fn=lambda coords, t: T_star(coords[:, 0], coords[:, 1], t)
+                - (k / h) * dT_dy(coords[:, 0], coords[:, 1], t),
+            ),
+            "top": BoundaryCondition(
+                kind="robin",
+                h=h,
+                fn=lambda coords, t: T_star(coords[:, 0], coords[:, 1], t)
+                + (k / h) * dT_dy(coords[:, 0], coords[:, 1], t),
+            ),
+        },
+        source_fn=lambda x, y, t: (k * (kx**2 + ky**2) - rho_cp * gamma) * (T_star(x, y, t) - 300.0),
+    )
+
+    sol_rr = solve_2d_crank_nicolson(prob_rr, nx=81, ny=81, nt=81)
+    assert sol_rr.y is not None
+    X, Y = np.meshgrid(sol_rr.x, sol_rr.y, indexing="ij")
+    T_ex = np.stack([T_star(X, Y, float(tv)) for tv in sol_rr.t], axis=0)
+    assert compute_error_metrics(sol_rr.T, T_ex, t_base=300.0).relative_l2_delta_t < 5e-4
+
+    # 2D temporal O(dt^2) order on time-varying mixed-BC + source MMS-2D (faster decay so dt error dominates dx error)
+    gamma_t = 2.0 / t_max
+
+    def T_star_fast(x: np.ndarray, y: np.ndarray, t: float) -> np.ndarray:
+        return 300.0 + 50.0 * np.exp(-gamma_t * t) * np.cos(kx * x + phi_x) * np.cos(ky * y + phi_y)
+
+    def dT_dx_fast(x: np.ndarray, y: np.ndarray, t: float) -> np.ndarray:
+        return -50.0 * kx * np.exp(-gamma_t * t) * np.sin(kx * x + phi_x) * np.cos(ky * y + phi_y)
+
+    def dT_dy_fast(x: np.ndarray, y: np.ndarray, t: float) -> np.ndarray:
+        return -50.0 * ky * np.exp(-gamma_t * t) * np.cos(kx * x + phi_x) * np.sin(ky * y + phi_y)
+
+    prob_2m_fast = ProblemSpec(
+        case_id="MMS-2D-Temporal",
+        description="2D time-varying mixed-BC + source MMS for temporal order verification",
+        dimension=2,
+        Lx=Lx,
+        Ly=Ly,
+        t_max=t_max,
+        material=CARBON_STEEL,
+        ic_fn=lambda x, y: T_star_fast(x, y, 0.0),
+        bcs={
+            "left": BoundaryCondition(
+                kind="dirichlet",
+                fn=lambda coords, t: T_star_fast(coords[:, 0], coords[:, 1], t),
+            ),
+            "right": BoundaryCondition(
+                kind="robin",
+                h=h,
+                fn=lambda coords, t: T_star_fast(coords[:, 0], coords[:, 1], t)
+                + (k / h) * dT_dx_fast(coords[:, 0], coords[:, 1], t),
+            ),
+            "bottom": BoundaryCondition(
+                kind="neumann",
+                fn=lambda coords, t: -k * dT_dy_fast(coords[:, 0], coords[:, 1], t),
+            ),
+            "top": BoundaryCondition(
+                kind="neumann",
+                fn=lambda coords, t: k * dT_dy_fast(coords[:, 0], coords[:, 1], t),
+            ),
+        },
+        source_fn=lambda x, y, t: (k * (kx**2 + ky**2) - rho_cp * gamma_t) * (T_star_fast(x, y, t) - 300.0),
+    )
+    errs_t = []
+    for nt in (11, 21, 41):
+        s = solve_2d_crank_nicolson(prob_2m_fast, nx=201, ny=201, nt=nt)
+        X2, Y2 = np.meshgrid(s.x, s.y, indexing="ij")
+        ex2 = np.stack([T_star_fast(X2, Y2, float(tv)) for tv in s.t], axis=0)
+        errs_t.append(compute_error_metrics(s.T, ex2, t_base=300.0).relative_l2_delta_t)
+    pt_1 = float(np.log2(errs_t[0] / errs_t[1]))
+    pt_2 = float(np.log2(errs_t[1] / errs_t[2]))
+    assert 1.90 <= pt_1 <= 2.10 and 1.90 <= pt_2 <= 2.10, f"Unexpected 2D MMS temporal orders: {pt_1}, {pt_2}"
+
+
 @pytest.mark.convergence
 def test_1d_spatial_and_temporal_order_2() -> None:
     """Verify O(dx^2) spatial and O(dt^2) temporal convergence orders p in [1.90, 2.10] on 1D MMS."""

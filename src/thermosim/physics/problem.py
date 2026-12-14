@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 class MaterialProperties(BaseModel):
     """Homogeneous isotropic solid thermal properties in SI units."""
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
 
     name: str
     k: float = Field(..., gt=0.0, description="Thermal conductivity [W/(m*K)]")
@@ -29,7 +29,7 @@ class MaterialProperties(BaseModel):
 class BoundaryCondition(BaseModel):
     """Thermal boundary condition (Dirichlet, inward-flux Neumann, or Robin convection)."""
 
-    model_config = ConfigDict(arbitrary_types_allowed=True, frozen=True)
+    model_config = ConfigDict(arbitrary_types_allowed=True, frozen=True, allow_inf_nan=False)
 
     kind: Literal["dirichlet", "neumann", "robin"]
     value: float | None = Field(
@@ -53,13 +53,13 @@ class BoundaryCondition(BaseModel):
             raise ValueError("Robin BC requires 't_inf' or 'fn'.")
         return self
 
-    def eval_value(self, coords: np.ndarray, t: float) -> np.ndarray:
+    def eval_value(self, coords: np.ndarray, t: float | np.ndarray) -> np.ndarray:
         """Evaluate prescribed T_b (Dirichlet), q''_in (Neumann), or T_inf (Robin) on boundary points."""
         if self.fn is not None:
             res = np.asarray(self.fn(coords, t), dtype=np.float64)
             if res.ndim == 0:
                 return np.full(coords.shape[0], float(res), dtype=np.float64)
-            return res.astype(np.float64)
+            return res.reshape(-1).astype(np.float64)
         scalar = self.t_inf if self.kind == "robin" else self.value
         assert scalar is not None
         return np.full(coords.shape[0], float(scalar), dtype=np.float64)
@@ -79,7 +79,7 @@ class ScalingInfo:
 class ProblemSpec(BaseModel):
     """Complete heat-conduction problem specification with Section 3.5 provenance metadata."""
 
-    model_config = ConfigDict(arbitrary_types_allowed=True, frozen=True)
+    model_config = ConfigDict(arbitrary_types_allowed=True, frozen=True, allow_inf_nan=False)
 
     case_id: str
     description: str
@@ -99,6 +99,10 @@ class ProblemSpec(BaseModel):
 
     @model_validator(mode="after")
     def _validate_problem(self) -> "ProblemSpec":
+        if (self.t_ref_override is None) != (self.delta_t_ref_override is None):
+            raise ValueError("Provide both t_ref_override and delta_t_ref_override together, or neither.")
+        if self.delta_t_ref_override is not None and self.delta_t_ref_override <= 0.0:
+            raise ValueError("delta_t_ref_override must be strictly positive.")
         if self.dimension == 1:
             expected = {"left", "right"}
             if set(self.bcs.keys()) != expected:
@@ -116,18 +120,20 @@ class ProblemSpec(BaseModel):
         if self.dimension == 1:
             res = np.asarray(self.ic_fn(x), dtype=np.float64)
             return np.full_like(x, float(res), dtype=np.float64) if res.ndim == 0 else res
-        assert y is not None
+        if y is None:
+            raise ValueError("2D eval_ic requires y coordinates.")
         res = np.asarray(self.ic_fn(x, y), dtype=np.float64)
         return np.full_like(x, float(res), dtype=np.float64) if res.ndim == 0 else res
 
-    def eval_source(self, x: np.ndarray, t: float, y: np.ndarray | None = None) -> np.ndarray:
-        """Evaluate volumetric internal heat generation q''' [W/m^3]."""
+    def eval_source(self, x: np.ndarray, t: float | np.ndarray, y: np.ndarray | None = None) -> np.ndarray:
+        """Evaluate volumetric internal heat generation q''' [W/m^3] (scalar or vectorized t)."""
         if self.source_fn is None:
             return np.zeros_like(x, dtype=np.float64)
         if self.dimension == 1:
             res = np.asarray(self.source_fn(x, t), dtype=np.float64)
             return np.full_like(x, float(res), dtype=np.float64) if res.ndim == 0 else res
-        assert y is not None
+        if y is None:
+            raise ValueError("2D eval_source requires y coordinates.")
         res = np.asarray(self.source_fn(x, y, t), dtype=np.float64)
         return np.full_like(x, float(res), dtype=np.float64) if res.ndim == 0 else res
 
@@ -145,17 +151,17 @@ class ProblemSpec(BaseModel):
                 Fo_max=Fo_max,
             )
 
-        # Sample IC and boundary/source magnitudes on a deterministic probe grid
+        t_probes = np.linspace(0.0, self.t_max, 9)
         if self.dimension == 1:
             xs = np.linspace(0.0, self.Lx, 101)
             T0_vals = self.eval_ic(xs)
-            src_samples = np.abs(self.eval_source(xs, 0.0))
+            q_src_max = max(float(np.max(np.abs(self.eval_source(xs, float(ts))))) for ts in t_probes)
         else:
             xs = np.linspace(0.0, self.Lx, 41)
             ys = np.linspace(0.0, float(self.Ly), 41)
             X, Y = np.meshgrid(xs, ys, indexing="ij")
             T0_vals = self.eval_ic(X, Y)
-            src_samples = np.abs(self.eval_source(X, 0.0, Y))
+            q_src_max = max(float(np.max(np.abs(self.eval_source(X, float(ts), Y)))) for ts in t_probes)
 
         lows = [float(np.min(T0_vals))]
         highs = [float(np.max(T0_vals))]
@@ -163,8 +169,8 @@ class ProblemSpec(BaseModel):
 
         for face, bc in self.bcs.items():
             pts = self._face_sample_coords(face)
-            for ts in (0.0, 0.5 * self.t_max, self.t_max):
-                vals = bc.eval_value(pts, ts)
+            for ts in t_probes:
+                vals = bc.eval_value(pts, float(ts))
                 if bc.kind in ("dirichlet", "robin"):
                     lows.append(float(np.min(vals)))
                     highs.append(float(np.max(vals)))
@@ -173,7 +179,6 @@ class ProblemSpec(BaseModel):
 
         T_ref = min(lows)
         T_hi = max(highs)
-        q_src_max = float(np.max(src_samples))
         delta_T_ref = max(
             T_hi - T_ref,
             q_src_max * (L_ref**2) / self.material.k,
@@ -212,9 +217,16 @@ class ProblemSpec(BaseModel):
             "material": self.material.model_dump(),
             "alpha": self.material.alpha,
             "boundary_conditions": {
-                k: {"kind": v.kind, "value": v.value, "h": v.h, "t_inf": v.t_inf}
+                k: {
+                    "kind": v.kind,
+                    "value": v.value,
+                    "h": v.h,
+                    "t_inf": v.t_inf,
+                    "has_callable": v.fn is not None,
+                }
                 for k, v in self.bcs.items()
             },
+            "has_source": self.source_fn is not None,
             "units": self.units,
             "scaling": {
                 "L_ref": scaling.L_ref,

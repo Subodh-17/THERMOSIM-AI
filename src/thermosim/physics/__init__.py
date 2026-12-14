@@ -10,7 +10,11 @@ from .cases import (
     make_case_2a,
     make_case_2b,
 )
-from .conservation import EnergyBalanceResult, audit_energy_conservation
+from .conservation import (
+    EnergyBalanceResult,
+    audit_energy_conservation,
+    compute_boundary_flux_mismatch,
+)
 from .metrics import ErrorMetrics, compute_error_metrics
 from .problem import BoundaryCondition, MaterialProperties, ProblemSpec, ScalingInfo
 
@@ -22,6 +26,7 @@ __all__ = [
     "ProblemSpec",
     "ScalingInfo",
     "audit_energy_conservation",
+    "compute_boundary_flux_mismatch",
     "compute_error_metrics",
     "get_canonical_case",
     "list_canonical_cases",

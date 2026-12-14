@@ -43,9 +43,13 @@ def test_case_1c_step_dirichlet_rannacher_vs_analytical() -> None:
     assert float(np.max(sol.T)) <= 400.0 + 1e-9
 
 
-def test_case_1a_robin_sensitivity() -> None:
-    """Confirm Case-1A (Bi=2.0) is strongly sensitive to Robin BC (eliminates MR-13 blind spot)."""
+def test_case_1a_exact_t0_and_robin_sensitivity() -> None:
+    """Confirm Case-1A exact t=0 IC recovery and strong Robin BC sensitivity (MR-13)."""
     prob_robin = get_canonical_case("Case-1A")
+    x0 = np.linspace(0.0, prob_robin.Lx, 201)
+    T_t0 = evaluate_analytical(prob_robin, x0, np.array([0.0]))
+    assert np.allclose(T_t0[0], 400.0, atol=1e-12)
+
     prob_adiabatic = ProblemSpec(
         case_id="Case-1A-Adiabatic",
         description="Adiabatic control for Case-1A sensitivity check",

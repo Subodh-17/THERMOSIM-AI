@@ -36,14 +36,19 @@ def solve_case_1a_analytical(
     n_eig: int = 100,
 ) -> np.ndarray:
     """1D slab with insulated left boundary and Robin cooling on right boundary."""
+    t_arr = np.asarray(t, dtype=np.float64)
+    if h == 0.0:
+        return np.full((t_arr.shape[0], x.shape[0]), T0, dtype=np.float64)
     bi = h * L / k
     lambdas = _robin_eigenvalues(bi, n_eig)
     coeffs = (T0 - T_inf) * (4.0 * np.sin(lambdas)) / (2.0 * lambdas + np.sin(2.0 * lambdas))
 
     # Shape: (M, Nx) and (M, Nt)
     cos_terms = np.cos(lambdas[:, None] * (x[None, :] / L))
-    exp_terms = np.exp(-((lambdas[:, None] / L) ** 2) * alpha * t[None, :])
-    return T_inf + np.einsum("m,mx,mt->tx", coeffs, cos_terms, exp_terms)
+    exp_terms = np.exp(-((lambdas[:, None] / L) ** 2) * alpha * t_arr[None, :])
+    out = T_inf + np.einsum("m,mx,mt->tx", coeffs, cos_terms, exp_terms)
+    out[t_arr == 0.0] = T0
+    return out
 
 
 def solve_case_1b_analytical(

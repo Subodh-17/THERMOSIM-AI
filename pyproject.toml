@@ -9,16 +9,17 @@ description = "THERMOSIM AI — Physics-Informed Heat Transfer Simulation & Refe
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
 dependencies = [
-    "numpy==2.4.6",
-    "scipy==1.17.1",
-    "torch==2.14.0+cu130",
-    "matplotlib==3.11.1",
-    "pydantic==2.13.5",
+    "numpy>=2.4,<3",
+    "scipy>=1.17,<2",
+    "torch>=2.14,<3",
+    "matplotlib>=3.11,<4",
+    "pydantic>=2.13,<3",
+    "psutil>=7.0,<8",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pytest==9.0.2",
+    "pytest>=9.0,<10",
 ]
 
 [tool.setuptools.packages.find]
@@ -32,4 +33,5 @@ markers = [
     "convergence: numerical refinement order-of-convergence verification tests",
     "conservation: integral First-Law energy balance tests",
     "mms: method of manufactured solutions tests",
+    "hardware: tests asserting specific local GPU hardware (RTX 5070)",
 ]

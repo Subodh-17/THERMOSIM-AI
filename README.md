@@ -4,7 +4,17 @@
 
 THERMOSIM AI is a Physics-Informed Neural Network (PINN) engineering workbench designed to predict transient heat conduction and temperature distribution across space and time, enforce material physics and energy conservation, accelerate computation via CPU/GPU parallelism, and visualize heat propagation against verified analytical and numerical reference solutions.
 
-> **Current Project Stage:** Phase 1 Initialization & Engineering Intelligence Complete (no application code or packages installed yet).
+> **Current Project Stage:** Phase 3.5 Independent Scientific & Reproducibility Audit (Physics core and analytical/Crank-Nicolson reference solvers verified; PINN implementation awaits Phase 4 approval).
+
+## Quick Bootstrap (Python 3.11 + CUDA 13.0)
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.lock.txt
+.\.venv\Scripts\python.exe -m pytest
+# On non-RTX-5070 / CPU-only hosts:
+.\.venv\Scripts\python.exe -m pytest -m "not hardware"
+```
 
 ---
 

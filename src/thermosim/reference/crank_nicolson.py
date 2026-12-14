@@ -140,6 +140,8 @@ def solve_1d_crank_nicolson(
     """Solve 1D transient heat conduction using 2nd-order Crank-Nicolson (with Rannacher start-up if discontinuous)."""
     if problem.dimension != 1:
         raise ValueError("solve_1d_crank_nicolson requires a 1D ProblemSpec.")
+    if nx < 3 or nt < 2:
+        raise ValueError(f"1D Crank-Nicolson requires nx >= 3 and nt >= 2, got nx={nx}, nt={nt}.")
     x = np.linspace(0.0, problem.Lx, nx, dtype=np.float64)
     t = np.linspace(0.0, problem.t_max, nt, dtype=np.float64)
     dx = float(x[1] - x[0])
@@ -161,8 +163,6 @@ def solve_1d_crank_nicolson(
 
     T_hist = np.empty((nt, nx), dtype=np.float64)
     T_curr = problem.eval_ic(x).astype(np.float64, copy=True)
-    # Enforce exact t=0 Dirichlet boundary values on stored initial state if continuous;
-    # for step-discontinuous cases keep IC at t=0 and let Backward Euler advance into BC.
     T_hist[0] = T_curr
 
     def apply_dirichlet_rhs(rhs_vec: np.ndarray, t_next: float) -> None:
@@ -392,6 +392,10 @@ def solve_2d_crank_nicolson(
     """Solve 2D transient heat conduction using sparse Crank-Nicolson (splu) with Rannacher option."""
     if problem.dimension != 2 or problem.Ly is None:
         raise ValueError("solve_2d_crank_nicolson requires a 2D ProblemSpec.")
+    if nx < 3 or ny < 3 or nt < 2:
+        raise ValueError(
+            f"2D Crank-Nicolson requires nx >= 3, ny >= 3, and nt >= 2, got nx={nx}, ny={ny}, nt={nt}."
+        )
 
     x = np.linspace(0.0, problem.Lx, nx, dtype=np.float64)
     y = np.linspace(0.0, problem.Ly, ny, dtype=np.float64)

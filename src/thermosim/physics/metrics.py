@@ -33,15 +33,17 @@ def compute_error_metrics(
     if pred.ndim < 2:
         raise ValueError("Expected shape (Nt, Nx) or (Nt, Nx, Ny) with time on axis 0.")
 
-    diff = pred - ref
+    pred_f64 = np.asarray(pred, dtype=np.float64)
+    ref_f64 = np.asarray(ref, dtype=np.float64)
+    diff = pred_f64 - ref_f64
     abs_diff = np.abs(diff)
     mae = float(np.mean(abs_diff))
     rmse = float(np.sqrt(np.mean(diff**2)))
     l_inf = float(np.max(abs_diff))
 
     norm_diff = float(np.linalg.norm(diff))
-    norm_ref = float(np.linalg.norm(ref))
-    norm_delta = float(np.linalg.norm(ref - t_base))
+    norm_ref = float(np.linalg.norm(ref_f64))
+    norm_delta = float(np.linalg.norm(ref_f64 - t_base))
 
     relative_l2_abs = norm_diff / (norm_ref + eps)
     relative_l2_delta_t = norm_diff / (norm_delta + eps)

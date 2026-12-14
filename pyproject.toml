@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "thermosim"
+version = "0.1.0"
+description = "THERMOSIM AI — Physics-Informed Heat Transfer Simulation & Reference Validation Engine (WCE Hackathon 2027 PS3)"
+readme = "README.md"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "numpy==2.4.6",
+    "scipy==1.17.1",
+    "torch==2.14.0+cu130",
+    "matplotlib==3.11.1",
+    "pydantic==2.13.5",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.0.2",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-v --strict-markers"
+markers = [
+    "convergence: numerical refinement order-of-convergence verification tests",
+    "conservation: integral First-Law energy balance tests",
+    "mms: method of manufactured solutions tests",
+]

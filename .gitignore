@@ -1,0 +1,29 @@
+# Python & virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Simulation & benchmark artifacts
+runs/
+outputs/
+*.pt
+*.pth
+*.npz
+*.h5
+*.hdf5
+
+# Node / frontend (future Phase 5)
+node_modules/
+dist/
+.vite/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,307 @@
+{
+  "Case-0_ablation_adam_only": {
+    "case_id": "Case-0",
+    "lbfgs_mode": "never",
+    "used_lbfgs": false,
+    "device": "cuda",
+    "adam_elapsed_s": 92.0727,
+    "lbfgs_elapsed_s": 0.0,
+    "total_elapsed_s": 92.0727,
+    "peak_cuda_memory_mb": 103.406,
+    "reference_source": "Closed-form analytical (Case-0)",
+    "mae": 0.00019449317380412448,
+    "rmse": 0.00023514783053568296,
+    "relative_l2_abs": 0.0009233217370531972,
+    "relative_l2_delta_t": 0.0009233217370531972,
+    "l_inf": 0.0012684976682066894,
+    "max_energy_imbalance": 0.0005009616129160496,
+    "final_energy_imbalance": 8.670766149891796e-05,
+    "energy_window_note": "Full interval t in [0, 1.0]s",
+    "boundary_flux_rmse": {},
+    "heldout_residuals": {
+      "total": 2.9323633498279378e-05,
+      "pde": 2.8313081202213652e-05,
+      "ic": 5.983375217510911e-08,
+      "bc": 1.4227657629817259e-07,
+      "bc_dir": 1.4227657629817259e-07,
+      "bc_neu": 0.0,
+      "bc_rob": 0.0,
+      "pde_rms": 0.005321003962308168
+    },
+    "temporal_rmse_start_mid_end": [
+      0.0002481233479175811,
+      0.00021882192236032325,
+      0.00036236578287016915
+    ],
+    "spatial_rmse_max": 0.00047116483158215583
+  },
+  "Case-1A_ablation_adam_only": {
+    "case_id": "Case-1A",
+    "lbfgs_mode": "never",
+    "used_lbfgs": false,
+    "device": "cuda",
+    "adam_elapsed_s": 293.2063,
+    "lbfgs_elapsed_s": 0.0,
+    "total_elapsed_s": 293.2063,
+    "peak_cuda_memory_mb": 103.518,
+    "reference_source": "Closed-form analytical (Case-1A)",
+    "mae": 0.03752467000129752,
+    "rmse": 0.15037034116971265,
+    "relative_l2_abs": 0.0003953192892841315,
+    "relative_l2_delta_t": 0.0018426080743704771,
+    "l_inf": 8.064466714859009,
+    "max_energy_imbalance": 0.003583433469190414,
+    "final_energy_imbalance": 3.854892085812028e-05,
+    "energy_window_note": "Full interval t in [0, 1000.0]s",
+    "boundary_flux_rmse": {
+      "left": 40.19009384606781,
+      "right": 465.98255083791184
+    },
+    "heldout_residuals": {
+      "total": 0.0013618642697110772,
+      "pde": 0.00020567607134580612,
+      "ic": 0.00018324743723496795,
+      "bc": 4.799018643097952e-05,
+      "bc_dir": 0.0,
+      "bc_neu": 1.7834719301390578e-06,
+      "bc_rob": 4.62067146145273e-05,
+      "pde_rms": 0.014341411180794239
+    },
+    "temporal_rmse_start_mid_end": [
+      1.408483520649263,
+      0.03559996811289366,
+      0.012223856813281475
+    ],
+    "spatial_rmse_max": 0.8076540991714267
+  },
+  "ablation_case1a_lbfgs": {
+    "case_id": "Case-1A",
+    "lbfgs_mode": "always",
+    "used_lbfgs": true,
+    "device": "cuda",
+    "adam_elapsed_s": 87.0244,
+    "lbfgs_elapsed_s": 22.2166,
+    "total_elapsed_s": 109.241,
+    "peak_cuda_memory_mb": 153.488,
+    "reference_source": "Closed-form analytical (Case-1A)",
+    "mae": 0.022162396992886253,
+    "rmse": 0.07278677028162794,
+    "relative_l2_abs": 0.00019135431943022096,
+    "relative_l2_delta_t": 0.0008919145197450044,
+    "l_inf": 4.872314808629994,
+    "max_energy_imbalance": 0.015107784661243023,
+    "final_energy_imbalance": 5.892599465476094e-05,
+    "energy_window_note": "Full interval t in [0, 1000.0]s",
+    "boundary_flux_rmse": {
+      "left": 30.393397590311242,
+      "right": 318.6012199881123
+    },
+    "heldout_residuals": {
+      "total": 0.0003813557817707176,
+      "pde": 0.00010412972784389252,
+      "ic": 4.07700186902644e-05,
+      "bc": 1.467519209510062e-05,
+      "bc_dir": 0.0,
+      "bc_neu": 1.3124275407441069e-06,
+      "bc_rob": 1.3362764554356513e-05,
+      "pde_rms": 0.010204397475789176
+    },
+    "temporal_rmse_start_mid_end": [
+      0.6799073572255363,
+      0.02136527613713012,
+      0.022952913501116463
+    ],
+    "spatial_rmse_max": 0.4869749149913084
+  },
+  "Case-0": {
+    "case_id": "Case-0",
+    "lbfgs_mode": "always",
+    "used_lbfgs": true,
+    "device": "cuda",
+    "adam_elapsed_s": 103.3536,
+    "lbfgs_elapsed_s": 15.8754,
+    "total_elapsed_s": 119.229,
+    "peak_cuda_memory_mb": 153.651,
+    "reference_source": "Closed-form analytical (Case-0)",
+    "mae": 9.403277187153878e-05,
+    "rmse": 0.00011918734397690189,
+    "relative_l2_abs": 0.00046799609090508065,
+    "relative_l2_delta_t": 0.00046799609090508065,
+    "l_inf": 0.0004803041683159072,
+    "max_energy_imbalance": 0.00014629947150491426,
+    "final_energy_imbalance": 3.438230207058374e-05,
+    "energy_window_note": "Full interval t in [0, 1.0]s",
+    "boundary_flux_rmse": {},
+    "heldout_residuals": {
+      "total": 1.672928729830187e-06,
+      "pde": 1.3844308719514587e-06,
+      "ic": 1.300854363788974e-08,
+      "bc": 4.4691027937855954e-08,
+      "bc_dir": 4.4691027937855954e-08,
+      "bc_neu": 0.0,
+      "bc_rob": 0.0,
+      "pde_rms": 0.001176618405410802
+    },
+    "temporal_rmse_start_mid_end": [
+      0.00011413142979541048,
+      0.00012330122869592407,
+      5.000489742469747e-05
+    ],
+    "spatial_rmse_max": 0.00023825391250086833
+  },
+  "Case-1A": {
+    "case_id": "Case-1A",
+    "lbfgs_mode": "never",
+    "used_lbfgs": false,
+    "device": "cuda",
+    "adam_elapsed_s": 135.1416,
+    "lbfgs_elapsed_s": 0.0,
+    "total_elapsed_s": 135.1416,
+    "peak_cuda_memory_mb": 103.417,
+    "reference_source": "Closed-form analytical (Case-1A)",
+    "mae": 0.044491415733421066,
+    "rmse": 0.16309068975305238,
+    "relative_l2_abs": 0.00042876071877278866,
+    "relative_l2_delta_t": 0.001998480680804317,
+    "l_inf": 8.470457792282104,
+    "max_energy_imbalance": 0.006970259402181858,
+    "final_energy_imbalance": 3.9521735123437265e-05,
+    "full_interval_max_energy_imbalance": 0.006970259402181858,
+    "energy_window_note": "Full interval t in [0, 1000.0]s",
+    "boundary_flux_rmse": {
+      "left": 44.82653306080943,
+      "right": 468.25873320258927
+    },
+    "heldout_residuals": {
+      "total": 0.001533601083792746,
+      "pde": 0.00022875201830174774,
+      "ic": 0.00020912528270855546,
+      "bc": 5.184454130358063e-05,
+      "bc_dir": 0.0,
+      "bc_neu": 1.9434746718616225e-06,
+      "bc_rob": 4.9901067541213706e-05,
+      "pde_rms": 0.015124550089240074
+    },
+    "temporal_rmse_start_mid_end": [
+      1.5047212836699035,
+      0.044781557002131475,
+      0.016300728447668795
+    ],
+    "spatial_rmse_max": 0.8503039615533392
+  },
+  "Case-1B": {
+    "case_id": "Case-1B",
+    "lbfgs_mode": "always",
+    "used_lbfgs": true,
+    "device": "cuda",
+    "adam_elapsed_s": 69.2304,
+    "lbfgs_elapsed_s": 0.0833,
+    "total_elapsed_s": 69.3137,
+    "peak_cuda_memory_mb": 143.765,
+    "reference_source": "Closed-form analytical (Case-1B)",
+    "mae": 0.011542357086031935,
+    "rmse": 0.0161189673688752,
+    "relative_l2_abs": 4.595827060016817e-05,
+    "relative_l2_delta_t": 0.00029370948085986973,
+    "l_inf": 0.09519677443859109,
+    "max_energy_imbalance": 1.750880176723882e-05,
+    "final_energy_imbalance": 8.715420862865194e-07,
+    "energy_window_note": "Full interval t in [0, 2000.0]s",
+    "boundary_flux_rmse": {
+      "left": 3.7626675341452356,
+      "right": 6.678171949914821
+    },
+    "heldout_residuals": {
+      "total": 1.0030713116027963e-05,
+      "pde": 8.132589276777115e-06,
+      "ic": 1.3333940815914714e-07,
+      "bc": 2.462853596910225e-07,
+      "bc_dir": 0.0,
+      "bc_neu": 2.462853596910225e-07,
+      "bc_rob": 0.0,
+      "pde_rms": 0.002851769499236766
+    },
+    "temporal_rmse_start_mid_end": [
+      0.036724743999097746,
+      0.010249066861129646,
+      0.014330637935377609
+    ],
+    "spatial_rmse_max": 0.037818573514154116
+  },
+  "Case-2A": {
+    "case_id": "Case-2A",
+    "lbfgs_mode": "always",
+    "used_lbfgs": true,
+    "device": "cuda",
+    "adam_elapsed_s": 234.5829,
+    "lbfgs_elapsed_s": 130.7486,
+    "total_elapsed_s": 365.3315,
+    "peak_cuda_memory_mb": 1101.817,
+    "reference_source": "Closed-form analytical (Case-2A)",
+    "mae": 0.01323769535908655,
+    "rmse": 0.01941721636656815,
+    "relative_l2_abs": 6.150498147890044e-05,
+    "relative_l2_delta_t": 0.0008521188089646664,
+    "l_inf": 0.23430799261672064,
+    "max_energy_imbalance": 0.000280275922322354,
+    "final_energy_imbalance": 1.7874322571431174e-05,
+    "energy_window_note": "Full interval t in [0, 1000.0]s",
+    "boundary_flux_rmse": {},
+    "heldout_residuals": {
+      "total": 4.133984540753847e-06,
+      "pde": 3.025315630556547e-06,
+      "ic": 4.1181870952007894e-08,
+      "bc": 1.8055191108745203e-07,
+      "bc_dir": 1.8055191108745203e-07,
+      "bc_neu": 0.0,
+      "bc_rob": 0.0,
+      "pde_rms": 0.0017393434481310893
+    },
+    "temporal_rmse_start_mid_end": [
+      0.02134012234838556,
+      0.019434698234435815,
+      0.028857366077259496
+    ],
+    "spatial_rmse_max": 0.11477703606923398
+  },
+  "Case-2B": {
+    "case_id": "Case-2B",
+    "lbfgs_mode": "always",
+    "used_lbfgs": true,
+    "device": "cuda",
+    "adam_elapsed_s": 327.7871,
+    "lbfgs_elapsed_s": 95.3933,
+    "total_elapsed_s": 423.1805,
+    "peak_cuda_memory_mb": 1101.983,
+    "reference_source": "2D Sparse Crank-Nicolson (splu)",
+    "mae": 0.05789013400738276,
+    "rmse": 0.2074926239485174,
+    "relative_l2_abs": 0.0006434900632884701,
+    "relative_l2_delta_t": 0.008107941595751506,
+    "l_inf": 20.03487899207255,
+    "max_energy_imbalance": 0.012319430388546576,
+    "final_energy_imbalance": 0.0016726061854740032,
+    "energy_window_note": "Post-step window t >= 20.00s (odd Nt=99)",
+    "boundary_flux_rmse": {
+      "right": 36.69300779295153,
+      "bottom": 120.7146169464111,
+      "top": 36.01171837943363
+    },
+    "heldout_residuals": {
+      "total": 0.017569024794760555,
+      "pde": 0.015415995693941552,
+      "ic": 9.397049489968068e-05,
+      "bc": 0.0003366353252641205,
+      "bc_dir": 0.0002717718827164069,
+      "bc_neu": 6.24868697431412e-05,
+      "bc_rob": 2.376572804572426e-06,
+      "pde_rms": 0.1241611682207507
+    },
+    "temporal_rmse_start_mid_end": [
+      1.4525213508335697,
+      0.06076706499186,
+      0.046538826752716644
+    ],
+    "spatial_rmse_max": 2.2658563289129785
+  }
+}

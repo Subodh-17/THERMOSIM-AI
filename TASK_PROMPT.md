@@ -12,10 +12,16 @@
 
 ---
 
-## Next Task (Pending Separate Project-Owner Approval): TASK 004 — Core PyTorch PINN & Parallel Benchmarking
+## Completed: TASK 004 — Core PyTorch PINN Scientific Engine
 
-**Objectives for TASK 004:**
-1. Implement `src/thermosim/pinn/` (dimensionless `tanh` MLP, Sobol sampler, autograd PDE/IC/BC losses, TF32 runtime-off assertion, Adam + optional `float64` L-BFGS, CPU-seeded shared initialization).
-2. Validate PINN predictions against TASK 003 reference solvers (`e_L2_dT` and First-Law Simpson `audit_energy_conservation` within Rev 2 tolerances).
-3. Implement `src/thermosim/parallel/` and isolated-subprocess benchmark runner (`seq_cpu`, `thread_cpu` $P \in \{8, 24\}$, shared-memory `mp_cpu`, `cuda_gpu`) covering both **Objective A** (spatiotemporal inference) and **Objective B** (model training) with `torch.cuda.synchronize()`, `reset_peak_memory_stats()`, telemetry, and accuracy-parity assertions.
-4. Generate `matplotlib` heat propagation visuals and benchmark plots satisfying MUST-HAVE deliverables prior to any optional Phase 5 web UI work.
+**Status:** Complete (**`33 passed in 61.03s`**, RTX 5070 CUDA + CPU verified, 4 Phase G independent reviews remediated)  
+**Reports:** `reports/TASK_004_IMPLEMENTATION_REPORT.md`, `reports/CUDA_VERIFICATION_REPORT.md`, `reports/PINN_TRAINING_AND_COMPARISON_REPORT.md`
+
+---
+
+## Next Task (Pending Separate Project-Owner Approval): TASK 004F — Parallel Computing & Benchmark Suite
+
+**Objectives for TASK 004F:**
+1. Implement `src/thermosim/parallel/` (`runner.py`, `inference_bench.py`, `training_bench.py`, `telemetry.py`) in isolated subprocesses covering `seq_cpu`, P-core pinned `thread_cpu` ($P=8$ vs $P=24$), shared-memory `mp_cpu` (`share_memory_()`), and `cuda_gpu` for **Objective A** (spatiotemporal inference) and **Objective B** (training), plus optional **Objective B2** Jacobi subdomain comparison.
+2. Add `Case-1C` and `Case-2B` Adam-only baseline PINN runs cleanly into `experiments/pinn/`.
+3. Collect out-of-band `pynvml` + `psutil` telemetry, enforce dimensionless parity $\max|\theta_{\text{cpu}}-\theta_{\text{gpu}}|\le 10^{-5}$ and relative parallel training parity, and generate synchronized speedup & utilization deliverables satisfying `REQ-3.3-MH-06`, `REQ-3.4-MH-03`, and `REQ-3.4-MH-04` prior to Phase 5 web UI work.

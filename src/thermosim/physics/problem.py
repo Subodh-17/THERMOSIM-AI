@@ -93,6 +93,7 @@ class ProblemSpec(BaseModel):
     source_fn: Callable[..., np.ndarray | float] | None = None
     is_step_discontinuous: bool = False
     units: str = "SI (m, s, K, W, kg, J)"
+    ic_description: str | None = None
     t_ref_override: float | None = None
     delta_t_ref_override: float | None = None
     source_method: str = "Team-defined physical specification"
@@ -205,28 +206,100 @@ class ProblemSpec(BaseModel):
         return np.column_stack([np.linspace(0.0, self.Lx, n), np.full(n, y_val)])
 
     def case_manifest(self) -> dict[str, Any]:
-        """Return Section 3.5 data provenance manifest."""
+        """Return Section 3.5 / Phase G complete physical data provenance manifest."""
         scaling = self.compute_scaling()
+        is_dimless = "dimensionless" in self.units.lower()
+        coord_u = "dimensionless" if is_dimless else "m"
+        time_u = "dimensionless" if is_dimless else "s"
+        temp_u = "dimensionless" if is_dimless else "K"
+        flux_u = "dimensionless" if is_dimless else "W/m^2"
+        h_u = "dimensionless" if is_dimless else "W/(m^2*K)"
+        src_u = "dimensionless" if is_dimless else "W/m^3"
+
+        if self.dimension == 1:
+            xs = np.linspace(0.0, self.Lx, 201, dtype=np.float64)
+            t0_arr = self.eval_ic(xs)
+            ic_probes = {
+                "x=0": float(t0_arr[0]),
+                "x=Lx/2": float(t0_arr[len(xs) // 2]),
+                "x=Lx": float(t0_arr[-1]),
+            }
+            q_max = max(
+                float(np.max(np.abs(self.eval_source(xs, float(tp)))))
+                for tp in (0.0, 0.5 * self.t_max, self.t_max)
+            )
+        else:
+            xs = np.linspace(0.0, self.Lx, 51, dtype=np.float64)
+            ys = np.linspace(0.0, float(self.Ly), 51, dtype=np.float64)
+            X, Y = np.meshgrid(xs, ys, indexing="ij")
+            t0_arr = self.eval_ic(X, Y)
+            ic_probes = {
+                "(0,0)": float(t0_arr[0, 0]),
+                "(Lx/2,Ly/2)": float(t0_arr[len(xs) // 2, len(ys) // 2]),
+                "(Lx,Ly)": float(t0_arr[-1, -1]),
+            }
+            q_max = max(
+                float(np.max(np.abs(self.eval_source(X, float(tp), Y))))
+                for tp in (0.0, 0.5 * self.t_max, self.t_max)
+            )
+
+        t0_min, t0_max = float(np.min(t0_arr)), float(np.max(t0_arr))
+        is_uniform_ic = (t0_max - t0_min) <= 1e-12
+        ic_desc = self.ic_description or (
+            f"Uniform {t0_min:.4g} {temp_u}"
+            if is_uniform_ic
+            else f"Spatially varying T_0 in [{t0_min:.4g}, {t0_max:.4g}] {temp_u} ({self.description})"
+        )
+
+        mat_dict = self.material.model_dump()
+        mat_dict["units"] = {
+            "k": "dimensionless" if is_dimless else "W/(m*K)",
+            "rho": "dimensionless" if is_dimless else "kg/m^3",
+            "cp": "dimensionless" if is_dimless else "J/(kg*K)",
+            "alpha": "dimensionless" if is_dimless else "m^2/s",
+        }
+
+        bc_dict: dict[str, Any] = {}
+        for k, v in self.bcs.items():
+            if v.kind == "dirichlet":
+                bc_units = {"value": temp_u}
+            elif v.kind == "neumann":
+                bc_units = {"value": flux_u}
+            else:
+                bc_units = {"h": h_u, "t_inf": temp_u}
+            bc_dict[k] = {
+                "kind": v.kind,
+                "value": v.value,
+                "h": v.h,
+                "t_inf": v.t_inf,
+                "has_callable": v.fn is not None,
+                "units": bc_units,
+            }
+
         return {
             "case_id": self.case_id,
             "description": self.description,
             "governing_equation": "rho * cp * dT/dt = div(k * grad(T)) + q'''",
             "dimension": self.dimension,
-            "geometry": {"Lx": self.Lx, "Ly": self.Ly},
+            "geometry": {"Lx": self.Lx, "Ly": self.Ly, "units": coord_u},
             "t_max": self.t_max,
-            "material": self.material.model_dump(),
+            "coordinate_units": coord_u,
+            "time_units": time_u,
+            "temperature_units": temp_u,
+            "material": mat_dict,
             "alpha": self.material.alpha,
-            "boundary_conditions": {
-                k: {
-                    "kind": v.kind,
-                    "value": v.value,
-                    "h": v.h,
-                    "t_inf": v.t_inf,
-                    "has_callable": v.fn is not None,
-                }
-                for k, v in self.bcs.items()
+            "initial_temperature": {
+                "description": ic_desc,
+                "units": temp_u,
+                "is_uniform": is_uniform_ic,
+                "min": t0_min,
+                "max": t0_max,
+                "mean": float(np.mean(t0_arr)),
+                "sample_probes": ic_probes,
             },
+            "boundary_conditions": bc_dict,
             "has_source": self.source_fn is not None,
+            "source_terms": {"active": self.source_fn is not None, "units": src_u, "max_abs_probe": q_max},
             "units": self.units,
             "scaling": {
                 "L_ref": scaling.L_ref,

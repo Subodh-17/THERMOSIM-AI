@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+import hashlib
+import json
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import torch
 
 from thermosim.physics.conservation import (
     EnergyBalanceResult,
+    _cum_simpson_time,
     audit_energy_conservation,
     compute_boundary_flux_mismatch,
+    simpson_weights_1d,
 )
 from thermosim.physics.metrics import ErrorMetrics, compute_error_metrics
 from thermosim.physics.problem import ProblemSpec
@@ -40,6 +45,10 @@ class PINNEvaluationResult:
     reference_source: str
     energy_window_note: str
     full_interval_max_energy_imbalance: float | None = None
+    full_interval_energy_balance: EnergyBalanceResult | None = None
+    post_step_energy_balance: EnergyBalanceResult | None = None
+    q_bdry_by_face: dict[str, float] = field(default_factory=dict)
+    full_interval_q_bdry_by_face: dict[str, float] = field(default_factory=dict)
 
 
 def _predict_grid_chunked(
@@ -134,8 +143,8 @@ def evaluate_pinn_against_reference(
     param = next(model.parameters())
     device, dtype = param.device, param.dtype
 
-    nx_val = nx or (201 if problem.dimension == 1 else 101)
-    ny_val = (ny or 101) if problem.dimension == 2 else None
+    nx_val = (201 if problem.dimension == 1 else 101) if nx is None else nx
+    ny_val = (101 if ny is None else ny) if problem.dimension == 2 else None
     if nx_val < 3 or nx_val % 2 == 0:
         raise ValueError(f"nx must be odd >= 3 for Simpson energy quadrature, got {nx_val}.")
     if ny_val is not None and (ny_val < 3 or ny_val % 2 == 0):
@@ -185,26 +194,50 @@ def evaluate_pinn_against_reference(
     # Energy conservation & boundary-flux cross-check on validation grid
     dT_dn_bdry = _eval_boundary_normal_derivs(model, problem, x, t, y, device, dtype)
 
+    def _face_heat_totals(t_sub: np.ndarray, derivs: dict[str, np.ndarray]) -> dict[str, float]:
+        k_cond = problem.material.k
+        totals: dict[str, float] = {}
+        if problem.dimension == 1:
+            for face in ("left", "right"):
+                q_cum = _cum_simpson_time(t_sub, k_cond * derivs[face])
+                totals[face] = float(q_cum[-1])
+        else:
+            assert y is not None
+            wx = simpson_weights_1d(x)
+            wy = simpson_weights_1d(y)
+            for face in ("left", "right"):
+                rate = k_cond * (derivs[face] @ wy)
+                totals[face] = float(_cum_simpson_time(t_sub, rate)[-1])
+            for face in ("bottom", "top"):
+                rate = k_cond * (derivs[face] @ wx)
+                totals[face] = float(_cum_simpson_time(t_sub, rate)[-1])
+        return totals
+
+    full_eb = audit_energy_conservation(problem, x, t, T_pinn, y=y, dT_dn_bdry=dT_dn_bdry)
+    full_q_faces = _face_heat_totals(t, dT_dn_bdry)
+
     # Odd-length post-step window handling for step-Dirichlet problems (t^{-1/2} startup singularity)
     has_dirichlet = any(bc.kind == "dirichlet" for bc in problem.bcs.values())
     start_idx = 0
     window_note = f"Full interval t in [0, {problem.t_max}]s"
-    full_eb_max: float | None = None
+    post_eb: EnergyBalanceResult | None = None
     if problem.is_step_discontinuous and has_dirichlet:
         t_cut = 1.0 if problem.dimension == 1 else 20.0
         start_idx = min(int(np.searchsorted(t, t_cut)), nt - 3)
         if (nt - start_idx) % 2 == 0:
             start_idx = max(0, start_idx - 1) if start_idx + 1 > nt - 3 else start_idx + 1
         window_note = f"Post-step window t >= {t[start_idx]:.2f}s (odd Nt={nt - start_idx})"
-        full_eb = audit_energy_conservation(problem, x, t, T_pinn, y=y, dT_dn_bdry=dT_dn_bdry)
-        full_eb_max = full_eb.max_imbalance
+        dT_dn_win = {k: v[start_idx:] for k, v in dT_dn_bdry.items()}
+        eb = audit_energy_conservation(
+            problem, x, t[start_idx:], T_pinn[start_idx:], y=y, dT_dn_bdry=dT_dn_win
+        )
+        post_eb = eb
+        q_faces = _face_heat_totals(t[start_idx:], dT_dn_win)
+    else:
+        dT_dn_win = dT_dn_bdry
+        eb = full_eb
+        q_faces = full_q_faces
 
-    dT_dn_win = {k: v[start_idx:] for k, v in dT_dn_bdry.items()}
-    eb = audit_energy_conservation(
-        problem, x, t[start_idx:], T_pinn[start_idx:], y=y, dT_dn_bdry=dT_dn_win
-    )
-    if full_eb_max is None:
-        full_eb_max = eb.max_imbalance
     flux_mismatch = compute_boundary_flux_mismatch(
         problem, x, t[start_idx:], T_pinn[start_idx:], dT_dn_win, y=y
     )
@@ -235,8 +268,87 @@ def evaluate_pinn_against_reference(
         T_ref=T_ref,
         reference_source=ref_source,
         energy_window_note=window_note,
-        full_interval_max_energy_imbalance=full_eb_max,
+        full_interval_max_energy_imbalance=full_eb.max_imbalance,
+        full_interval_energy_balance=full_eb,
+        post_step_energy_balance=post_eb,
+        q_bdry_by_face=q_faces,
+        full_interval_q_bdry_by_face=full_q_faces,
     )
+
+
+def save_prediction_fields_npz(
+    eval_res: PINNEvaluationResult,
+    problem: ProblemSpec,
+    output_path: str | Path,
+    checkpoint_path: str | Path | None = None,
+    metadata_extra: dict[str, Any] | None = None,
+) -> Path:
+    """Persist validated spatiotemporal T_pinn/T_ref arrays and Section 3.5 metadata as fields.npz."""
+    for name, arr in (("T_pinn", eval_res.T_pinn), ("T_ref", eval_res.T_ref), ("x", eval_res.x), ("t", eval_res.t)):
+        if not np.all(np.isfinite(arr)):
+            raise ValueError(f"Non-finite values in '{name}' cannot be exported.")
+    if eval_res.y is not None and not np.all(np.isfinite(eval_res.y)):
+        raise ValueError("Non-finite values in 'y' cannot be exported.")
+
+    ckpt_sha = None
+    if checkpoint_path is not None and Path(checkpoint_path).exists():
+        ckpt_sha = hashlib.sha256(Path(checkpoint_path).read_bytes()).hexdigest()
+
+    meta: dict[str, Any] = {
+        "schema_version": "thermosim.fields.v1",
+        "case_manifest": problem.case_manifest(),
+        "resolution": {
+            "nx": int(eval_res.x.shape[0]),
+            "ny": int(eval_res.y.shape[0]) if eval_res.y is not None else 0,
+            "nt": int(eval_res.t.shape[0]),
+        },
+        "T_pinn_shape": list(eval_res.T_pinn.shape),
+        "T_pinn_dtype": str(eval_res.T_pinn.dtype),
+        "reference_source": eval_res.reference_source,
+        "checkpoint_path": str(checkpoint_path) if checkpoint_path is not None else None,
+        "checkpoint_sha256": ckpt_sha,
+    }
+    if metadata_extra:
+        meta["extra"] = metadata_extra
+
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(
+        out,
+        T_pinn=np.asarray(eval_res.T_pinn, dtype=np.float64),
+        T_ref=np.asarray(eval_res.T_ref, dtype=np.float64),
+        x=np.asarray(eval_res.x, dtype=np.float64),
+        y=np.asarray(eval_res.y, dtype=np.float64) if eval_res.y is not None else np.empty((0,), dtype=np.float64),
+        t=np.asarray(eval_res.t, dtype=np.float64),
+        metadata_json=np.array(json.dumps(meta)),
+    )
+    return out
+
+
+def load_prediction_fields_npz(npz_path: str | Path) -> dict[str, Any]:
+    """Load persisted fields.npz bundle, validating finite arrays and metadata."""
+    path = Path(npz_path)
+    with np.load(path, allow_pickle=False) as data:
+        meta = json.loads(str(data["metadata_json"].item()))
+        y_arr = np.asarray(data["y"], dtype=np.float64)
+        out = {
+            "T_pinn": np.asarray(data["T_pinn"], dtype=np.float64),
+            "T_ref": np.asarray(data["T_ref"], dtype=np.float64),
+            "x": np.asarray(data["x"], dtype=np.float64),
+            "y": y_arr if y_arr.size > 0 else None,
+            "t": np.asarray(data["t"], dtype=np.float64),
+            "metadata": meta,
+        }
+    for k in ("T_pinn", "T_ref", "x", "t"):
+        if not np.all(np.isfinite(out[k])):
+            raise ValueError(f"Loaded field '{k}' in {path} contains non-finite values.")
+    if out["y"] is not None and not np.all(np.isfinite(out["y"])):
+        raise ValueError(f"Loaded field 'y' in {path} contains non-finite values.")
+    if out["T_ref"].shape != out["T_pinn"].shape:
+        raise ValueError(f"T_ref vs T_pinn shape mismatch in {path}: {out['T_ref'].shape} vs {out['T_pinn'].shape}.")
+    if tuple(out["T_pinn"].shape) != tuple(meta["T_pinn_shape"]):
+        raise ValueError(f"Shape mismatch on reload: {out['T_pinn'].shape} vs {meta['T_pinn_shape']}.")
+    return out
 
 
 def plot_pinn_diagnostics(
@@ -244,7 +356,7 @@ def plot_pinn_diagnostics(
     history: list[dict[str, float]],
     output_dir: str | Path,
 ) -> list[Path]:
-    """Generate clean matplotlib diagnostic plots (comparison, error over time, loss curve)."""
+    """Generate diagnostic, multi-time heat propagation, and profile comparison plots."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -253,83 +365,131 @@ def plot_pinn_diagnostics(
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
     saved: list[Path] = []
+    unit_t = "[-]" if eval_res.case_id == "Case-0" else "[K]"
+    unit_s = "[-]" if eval_res.case_id == "Case-0" else "[s]"
+    unit_x = "[-]" if eval_res.case_id == "Case-0" else "[m]"
 
-    # 1. Training loss convergence
-    steps = [h["step"] for h in history]
-    fig, ax = plt.subplots(figsize=(7, 4))
-    for key, label in (("total", "Total"), ("pde", "PDE"), ("ic", "IC"), ("bc", "BC")):
-        vals = [max(h[key], 1e-12) for h in history]
-        ax.semilogy(steps, vals, label=label)
-    ax.set_xlabel("Optimization Step")
-    ax.set_ylabel("Loss (dimensionless)")
-    ax.set_title(f"{eval_res.case_id} — PINN Training Convergence")
-    ax.legend()
-    ax.grid(True, alpha=0.3)
-    p_loss = out / "loss_history.png"
-    fig.savefig(p_loss, dpi=150, bbox_inches="tight")
-    plt.close(fig)
-    saved.append(p_loss)
+    # 1. Training loss convergence (when optimization history is supplied)
+    if history:
+        steps = [h["step"] for h in history]
+        fig, ax = plt.subplots(figsize=(7, 4), constrained_layout=True)
+        for key, label in (("total", "Total"), ("pde", "PDE"), ("ic", "IC"), ("bc", "BC")):
+            vals = [max(h[key], 1e-12) for h in history]
+            ax.semilogy(steps, vals, label=label)
+        ax.set_xlabel("Optimization Step")
+        ax.set_ylabel("Loss (dimensionless)")
+        ax.set_title(f"{eval_res.case_id} — PINN Training Convergence")
+        ax.legend()
+        ax.grid(True, alpha=0.3)
+        p_loss = out / "loss_history.png"
+        fig.savefig(p_loss, dpi=150)
+        plt.close(fig)
+        saved.append(p_loss)
 
-    # 2. Temperature prediction vs reference & error
+    nt = len(eval_res.t)
+    snap_idxs = sorted({0, nt // 4, nt // 2, (3 * nt) // 4, nt - 1})
+
+    # 2. Multi-timestamp heat propagation & error figures
     if eval_res.y is None:
-        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4))
-        t_idxs = [0, len(eval_res.t) // 4, len(eval_res.t) // 2, -1]
-        for idx in t_idxs:
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.2), constrained_layout=True)
+        for idx in snap_idxs:
             tv = eval_res.t[idx]
-            ax1.plot(eval_res.x, eval_res.T_ref[idx], "-", label=f"Ref t={tv:.1f}s")
-            ax1.plot(eval_res.x, eval_res.T_pinn[idx], "--", label=f"PINN t={tv:.1f}s")
-        ax1.set_xlabel("x [m]")
-        ax1.set_ylabel("Temperature [K]")
-        ax1.set_title(f"{eval_res.case_id} — PINN vs Reference")
+            ax1.plot(eval_res.x, eval_res.T_ref[idx], "-", label=f"Ref t={tv:.1f}")
+            ax1.plot(eval_res.x, eval_res.T_pinn[idx], "--", label=f"PINN t={tv:.1f}")
+        ax1.set_xlabel(f"x {unit_x}")
+        ax1.set_ylabel(f"Temperature {unit_t}")
+        ax1.set_title(f"{eval_res.case_id} — PINN vs Reference Profiles")
         ax1.legend(fontsize=7, ncol=2)
         ax1.grid(True, alpha=0.3)
 
         ax2.plot(eval_res.t, eval_res.error_metrics.rmse_vs_time, label="RMSE(t)")
         ax2.plot(eval_res.t, eval_res.error_metrics.l_inf_vs_time, label="L_inf(t)")
-        ax2.set_xlabel("t [s]")
-        ax2.set_ylabel("Error [K]")
+        ax2.set_xlabel(f"t {unit_s}")
+        ax2.set_ylabel(f"Error {unit_t}")
         ax2.set_title(f"{eval_res.case_id} — Temporal Error")
         ax2.legend()
         ax2.grid(True, alpha=0.3)
         p_cmp = out / "comparison.png"
-        fig.savefig(p_cmp, dpi=150, bbox_inches="tight")
+        fig.savefig(p_cmp, dpi=150)
         plt.close(fig)
         saved.append(p_cmp)
-    else:
-        fig, axes = plt.subplots(1, 3, figsize=(13, 3.8))
-        idx = len(eval_res.t) // 2
-        vmin = float(min(eval_res.T_ref[idx].min(), eval_res.T_pinn[idx].min()))
-        vmax = float(max(eval_res.T_ref[idx].max(), eval_res.T_pinn[idx].max()))
-        im0 = axes[0].imshow(
-            eval_res.T_ref[idx].T, origin="lower", aspect="auto",
-            extent=[eval_res.x[0], eval_res.x[-1], eval_res.y[0], eval_res.y[-1]],
-            vmin=vmin, vmax=vmax, cmap="inferno",
-        )
-        axes[0].set_title(f"Reference t={eval_res.t[idx]:.0f}s")
-        fig.colorbar(im0, ax=axes[0], label="T [K]")
 
-        im1 = axes[1].imshow(
-            eval_res.T_pinn[idx].T, origin="lower", aspect="auto",
-            extent=[eval_res.x[0], eval_res.x[-1], eval_res.y[0], eval_res.y[-1]],
-            vmin=vmin, vmax=vmax, cmap="inferno",
-        )
-        axes[1].set_title(f"PINN t={eval_res.t[idx]:.0f}s")
-        fig.colorbar(im1, ax=axes[1], label="T [K]")
-
-        err_map = np.abs(eval_res.T_pinn[idx] - eval_res.T_ref[idx])
-        im2 = axes[2].imshow(
-            err_map.T, origin="lower", aspect="auto",
-            extent=[eval_res.x[0], eval_res.x[-1], eval_res.y[0], eval_res.y[-1]],
-            cmap="viridis",
-        )
-        axes[2].set_title("|PINN - Ref| [K]")
-        fig.colorbar(im2, ax=axes[2], label="|dT| [K]")
+        # Space-time heat propagation contour map (x vs t)
+        fig, axes = plt.subplots(1, 3, figsize=(13, 3.8), constrained_layout=True)
+        vmin = float(min(eval_res.T_ref.min(), eval_res.T_pinn.min()))
+        vmax = float(max(eval_res.T_ref.max(), eval_res.T_pinn.max()))
+        ext = [eval_res.x[0], eval_res.x[-1], eval_res.t[0], eval_res.t[-1]]
+        im0 = axes[0].imshow(eval_res.T_ref, origin="lower", aspect="auto", extent=ext, vmin=vmin, vmax=vmax, cmap="inferno")
+        axes[0].set_title("Reference T(x, t)")
+        im1 = axes[1].imshow(eval_res.T_pinn, origin="lower", aspect="auto", extent=ext, vmin=vmin, vmax=vmax, cmap="inferno")
+        axes[1].set_title("PINN T(x, t)")
+        fig.colorbar(im1, ax=axes[:2], label=f"T {unit_t}")
+        im2 = axes[2].imshow(np.abs(eval_res.T_pinn - eval_res.T_ref), origin="lower", aspect="auto", extent=ext, cmap="viridis")
+        axes[2].set_title("|PINN - Ref|(x, t)")
+        fig.colorbar(im2, ax=axes[2], label=f"|dT| {unit_t}")
         for ax in axes:
-            ax.set_xlabel("x [m]")
-            ax.set_ylabel("y [m]")
+            ax.set_xlabel(f"x {unit_x}")
+            ax.set_ylabel(f"t {unit_s}")
+        p_prop = out / "heat_propagation_profiles.png"
+        fig.savefig(p_prop, dpi=150)
+        plt.close(fig)
+        saved.append(p_prop)
+    else:
+        # 2D Multi-Timestamp Propagation Grid (5 snapshots: Ref / PINN / |Err| with shared scales)
+        n_snaps = len(snap_idxs)
+        fig, axes = plt.subplots(3, n_snaps, figsize=(3.2 * n_snaps, 8.2), constrained_layout=True)
+        vmin = float(min(eval_res.T_ref[snap_idxs].min(), eval_res.T_pinn[snap_idxs].min()))
+        vmax = float(max(eval_res.T_ref[snap_idxs].max(), eval_res.T_pinn[snap_idxs].max()))
+        err_all = np.abs(eval_res.T_pinn[snap_idxs] - eval_res.T_ref[snap_idxs])
+        emax = max(float(err_all.max()), 1e-8)
+        ext = [eval_res.x[0], eval_res.x[-1], eval_res.y[0], eval_res.y[-1]]
+
+        im_t = None
+        im_e = None
+        t_sfx = "" if eval_res.case_id == "Case-0" else "s"
+        for col, idx in enumerate(snap_idxs):
+            tv = eval_res.t[idx]
+            im_t = axes[0, col].imshow(eval_res.T_ref[idx].T, origin="lower", aspect="equal", extent=ext, vmin=vmin, vmax=vmax, cmap="inferno")
+            axes[0, col].set_title(f"Ref t={tv:.3g}{t_sfx}", fontsize=9)
+            axes[1, col].imshow(eval_res.T_pinn[idx].T, origin="lower", aspect="equal", extent=ext, vmin=vmin, vmax=vmax, cmap="inferno")
+            axes[1, col].set_title(f"PINN t={tv:.3g}{t_sfx}", fontsize=9)
+            im_e = axes[2, col].imshow(err_all[col].T, origin="lower", aspect="equal", extent=ext, vmin=0.0, vmax=emax, cmap="viridis")
+            axes[2, col].set_title(f"|Err| t={tv:.3g}{t_sfx}", fontsize=9)
+            axes[2, col].set_xlabel(f"x {unit_x}")
+        for r in range(3):
+            axes[r, 0].set_ylabel(f"y {unit_x}")
+        fig.colorbar(im_t, ax=axes[:2, :], label=f"Temperature {unit_t}", shrink=0.85)
+        fig.colorbar(im_e, ax=axes[2, :], label=f"|PINN - Ref| {unit_t}", shrink=0.85)
+        fig.suptitle(f"{eval_res.case_id} — Time-Dependent 2D Heat Propagation & Reference Comparison", fontsize=11)
         p_cmp = out / "comparison.png"
-        fig.savefig(p_cmp, dpi=150, bbox_inches="tight")
+        fig.savefig(p_cmp, dpi=150)
         plt.close(fig)
         saved.append(p_cmp)
+
+        # Centerline spatial profile snapshots + center-point temporal probe
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.2), constrained_layout=True)
+        mid_y = len(eval_res.y) // 2
+        mid_x = len(eval_res.x) // 2
+        for idx in snap_idxs:
+            tv = eval_res.t[idx]
+            ax1.plot(eval_res.x, eval_res.T_ref[idx, :, mid_y], "-", label=f"Ref t={tv:.3g}{t_sfx}")
+            ax1.plot(eval_res.x, eval_res.T_pinn[idx, :, mid_y], "--", label=f"PINN t={tv:.3g}{t_sfx}")
+        ax1.set_xlabel(f"x {unit_x} (at y={eval_res.y[mid_y]:.2f}m)")
+        ax1.set_ylabel(f"Temperature {unit_t}")
+        ax1.set_title(f"{eval_res.case_id} — Centerline Profile Evolution")
+        ax1.legend(fontsize=7, ncol=2)
+        ax1.grid(True, alpha=0.3)
+
+        ax2.plot(eval_res.t, eval_res.T_ref[:, mid_x, mid_y], "-", label=f"Ref probe ({eval_res.x[mid_x]:.2f}, {eval_res.y[mid_y]:.2f})")
+        ax2.plot(eval_res.t, eval_res.T_pinn[:, mid_x, mid_y], "--", label="PINN probe")
+        ax2.set_xlabel(f"t {unit_s}")
+        ax2.set_ylabel(f"Temperature {unit_t}")
+        ax2.set_title(f"{eval_res.case_id} — Center-Point Probe T(t)")
+        ax2.legend()
+        ax2.grid(True, alpha=0.3)
+        p_prop = out / "heat_propagation_profiles.png"
+        fig.savefig(p_prop, dpi=150)
+        plt.close(fig)
+        saved.append(p_prop)
 
     return saved

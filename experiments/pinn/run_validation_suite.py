@@ -1,4 +1,4 @@
-"""Run sequenced PINN training strategy evaluation and scientific validation."""
+"""Run sequenced PINN training, field export, conservation reporting, and visual generation."""
 
 from __future__ import annotations
 
@@ -7,35 +7,76 @@ import json
 from pathlib import Path
 from typing import Any
 
+import torch
+
 from thermosim.physics import get_canonical_case
 from thermosim.pinn import (
+    HeatPINN,
     PINNConfig,
     evaluate_pinn_against_reference,
     plot_pinn_diagnostics,
+    save_prediction_fields_npz,
     train_pinn,
 )
+from thermosim.pinn.config import resolve_device
 
 
-def run_case(case_id: str, cfg_dict: dict[str, Any] | None, out_root: Path) -> dict[str, Any]:
-    """Train, evaluate, plot, and summarize a single canonical case."""
+def run_case(
+    case_id: str,
+    cfg_dict: dict[str, Any] | None,
+    out_root: Path,
+    reeval_only: bool = False,
+) -> dict[str, Any]:
+    """Train (or reload saved checkpoint), evaluate, export fields.npz, plot, and summarize."""
     prob = get_canonical_case(case_id)
-    cfg = PINNConfig(**cfg_dict) if cfg_dict is not None else PINNConfig.for_problem(prob)
     case_dir = out_root / case_id
-    train_res = train_pinn(prob, cfg, output_dir=case_dir)
-    eval_res = evaluate_pinn_against_reference(train_res.model, prob, config=cfg, nt=101)
-    plot_pinn_diagnostics(eval_res, train_res.history, case_dir)
+
+    if reeval_only and (case_dir / "model.pt").exists() and (case_dir / "manifest.json").exists():
+        manifest = json.loads((case_dir / "manifest.json").read_text(encoding="utf-8"))
+        cfg = PINNConfig(**manifest["pinn_config"])
+        dtype = torch.float64 if manifest.get("final_model_dtype") == "torch.float64" else torch.float32
+        dev = resolve_device(cfg.device)
+        model = HeatPINN(prob.dimension, cfg.hidden_layers, cfg.activation)
+        model.load_state_dict(torch.load(case_dir / "model.pt", map_location="cpu", weights_only=True))
+        model = model.to(device=dev, dtype=dtype)
+        history = json.loads((case_dir / "history.json").read_text(encoding="utf-8"))
+        manifest["case"] = prob.case_manifest()
+        (case_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        used_lbfgs = bool(manifest.get("used_lbfgs", False))
+        adam_s = float(manifest.get("adam_elapsed_s", 0.0))
+        lbfgs_s = float(manifest.get("lbfgs_elapsed_s", 0.0))
+        total_s = float(manifest.get("total_elapsed_s", adam_s + lbfgs_s))
+        vram_mb = float(manifest.get("peak_cuda_memory_mb", 0.0))
+        dev_str = str(manifest.get("device", str(dev)))
+    else:
+        cfg = PINNConfig(**cfg_dict) if cfg_dict is not None else PINNConfig.for_problem(prob)
+        train_res = train_pinn(prob, cfg, output_dir=case_dir)
+        model = train_res.model
+        history = train_res.history
+        used_lbfgs = train_res.used_lbfgs
+        adam_s = train_res.adam_elapsed_s
+        lbfgs_s = train_res.lbfgs_elapsed_s
+        total_s = train_res.total_elapsed_s
+        vram_mb = train_res.peak_cuda_memory_mb
+        dev_str = train_res.device
+
+    eval_res = evaluate_pinn_against_reference(model, prob, config=cfg, nt=101)
+    save_prediction_fields_npz(
+        eval_res, prob, case_dir / "fields.npz", checkpoint_path=case_dir / "model.pt"
+    )
+    plot_pinn_diagnostics(eval_res, history, case_dir)
 
     em = eval_res.error_metrics
     eb = eval_res.energy_balance
     summary = {
         "case_id": case_id,
         "lbfgs_mode": cfg.lbfgs_mode,
-        "used_lbfgs": train_res.used_lbfgs,
-        "device": train_res.device,
-        "adam_elapsed_s": round(train_res.adam_elapsed_s, 4),
-        "lbfgs_elapsed_s": round(train_res.lbfgs_elapsed_s, 4),
-        "total_elapsed_s": round(train_res.total_elapsed_s, 4),
-        "peak_cuda_memory_mb": round(train_res.peak_cuda_memory_mb, 3),
+        "used_lbfgs": used_lbfgs,
+        "device": dev_str,
+        "adam_elapsed_s": round(adam_s, 4),
+        "lbfgs_elapsed_s": round(lbfgs_s, 4),
+        "total_elapsed_s": round(total_s, 4),
+        "peak_cuda_memory_mb": round(vram_mb, 3),
         "reference_source": eval_res.reference_source,
         "mae": em.mae,
         "rmse": em.rmse,
@@ -45,7 +86,19 @@ def run_case(case_id: str, cfg_dict: dict[str, Any] | None, out_root: Path) -> d
         "max_energy_imbalance": eb.max_imbalance,
         "final_energy_imbalance": float(eb.imbalance_ratio[-1]),
         "full_interval_max_energy_imbalance": eval_res.full_interval_max_energy_imbalance,
+        "full_interval_final_energy_imbalance": (
+            float(eval_res.full_interval_energy_balance.imbalance_ratio[-1])
+            if eval_res.full_interval_energy_balance is not None
+            else eb.imbalance_ratio[-1]
+        ),
+        "post_step_max_energy_imbalance": (
+            eval_res.post_step_energy_balance.max_imbalance
+            if eval_res.post_step_energy_balance is not None
+            else None
+        ),
         "energy_window_note": eval_res.energy_window_note,
+        "q_bdry_by_face_J": eval_res.q_bdry_by_face,
+        "full_interval_q_bdry_by_face_J": eval_res.full_interval_q_bdry_by_face,
         "boundary_flux_rmse": eval_res.boundary_flux_rmse,
         "heldout_residuals": eval_res.heldout_residuals,
         "temporal_rmse_start_mid_end": [
@@ -54,6 +107,7 @@ def run_case(case_id: str, cfg_dict: dict[str, Any] | None, out_root: Path) -> d
             float(em.rmse_vs_time[-1]),
         ],
         "spatial_rmse_max": float(em.spatial_rmse.max()),
+        "fields_npz": "fields.npz",
     }
     (case_dir / "metrics.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     return summary
@@ -66,7 +120,8 @@ def main() -> None:
         nargs="+",
         default=["Case-0", "Case-1A", "Case-1B", "Case-2A", "Case-2B"],
     )
-    parser.add_argument("--ablation", action="store_true", help="Compare Adam-only vs Adam+L-BFGS on Case-0 and Case-1A")
+    parser.add_argument("--ablation", action="store_true", help="Compare Adam-only vs Adam+L-BFGS")
+    parser.add_argument("--reeval-only", action="store_true", help="Reload existing checkpoints and regenerate metrics/fields/plots")
     args = parser.parse_args()
 
     here = Path(__file__).resolve().parent
@@ -81,21 +136,20 @@ def main() -> None:
         for cid in ("Case-0", "Case-1A"):
             adam_cfg = dict(configs[cid])
             adam_cfg["lbfgs_mode"] = "never"
-            res_adam = run_case(cid, adam_cfg, out_root / "ablation_adam_only")
-            print(f"[Adam-only] {cid}: relL2_dT={res_adam['relative_l2_delta_t']:.5f}, time={res_adam['total_elapsed_s']:.2f}s")
-            results[f"{cid}_adam_only"] = res_adam
+            res_adam = run_case(cid, adam_cfg, out_root / "ablation_adam_only", reeval_only=args.reeval_only)
+            results[f"{cid}_ablation_adam_only"] = res_adam
 
     for cid in args.cases:
-        res = run_case(cid, configs.get(cid), out_root)
+        res = run_case(cid, configs.get(cid), out_root, reeval_only=args.reeval_only)
         print(
             f"[{cid}] relL2_dT={res['relative_l2_delta_t']:.5f}, "
-            f"RMSE={res['rmse']:.4f}, L_inf={res['l_inf']:.4f}, "
             f"max_eps_E={res['max_energy_imbalance']:.5f}, "
-            f"VRAM={res['peak_cuda_memory_mb']:.1f}MB, time={res['total_elapsed_s']:.2f}s"
+            f"full_eps_E={res['full_interval_max_energy_imbalance']:.5f}, "
+            f"VRAM={res['peak_cuda_memory_mb']:.1f}MB"
         )
         results[cid] = res
 
-    (here / "results_summary.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
+    summary_path.write_text(json.dumps(results, indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":

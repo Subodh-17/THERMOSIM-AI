@@ -102,6 +102,28 @@ def test_canonical_cases_manifests_and_scaling() -> None:
         prob = get_canonical_case(cid)
         manifest = prob.case_manifest()
         assert manifest["case_id"] == cid
+        assert manifest["governing_equation"]
+        assert manifest["material"]["name"]
+        assert manifest["material"]["rho"] > 0.0
+        assert manifest["material"]["cp"] > 0.0
+        assert manifest["material"]["k"] > 0.0
         assert manifest["alpha"] > 0.0
+        assert manifest["geometry"]["Lx"] > 0.0
+        assert manifest["coordinate_units"] in ("m", "dimensionless")
+        assert manifest["time_units"] in ("s", "dimensionless")
+        assert manifest["temperature_units"] in ("K", "dimensionless")
+        ic_meta = manifest["initial_temperature"]
+        assert ic_meta["description"]
+        assert ic_meta["units"] == manifest["temperature_units"]
+        assert ic_meta["min"] <= ic_meta["mean"] <= ic_meta["max"]
+        if cid in ("Case-0", "Case-1B", "Case-2A", "Case-2B"):
+            assert ic_meta["is_uniform"] is False
+        else:
+            assert ic_meta["is_uniform"] is True
+        for bc_entry in manifest["boundary_conditions"].values():
+            assert bc_entry["kind"] in ("dirichlet", "neumann", "robin")
+            assert bc_entry["units"]
+        assert "active" in manifest["source_terms"]
+        assert manifest["source_method"]
         assert manifest["scaling"]["Delta_T_ref"] >= 1.0
         assert manifest["scaling"]["Fo_max"] > 0.0

@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
+import concurrent.futures
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 import hashlib
 import io
@@ -40,6 +41,52 @@ def _parse_cors_origins() -> tuple[str, ...]:
         "http://127.0.0.1:5173",
         "http://localhost:3000",
         "http://127.0.0.1:3000",
+    )
+
+
+_VALID_LOG_LEVELS = frozenset({"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"})
+
+
+def _parse_env_int(name: str, default: int, *, min_value: int = 1) -> int:
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    s = raw.strip()
+    if not s:
+        raise ValueError(f"{name} must be an integer >= {min_value}, got {raw!r}.")
+    try:
+        val = int(s)
+    except ValueError as exc:
+        raise ValueError(f"{name} must be an integer >= {min_value}, got {raw!r}.") from exc
+    if val < min_value:
+        raise ValueError(f"{name} must be >= {min_value}, got {val}.")
+    return val
+
+
+def _parse_env_float(name: str, default: float, *, min_value: float = 0.0, allow_equal: bool = False) -> float:
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    s = raw.strip()
+    if not s:
+        raise ValueError(f"{name} must be a finite float, got {raw!r}.")
+    try:
+        val = float(s)
+    except ValueError as exc:
+        raise ValueError(f"{name} must be a finite float, got {raw!r}.") from exc
+    ok = math.isfinite(val) and (val >= min_value if allow_equal else val > min_value)
+    if not ok:
+        cmp_op = ">=" if allow_equal else ">"
+        raise ValueError(f"{name} must be finite and {cmp_op} {min_value}, got {raw!r}.")
+    return val
+
+
+def _has_any_checkpoint(outputs_dir: Path) -> bool:
+    if not outputs_dir.is_dir():
+        return False
+    return any(
+        d.is_dir() and (d / "model.pt").is_file() and (d / "manifest.json").is_file()
+        for d in outputs_dir.iterdir()
     )
 
 
@@ -91,10 +138,12 @@ class BackendSettings:
     app_name: str = "THERMOSIM AI Scientific Backend"
     app_version: str = "0.2.0"
     outputs_dir: Path = field(default_factory=lambda: _default_repo_root() / "experiments" / "pinn" / "outputs")
+    runs_dir: Path | None = None
     cors_origins: tuple[str, ...] = field(default_factory=_parse_cors_origins)
     max_workers: int = 2
     max_queued_jobs: int = 16
     max_stored_jobs: int = 64
+    max_job_history: int = 1000
     max_total_grid_points: int = 250_000
     max_canonical_2d_grid_points: int = 1_030_301
     max_spatial_dim: int = 401
@@ -105,6 +154,86 @@ class BackendSettings:
     max_estimated_ram_mb: float = 512.0
     max_estimated_vram_mb: float = 1024.0
     job_timeout_s: float = 120.0
+    shutdown_grace_s: float = 10.0
+    max_concurrent_compares: int = 2
+    torch_threads: int | None = None
+    log_level: str = "INFO"
+
+    def __post_init__(self) -> None:
+        if self.max_workers < 1:
+            raise ValueError(f"max_workers must be >= 1, got {self.max_workers}.")
+        if self.max_queued_jobs < 1:
+            raise ValueError(f"max_queued_jobs must be >= 1, got {self.max_queued_jobs}.")
+        if self.max_stored_jobs < 1:
+            raise ValueError(f"max_stored_jobs must be >= 1, got {self.max_stored_jobs}.")
+        if self.max_job_history < 1:
+            raise ValueError(f"max_job_history must be >= 1, got {self.max_job_history}.")
+        if self.max_concurrent_compares < 1:
+            raise ValueError(f"max_concurrent_compares must be >= 1, got {self.max_concurrent_compares}.")
+        if not math.isfinite(self.job_timeout_s) or self.job_timeout_s <= 0.0:
+            raise ValueError(f"job_timeout_s must be finite and > 0, got {self.job_timeout_s}.")
+        if not math.isfinite(self.shutdown_grace_s) or self.shutdown_grace_s < 0.0:
+            raise ValueError(f"shutdown_grace_s must be finite and >= 0, got {self.shutdown_grace_s}.")
+        if self.torch_threads is not None and self.torch_threads < 1:
+            raise ValueError(f"torch_threads must be >= 1 when set, got {self.torch_threads}.")
+        norm_level = self.log_level.strip().upper()
+        if norm_level not in _VALID_LOG_LEVELS:
+            raise ValueError(f"log_level must be one of {sorted(_VALID_LOG_LEVELS)}, got {self.log_level!r}.")
+        object.__setattr__(self, "log_level", norm_level)
+
+    @classmethod
+    def from_env(cls) -> "BackendSettings":
+        """Load settings from THERMOSIM_* environment variables with strict startup validation."""
+        raw_outputs = os.environ.get("THERMOSIM_OUTPUTS_DIR")
+        if raw_outputs is None:
+            outputs_dir = _default_repo_root() / "experiments" / "pinn" / "outputs"
+        else:
+            s_out = raw_outputs.strip()
+            if not s_out:
+                raise ValueError("THERMOSIM_OUTPUTS_DIR must not be empty when set.")
+            outputs_dir = Path(s_out).expanduser().resolve()
+
+        if not _has_any_checkpoint(outputs_dir):
+            raise ValueError(
+                f"THERMOSIM_OUTPUTS_DIR ({outputs_dir}) does not exist or contains no canonical checkpoints."
+            )
+
+        raw_runs = os.environ.get("THERMOSIM_RUNS_DIR")
+        if raw_runs is None:
+            runs_dir: Path | None = (_default_repo_root() / "runs" / "backend").resolve()
+        elif not raw_runs.strip():
+            runs_dir = None
+        else:
+            runs_dir = Path(raw_runs.strip()).expanduser().resolve()
+
+        raw_threads = os.environ.get("THERMOSIM_TORCH_THREADS")
+        torch_threads: int | None
+        if raw_threads is None or not raw_threads.strip():
+            torch_threads = None
+        else:
+            torch_threads = _parse_env_int("THERMOSIM_TORCH_THREADS", 1, min_value=1)
+
+        raw_lvl = os.environ.get("THERMOSIM_LOG_LEVEL", "INFO")
+        norm_lvl = raw_lvl.strip().upper()
+        if norm_lvl not in _VALID_LOG_LEVELS:
+            raise ValueError(
+                f"THERMOSIM_LOG_LEVEL must be one of {sorted(_VALID_LOG_LEVELS)}, got {raw_lvl!r}."
+            )
+
+        return cls(
+            outputs_dir=outputs_dir,
+            runs_dir=runs_dir,
+            cors_origins=_parse_cors_origins(),
+            max_workers=_parse_env_int("THERMOSIM_MAX_WORKERS", 2, min_value=1),
+            max_queued_jobs=_parse_env_int("THERMOSIM_MAX_QUEUED_JOBS", 16, min_value=1),
+            max_stored_jobs=_parse_env_int("THERMOSIM_MAX_STORED_JOBS", 64, min_value=1),
+            max_job_history=_parse_env_int("THERMOSIM_MAX_JOB_HISTORY", 1000, min_value=1),
+            job_timeout_s=_parse_env_float("THERMOSIM_JOB_TIMEOUT_S", 120.0, min_value=0.0, allow_equal=False),
+            shutdown_grace_s=_parse_env_float("THERMOSIM_SHUTDOWN_GRACE_S", 10.0, min_value=0.0, allow_equal=True),
+            max_concurrent_compares=_parse_env_int("THERMOSIM_MAX_CONCURRENT_COMPARES", 2, min_value=1),
+            torch_threads=torch_threads,
+            log_level=norm_lvl,
+        )
 
 
 @dataclass(frozen=True)
@@ -341,11 +470,38 @@ class BackendRuntime:
         self.settings = settings or BackendSettings()
         self.cache = CheckpointCache(self.settings.outputs_dir)
         self.gpu_lock = threading.Lock()
+        self.compare_slots = threading.BoundedSemaphore(max(1, self.settings.max_concurrent_compares))
+        self._compares_lock = threading.Lock()
+        self._compares_in_flight = 0
         self.executor = ThreadPoolExecutor(
             max_workers=max(1, self.settings.max_workers),
             thread_name_prefix="thermosim-sim",
         )
 
-    def shutdown(self) -> None:
-        self.executor.shutdown(wait=True, cancel_futures=True)
+    def try_acquire_compare(self) -> bool:
+        if not self.compare_slots.acquire(blocking=False):
+            return False
+        with self._compares_lock:
+            self._compares_in_flight += 1
+        return True
+
+    def release_compare(self) -> None:
+        with self._compares_lock:
+            self._compares_in_flight = max(0, self._compares_in_flight - 1)
+        self.compare_slots.release()
+
+    @property
+    def compares_in_flight(self) -> int:
+        with self._compares_lock:
+            return self._compares_in_flight
+
+    def shutdown(
+        self,
+        grace_s: float | None = None,
+        running_futures: list[Future[Any]] | None = None,
+    ) -> None:
+        timeout = self.settings.shutdown_grace_s if grace_s is None else max(0.0, float(grace_s))
+        self.executor.shutdown(wait=False, cancel_futures=True)
+        if running_futures:
+            concurrent.futures.wait(running_futures, timeout=timeout)
         self.cache.clear()

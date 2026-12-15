@@ -31,6 +31,9 @@ class HealthResponse(BaseModel):
     active_jobs: int
     queued_jobs: int
     cuda_available: bool
+    compares_in_flight: int = 0
+    store: Literal["ok", "disabled", "error"] = "disabled"
+    recovered_interrupted_jobs: int = 0
 
 
 class ResourceLimitsInfo(BaseModel):

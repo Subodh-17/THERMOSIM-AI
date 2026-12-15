@@ -1,0 +1,47 @@
+job_timeout job_id=cb0a5b9d01d54c1e case=Case-0 mode=pinn_train device=cpu stage=timeout status=failed duration_s=120.138664 error_code=simulation_timeout
+job_timeout job_id=cd0f097743954b23 case=Case-0 mode=pinn_train device=cpu stage=timeout status=failed duration_s=1.028638 error_code=simulation_timeout
+job_timeout job_id=35393d965367467c case=Case-2B mode=reference device=cpu stage=timeout status=failed duration_s=1.424872 error_code=simulation_timeout
+job_timeout job_id=a47ac24fe24f4bc3 case=Case-0 mode=pinn_train device=cpu stage=timeout status=failed duration_s=1.007805 error_code=simulation_timeout
+admission_rejected reason=too_many_jobs pending=2 max_queued_jobs=2
+job_interrupted job_id=1bfbc6d296cd4573 case=Case-0 mode=pinn_train device=cpu stage=interrupted status=failed duration_s=3.029158 error_code=job_interrupted
+job_interrupted job_id=0d65354ea0364ec2 case=Case-0 mode=pinn_train device=cpu stage=interrupted status=failed duration_s=0.028754 error_code=job_interrupted
+job_interrupted job_id=177e06f9f82e4b99 case=Case-2B mode=pinn_pretrained device=cpu stage=interrupted status=failed duration_s=0.050807 error_code=job_interrupted
+job_interrupted job_id=2de6f95ac6a94ed3 case=Case-2B mode=pinn_pretrained device=cpu stage=interrupted status=failed duration_s=0.039639 error_code=job_interrupted
+== 1. durations (sequential, idle) ==
+Case-2B reference 101^3        completed wall=  1.65s exec=1.493517 err=None
+Case-2B pinn cpu 101^3         completed wall=  4.18s exec=4.014198 err=None
+Case-2B pinn cuda 101^3        completed wall=  2.02s exec=1.880814 err=None
+Case-0 pinn_train cpu max      failed    wall=120.16s exec=120.138664 err=simulation_timeout
+Case-0 pinn_train cuda max     completed wall=116.01s exec=115.927857 err=None
+compare Case-2B 101^3 auto: HTTP 200 1.51s, response 0.0 MB
+
+== 2. cancellation latency (cancel while running) ==
+pinn_train cpu             stage@cancel=training_pinn      cancel-resp=running   -> cancelled after 0.06s (stage cancelled)
+Case-2B reference 101^3    stage@cancel=solving_reference  cancel-resp=running   -> cancelled after 1.24s (stage cancelled)
+
+== 3. job_timeout_s overrun (timeout=1.0s) ==
+pinn_train cpu             -> failed stage=timeout err=simulation_timeout wall=1.11s (limit 1.0s)
+Case-2B reference 101^3    -> failed stage=timeout err=simulation_timeout wall=1.45s (limit 1.0s)
+wait_for_completion past timeout: HTTP returned after 1.01s with status=running
+   ...that job later ended as failed / simulation_timeout: 'Simulation exceeded job_timeout_s=1.0s.'
+
+== 4. compare bypasses queue/limits ==
+queue full -> new run: 429 too_many_jobs
+8 concurrent compares while queue full: statuses=[200, 429] total 2.9s, per-call 0.1-2.9s; process threads 147->159; health active=1 queued=1
+
+== 5. GPU lock head-of-line + cancel while waiting for lock ==
+cuda inference behind cuda training: stage after 1s=running_inference; cancelled at 1s -> terminal cancelled after 0.06s more (training finished completed exec=114.48119s)
+
+== 6. shutdown with a running job ==
+lifespan shutdown blocked for 0.03s (running job is not signalled)
+
+== 7. restart loses job state ==
+after restart: 200 completed None
+
+== 8. eviction of finished jobs (max_stored_jobs=3) ==
+first job after 4 newer runs: results 410 status 200 | latest: 200
+
+== 9. duplicate submission ==
+identical POSTs -> two distinct jobs
+
+torch intra-op threads per job: 24 | logical CPUs: 32 | max_workers: 2

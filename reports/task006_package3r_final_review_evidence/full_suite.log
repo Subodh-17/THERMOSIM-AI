@@ -1,0 +1,384 @@
+============================= test session starts =============================
+platform win32 -- Python 3.11.0, pytest-9.0.2, pluggy-1.6.0
+rootdir: F:\wce 2027 thermosim AI
+configfile: pyproject.toml
+testpaths: tests
+plugins: anyio-4.14.2, hypothesis-6.168.3, langsmith-0.14.4, asyncio-1.4.0, cov-7.1.0, requests-mock-1.12.1
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collected 157 items
+
+tests\test_analytical_and_crank_nicolson.py .......                      [  4%]
+tests\test_backend\test_api_routes_and_validation.py .....F              [  8%]
+tests\test_backend\test_backend_scientific_integration.py ....           [ 10%]
+tests\test_backend\test_reliability_abort.py ......                      [ 14%]
+tests\test_backend\test_reliability_compare_admission.py ...             [ 16%]
+tests\test_backend\test_reliability_logging.py .....                     [ 19%]
+tests\test_backend\test_reliability_persistence.py .......               [ 24%]
+tests\test_backend\test_reliability_settings.py .................        [ 35%]
+tests\test_backend\test_reliability_shutdown.py ...                      [ 36%]
+tests\test_backend\test_reliability_wait.py ..                           [ 38%]
+tests\test_backend\test_store.py ......                                  [ 42%]
+tests\test_energy_conservation.py ...                                    [ 43%]
+tests\test_environment_and_specs.py .....                                [ 47%]
+tests\test_frontend_e2e.py F                                             [ 47%]
+tests\test_fullstack_integration.py ........                             [ 52%]
+tests\test_mms_and_convergence.py .....                                  [ 56%]
+tests\test_package2_scientific_integrity.py .....                        [ 59%]
+tests\test_package2r_frontend.py F                                       [ 59%]
+tests\test_package2r_remediation.py ......                               [ 63%]
+tests\test_package2s_frontend.py .                                       [ 64%]
+tests\test_package2s_remediation.py ......                               [ 68%]
+tests\test_package2t_remediation.py ..                                   [ 69%]
+tests\test_package3_frontend_polling.py .                                [ 70%]
+tests\test_parallel\test_parallel_prediction.py ........                 [ 75%]
+tests\test_parallel\test_parallel_training_and_benchmarks.py .........F. [ 82%]
+                                                                         [ 82%]
+tests\test_pinn\test_pinn_autograd_and_losses.py ......                  [ 85%]
+tests\test_pinn\test_pinn_scientific_validation.py .......               [ 90%]
+tests\test_pinn\test_step_lifted_integration.py ........                 [ 95%]
+tests\test_test_infrastructure.py .......                                [100%]
+
+================================== FAILURES ===================================
+_________________ test_uvicorn_live_server_startup_and_health _________________
+
+tmp_path = WindowsPath('C:/Users/Subodh/AppData/Local/Temp/pytest-of-Subodh/pytest-260/test_uvicorn_live_server_start0')
+
+    def test_uvicorn_live_server_startup_and_health(tmp_path) -> None:
+        """(1) Verify Uvicorn boots thermosim.backend.app:app and serves /api/health over HTTP cleanly."""
+        import os
+        import socket
+        import subprocess
+        import sys
+        import httpx
+    
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+    
+        env = os.environ.copy()
+        env["THERMOSIM_RUNS_DIR"] = str(tmp_path / "backend_runs")
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "uvicorn", "thermosim.backend.app:app", "--host", "127.0.0.1", "--port", str(port)],
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        try:
+            ready = False
+            for _ in range(40):
+                try:
+                    resp = httpx.get(f"http://127.0.0.1:{port}/api/health", timeout=0.5)
+                    if resp.status_code == 200:
+                        assert resp.json()["status"] == "ok"
+                        ready = True
+                        break
+                except Exception:
+                    time.sleep(0.25)
+>           assert ready, "Uvicorn server failed to respond on /api/health within 10 s."
+E           AssertionError: Uvicorn server failed to respond on /api/health within 10 s.
+E           assert False
+
+tests\test_backend\test_api_routes_and_validation.py:260: AssertionError
+________________ test_frontend_real_backend_e2e_and_visual_qa _________________
+
+    def test_frontend_real_backend_e2e_and_visual_qa() -> None:
+        """Verify full frontend-to-backend flow, animation, charts, comparison, validation, tablet layout, and a11y."""
+        prune_runs("e2e", keep=KEEP_RUNS)
+        run_dir = new_run_dir("e2e")
+        shot_dir = run_dir / "screenshots"
+        shot_dir.mkdir()
+        assert_not_historical(shot_dir)
+        dist_dir = run_dir / "dist"  # temporary: removed after the run
+        manifest: dict = {"run_dir": str(run_dir), "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "processes": []}
+        servers: list[ManagedProcess] = []
+        outcome = "error"
+    
+        try:
+            manifest["build"] = build_frontend_isolated(dist_dir, run_dir / "logs" / "vite_build.log")
+    
+            api_port = free_port()
+            fe_port = free_port()
+            manifest["environment"] = _environment_record(api_port, fe_port)
+    
+            env_be = os.environ.copy()
+            env_be["THERMOSIM_RUNS_DIR"] = str(run_dir / "backend_runs")
+            env_be["THERMOSIM_CORS_ORIGINS"] = f"http://127.0.0.1:{fe_port},http://localhost:{fe_port}"
+            be = _start_backend(api_port, env_be, run_dir, "initial")
+            servers.append(be)
+    
+            env_fe = os.environ.copy()
+            env_fe["VITE_API_PROXY_TARGET"] = f"http://127.0.0.1:{api_port}"
+            # node + vite.js directly: no npm.cmd/cmd.exe intermediates whose children could be orphaned.
+            fe = ManagedProcess(
+                "vite-preview",
+                [node_executable(), str(vite_entry()), "preview", "--outDir", str(dist_dir),
+                 "--host", "127.0.0.1", "--port", str(fe_port), "--strictPort"],
+                FRONTEND_DIR,
+                env_fe,
+                run_dir / "logs" / "vite_preview.log",
+            )
+            servers.append(fe)
+    
+>           wait_http_ok(f"http://127.0.0.1:{api_port}/api/health", be)
+
+tests\test_frontend_e2e.py:117: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+url = 'http://127.0.0.1:61025/api/health'
+owner = <_e2e_support.ManagedProcess object at 0x000002299495C790>
+timeout = 30.0
+
+    def wait_http_ok(url: str, owner: ManagedProcess, timeout: float = 30.0) -> None:
+        """Poll ``url`` until HTTP 200; fail fast with the server log if the owner process exits."""
+        import httpx
+    
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if not owner.alive():
+>               raise AssertionError(
+                    f"{owner.name} exited with code {owner.proc.returncode} before becoming ready.\n"
+                    f"--- {owner.log_path} (tail) ---\n{owner.log_tail()}"
+                )
+E               AssertionError: backend-initial exited with code 1 before becoming ready.
+E               --- F:\wce 2027 thermosim AI\test-artifacts\e2e\20261215T193212Z-00007bf67c60d738\logs\backend_initial.log (tail) ---
+E                   uvicorn.main()
+E                 File "C:\Users\Subodh\AppData\Local\Programs\Python\Python311\Lib\site-packages\click\core.py", line 1631, in __call__
+E                   return self.main(*args, **kwargs)
+E                          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E                 File "C:\Users\Subodh\AppData\Local\Programs\Python\Python311\Lib\site-packages\click\core.py", line 1552, in main
+E                   rv = self.invoke(ctx)
+E                        ^^^^^^^^^^^^^^^^
+E                 File "C:\Users\Subodh\AppData\Local\Programs\Python\Python311\Lib\site-packages\click\core.py", line 1415, in invoke
+E                   return ctx.invoke(self.callback, **ctx.params)
+E                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E                 File "C:\Users\Subodh\AppData\Local\Programs\Python\Python311\Lib\site-packages\click\core.py", line 910, in invoke
+E                   return callback(*args, **kwargs)
+E                          ^^^^^^^^^^^^^^^^^^^^^^^^^
+E                 File "C:\Users\Subodh\AppData\Local\Programs\Python\Python311\Lib\site-packages\uvicorn\main.py", line 440, in main
+E                   run(
+E                 File "C:\Users\Subodh\AppData\Local\Programs\Python\Python311\Lib\site-packages\uvicorn\main.py", line 609, in run
+E                   config.load_app()
+E                 File "C:\Users\Subodh\AppData\Local\Programs\Python\Python311\Lib\site-packages\uvicorn\config.py", line 428, in load_app
+E                   return import_from_string(self.app)
+E                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E                 File "C:\Users\Subodh\AppData\Local\Programs\Python\Python311\Lib\site-packages\uvicorn\importer.py", line 22, in import_from_string
+E                   raise exc from None
+E                 File "C:\Users\Subodh\AppData\Local\Programs\Python\Python311\Lib\site-packages\uvicorn\importer.py", line 19, in import_from_string
+E                   module = importlib.import_module(module_str)
+E                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E                 File "C:\Users\Subodh\AppData\Local\Programs\Python\Python311\Lib\importlib\__init__.py", line 126, in import_module
+E                   return _bootstrap._gcd_import(name[level:], package, level)
+E                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E                 File "<frozen importlib._bootstrap>", line 1206, in _gcd_import
+E                 File "<frozen importlib._bootstrap>", line 1178, in _find_and_load
+E                 File "<frozen importlib._bootstrap>", line 1128, in _find_and_load_unlocked
+E                 File "<frozen importlib._bootstrap>", line 241, in _call_with_frames_removed
+E                 File "<frozen importlib._bootstrap>", line 1206, in _gcd_import
+E                 File "<frozen importlib._bootstrap>", line 1178, in _find_and_load
+E                 File "<frozen importlib._bootstrap>", line 1128, in _find_and_load_unlocked
+E                 File "<frozen importlib._bootstrap>", line 241, in _call_with_frames_removed
+E                 File "<frozen importlib._bootstrap>", line 1206, in _gcd_import
+E                 File "<frozen importlib._bootstrap>", line 1178, in _find_and_load
+E                 File "<frozen importlib._bootstrap>", line 1142, in _find_and_load_unlocked
+E               ModuleNotFoundError: No module named 'thermosim'
+
+tests\_e2e_support.py:287: AssertionError
+_______ test_package2r_frontend_badges_polling_race_and_csv_provenance ________
+
+    def test_package2r_frontend_badges_polling_race_and_csv_provenance() -> None:
+        """Verify Recent Runs badges, stale-poll guard, unknown/insufficient cards, and exact M-4 CSV exports."""
+        prune_runs("p2r-fe", keep=5)
+        run_dir = new_run_dir("p2r-fe")
+        dist_dir = run_dir / "dist"
+        servers: list[ManagedProcess] = []
+        try:
+            build_frontend_isolated(dist_dir, run_dir / "logs" / "vite_build.log")
+            api_port = free_port()
+            fe_port = free_port()
+    
+            env_be = os.environ.copy()
+            env_be["THERMOSIM_RUNS_DIR"] = str(run_dir / "backend_runs")
+            env_be["THERMOSIM_CORS_ORIGINS"] = f"http://127.0.0.1:{fe_port},http://localhost:{fe_port}"
+            be = ManagedProcess(
+                "p2r-be",
+                [sys.executable, "-m", "uvicorn", "thermosim.backend.app:app", "--host", "127.0.0.1", "--port", str(api_port)],
+                REPO_ROOT,
+                env_be,
+                run_dir / "logs" / "be.log",
+            )
+            servers.append(be)
+    
+            env_fe = os.environ.copy()
+            env_fe["VITE_API_PROXY_TARGET"] = f"http://127.0.0.1:{api_port}"
+            fe = ManagedProcess(
+                "p2r-fe",
+                [
+                    node_executable(),
+                    str(vite_entry()),
+                    "preview",
+                    "--outDir",
+                    str(dist_dir),
+                    "--host",
+                    "127.0.0.1",
+                    "--port",
+                    str(fe_port),
+                    "--strictPort",
+                ],
+                FRONTEND_DIR,
+                env_fe,
+                run_dir / "logs" / "fe.log",
+            )
+            servers.append(fe)
+    
+>           wait_http_ok(f"http://127.0.0.1:{api_port}/api/health", be)
+
+tests\test_package2r_frontend.py:75: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+url = 'http://127.0.0.1:57189/api/health'
+owner = <_e2e_support.ManagedProcess object at 0x0000022C45717910>
+timeout = 30.0
+
+    def wait_http_ok(url: str, owner: ManagedProcess, timeout: float = 30.0) -> None:
+        """Poll ``url`` until HTTP 200; fail fast with the server log if the owner process exits."""
+        import httpx
+    
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if not owner.alive():
+>               raise AssertionError(
+                    f"{owner.name} exited with code {owner.proc.returncode} before becoming ready.\n"
+                    f"--- {owner.log_path} (tail) ---\n{owner.log_tail()}"
+                )
+E               AssertionError: p2r-be exited with code 1 before becoming ready.
+E               --- F:\wce 2027 thermosim AI\test-artifacts\p2r-fe\20261215T193331Z-00007c08c1b997cc\logs\be.log (tail) ---
+E                   uvicorn.main()
+E                 File "C:\Users\Subodh\AppData\Local\Programs\Python\Python311\Lib\site-packages\click\core.py", line 1631, in __call__
+E                   return self.main(*args, **kwargs)
+E                          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E                 File "C:\Users\Subodh\AppData\Local\Programs\Python\Python311\Lib\site-packages\click\core.py", line 1552, in main
+E                   rv = self.invoke(ctx)
+E                        ^^^^^^^^^^^^^^^^
+E                 File "C:\Users\Subodh\AppData\Local\Programs\Python\Python311\Lib\site-packages\click\core.py", line 1415, in invoke
+E                   return ctx.invoke(self.callback, **ctx.params)
+E                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E                 File "C:\Users\Subodh\AppData\Local\Programs\Python\Python311\Lib\site-packages\click\core.py", line 910, in invoke
+E                   return callback(*args, **kwargs)
+E                          ^^^^^^^^^^^^^^^^^^^^^^^^^
+E                 File "C:\Users\Subodh\AppData\Local\Programs\Python\Python311\Lib\site-packages\uvicorn\main.py", line 440, in main
+E                   run(
+E                 File "C:\Users\Subodh\AppData\Local\Programs\Python\Python311\Lib\site-packages\uvicorn\main.py", line 609, in run
+E                   config.load_app()
+E                 File "C:\Users\Subodh\AppData\Local\Programs\Python\Python311\Lib\site-packages\uvicorn\config.py", line 428, in load_app
+E                   return import_from_string(self.app)
+E                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E                 File "C:\Users\Subodh\AppData\Local\Programs\Python\Python311\Lib\site-packages\uvicorn\importer.py", line 22, in import_from_string
+E                   raise exc from None
+E                 File "C:\Users\Subodh\AppData\Local\Programs\Python\Python311\Lib\site-packages\uvicorn\importer.py", line 19, in import_from_string
+E                   module = importlib.import_module(module_str)
+E                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E                 File "C:\Users\Subodh\AppData\Local\Programs\Python\Python311\Lib\importlib\__init__.py", line 126, in import_module
+E                   return _bootstrap._gcd_import(name[level:], package, level)
+E                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E                 File "<frozen importlib._bootstrap>", line 1206, in _gcd_import
+E                 File "<frozen importlib._bootstrap>", line 1178, in _find_and_load
+E                 File "<frozen importlib._bootstrap>", line 1128, in _find_and_load_unlocked
+E                 File "<frozen importlib._bootstrap>", line 241, in _call_with_frames_removed
+E                 File "<frozen importlib._bootstrap>", line 1206, in _gcd_import
+E                 File "<frozen importlib._bootstrap>", line 1178, in _find_and_load
+E                 File "<frozen importlib._bootstrap>", line 1128, in _find_and_load_unlocked
+E                 File "<frozen importlib._bootstrap>", line 241, in _call_with_frames_removed
+E                 File "<frozen importlib._bootstrap>", line 1206, in _gcd_import
+E                 File "<frozen importlib._bootstrap>", line 1178, in _find_and_load
+E                 File "<frozen importlib._bootstrap>", line 1142, in _find_and_load_unlocked
+E               ModuleNotFoundError: No module named 'thermosim'
+
+tests\_e2e_support.py:287: AssertionError
+__________ test_empty_shard_weighted_loss_no_nan_and_cli_happy_path ___________
+
+tmp_path = WindowsPath('C:/Users/Subodh/AppData/Local/Temp/pytest-of-Subodh/pytest-260/test_empty_shard_weighted_loss0')
+
+    def test_empty_shard_weighted_loss_no_nan_and_cli_happy_path(tmp_path: Path) -> None:
+        """Verify empty local shard doesn't produce 0*NaN and _cli prediction worker honors pre_env_threads."""
+        enforce_tf32_off()
+        prob = get_canonical_case("Case-1A")
+        cfg = PINNConfig.for_problem(prob, hidden_layers=(16, 16), n_interior=64, n_ic=16, n_bc_per_face=16)
+        batch = sample_collocation_batch(prob, 64, 16, 16, seed=42).to(torch.device("cpu"), torch.float32)
+        model = HeatPINN(1, (16, 16))
+        # world_size=65 on n_interior=64, n_ic=16 puts 0 interior & 0 IC items on rank 64
+        local_b, g_counts = partition_collocation_batch(batch, rank=64, world_size=65)
+        assert local_b.z_interior.shape[0] == 0 and local_b.z_ic.shape[0] == 0
+        w_loss, _ = compute_sample_weighted_pinn_loss(model, local_b, g_counts, prob.compute_scaling().Fo_max, cfg, world_size=65)
+        assert torch.isfinite(w_loss) and float(w_loss) >= 0.0
+    
+        ckpt_dir = tmp_path / "ckpt"
+        ckpt_dir.mkdir(parents=True, exist_ok=True)
+        torch.save(model.state_dict(), ckpt_dir / "model.pt")
+        (ckpt_dir / "manifest.json").write_text(json.dumps({"pinn_config": cfg.model_dump()}), encoding="utf-8")
+    
+        payload = {
+            "kind": "prediction",
+            "tag": "cli_happy",
+            "mode": "cuda_gpu" if torch.cuda.is_available() else "seq_cpu",
+            "case_id": "Case-1A",
+            "checkpoint_dir": str(ckpt_dir),
+            "nx": 11,
+            "nt": 5,
+            "workers": 1,
+            "p_core_only": True,
+            "repeats": 1,
+            "pre_env_threads": 1,
+            "theta_out_npy": str(tmp_path / "theta.npy"),
+        }
+>       res = _run_cli_subprocess(payload, tmp_path)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_parallel\test_parallel_training_and_benchmarks.py:208: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+payload = {'case_id': 'Case-1A', 'checkpoint_dir': 'C:\\Users\\Subodh\\AppData\\Local\\Temp\\pytest-of-Subodh\\pytest-260\\test_empty_shard_weighted_loss0\\ckpt', 'kind': 'prediction', 'mode': 'cuda_gpu', ...}
+work_dir = WindowsPath('C:/Users/Subodh/AppData/Local/Temp/pytest-of-Subodh/pytest-260/test_empty_shard_weighted_loss0')
+
+    def _run_cli_subprocess(payload: dict[str, Any], work_dir: Path) -> dict[str, Any]:
+        work_dir.mkdir(parents=True, exist_ok=True)
+        req_path = work_dir / f"{payload['tag']}_payload.json"
+        res_path = work_dir / f"{payload['tag']}_result.json"
+        req_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    
+        proc = subprocess.run(
+            [sys.executable, "-m", "thermosim.parallel._cli", "--payload-json", str(req_path), "--result-json", str(res_path)],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=1800,
+        )
+        if proc.returncode != 0:
+>           raise RuntimeError(
+                f"Isolated benchmark subprocess failed for '{payload['tag']}' (rc={proc.returncode}):\n"
+                f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+            )
+E           RuntimeError: Isolated benchmark subprocess failed for 'cli_happy' (rc=1):
+E           STDOUT:
+E           
+E           STDERR:
+E           C:\Users\Subodh\AppData\Local\Programs\Python\Python311\python.exe: Error while finding module specification for 'thermosim.parallel._cli' (ModuleNotFoundError: No module named 'thermosim')
+
+src\thermosim\parallel\benchmark.py:43: RuntimeError
+============================ slowest 10 durations =============================
+138.47s call     tests/test_package3_frontend_polling.py::test_m3_frontend_truthful_polling_restart_20s_failure_reconnect_and_run_switch
+86.12s call     tests/test_package2s_frontend.py::test_package2s_cross_run_compare_race_and_l1_l5_isolation
+59.25s call     tests/test_frontend_e2e.py::test_frontend_real_backend_e2e_and_visual_qa
+51.50s call     tests/test_package2r_frontend.py::test_package2r_frontend_badges_polling_race_and_csv_provenance
+30.93s call     tests/test_backend/test_api_routes_and_validation.py::test_uvicorn_live_server_startup_and_health
+28.77s call     tests/test_pinn/test_pinn_scientific_validation.py::test_live_pinn_training_case_0
+17.64s call     tests/test_pinn/test_step_lifted_integration.py::test_parallel_training_and_validation_runner_step_lifted
+14.08s call     tests/test_package2s_remediation.py::test_fm4_case2b_high_nt_wall_step_discontinuity_and_non_authoritative
+10.60s call     tests/test_pinn/test_step_lifted_integration.py::test_parallel_prediction_modes_on_step_lifted_model
+10.29s call     tests/test_parallel/test_parallel_prediction.py::test_empty_grid_and_mp_capacity_error_handling
+=========================== short test summary info ===========================
+FAILED tests/test_backend/test_api_routes_and_validation.py::test_uvicorn_live_server_startup_and_health
+FAILED tests/test_frontend_e2e.py::test_frontend_real_backend_e2e_and_visual_qa
+FAILED tests/test_package2r_frontend.py::test_package2r_frontend_badges_polling_race_and_csv_provenance
+FAILED tests/test_parallel/test_parallel_training_and_benchmarks.py::test_empty_shard_weighted_loss_no_nan_and_cli_happy_path
+================== 4 failed, 153 passed in 571.41s (0:09:31) ==================
+rc=1

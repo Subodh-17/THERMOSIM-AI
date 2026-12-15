@@ -96,6 +96,7 @@ def test_frontend_real_backend_e2e_and_visual_qa() -> None:
         manifest["environment"] = _environment_record(api_port, fe_port)
 
         env_be = os.environ.copy()
+        env_be["THERMOSIM_RUNS_DIR"] = str(run_dir / "backend_runs")
         env_be["THERMOSIM_CORS_ORIGINS"] = f"http://127.0.0.1:{fe_port},http://localhost:{fe_port}"
         be = _start_backend(api_port, env_be, run_dir, "initial")
         servers.append(be)

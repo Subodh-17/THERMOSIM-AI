@@ -1,4 +1,4 @@
-import { AlertCircle, X } from "lucide-react";
+import { AlertCircle, RefreshCw, WifiOff, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiClientError, apiClient } from "./api/client";
 import { Navbar, type ActiveTab } from "./components/Navbar";
@@ -10,6 +10,7 @@ import type {
   CaseSummaryResponse,
   CompareResponse,
   HealthResponse,
+  PollingStatusState,
   RecentRunSummary,
   ReferenceSolverChoice,
   SimulationResultsResponse,
@@ -17,6 +18,10 @@ import type {
   SimulationStatusResponse,
   SystemInfoResponse,
 } from "./types/api";
+
+// Bounded exponential backoff: 250ms..4s cap across 11 retries (~31.75s total), spanning >=20s backend restarts.
+const POLL_BACKOFF_SCHEDULE_MS = [250, 500, 1000, 2000, 4000, 4000, 4000, 4000, 4000, 4000, 4000];
+const HEALTH_RECOVERY_INTERVAL_MS = 2500;
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("overview");
@@ -34,10 +39,17 @@ export default function App() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isComparing, setIsComparing] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [pollingState, setPollingState] = useState<PollingStatusState>({ phase: "idle" });
 
   const pollTimerRef = useRef<number | null>(null);
+  const recoveryTimerRef = useRef<number | null>(null);
   const pollGenRef = useRef<number>(0);
   const activePollIdRef = useRef<string | null>(null);
+  const pollAbortRef = useRef<AbortController | null>(null);
+  const pollingStateRef = useRef<PollingStatusState>({ phase: "idle" });
+  pollingStateRef.current = pollingState;
+  const resumePollRef = useRef<((simId: string) => void) | null>(null);
 
   const activeResultSimIdRef = useRef<string | null>(null);
   const bootstrapGenRef = useRef<number>(0);
@@ -62,16 +74,25 @@ export default function App() {
     setComparison(null);
   }, []);
 
-  const stopPolling = useCallback(() => {
+  const stopPolling = useCallback((nextState: PollingStatusState = { phase: "idle" }) => {
     pollGenRef.current += 1;
     activePollIdRef.current = null;
+    if (pollAbortRef.current) {
+      pollAbortRef.current.abort();
+      pollAbortRef.current = null;
+    }
     if (pollTimerRef.current !== null) {
       window.clearTimeout(pollTimerRef.current);
       pollTimerRef.current = null;
     }
+    if (recoveryTimerRef.current !== null) {
+      window.clearTimeout(recoveryTimerRef.current);
+      recoveryTimerRef.current = null;
+    }
+    setPollingState(nextState);
   }, []);
 
-  const loadBootstrap = useCallback(async () => {
+  const loadBootstrap = useCallback(async (clearBanner = true) => {
     const myBootGen = ++bootstrapGenRef.current;
     try {
       const [h, sys, caseList] = await Promise.all([
@@ -83,7 +104,13 @@ export default function App() {
       setHealth(h);
       setSystemInfo(sys);
       setCases(caseList);
-      setBannerError(null);
+      setConnectionError(null);
+      if (clearBanner) {
+        setBannerError(null);
+      }
+      if (pollingStateRef.current.phase === "unavailable" && pollingStateRef.current.canResume) {
+        resumePollRef.current?.(pollingStateRef.current.simulationId);
+      }
       if (selectedCaseId) {
         const detail = await apiClient.getCaseDetail(selectedCaseId);
         if (bootstrapGenRef.current === myBootGen) {
@@ -92,10 +119,12 @@ export default function App() {
       }
     } catch (err) {
       if (bootstrapGenRef.current !== myBootGen) return;
+      const msg = err instanceof Error ? err.message : "Failed to connect to backend.";
       setHealth(null);
       setCases([]);
       setCaseDetail(null);
-      setBannerError(err instanceof Error ? err.message : "Failed to connect to backend.");
+      setConnectionError(msg);
+      setBannerError(msg);
     }
   }, [selectedCaseId]);
 
@@ -183,18 +212,50 @@ export default function App() {
 
   const pollJobStatus = useCallback(
     (simId: string) => {
-      stopPolling();
+      stopPolling({ phase: "polling", simulationId: simId });
       const myGen = pollGenRef.current;
       activePollIdRef.current = simId;
+      let consecutiveFailures = 0;
+      const maxTransientFailures = POLL_BACKOFF_SCHEDULE_MS.length;
+
+      const isTransientPollError = (err: unknown): boolean =>
+        err instanceof ApiClientError && (err.code === "network_unreachable" || err.status >= 500);
+
+      const scheduleReconnectHealthProbe = () => {
+        const probeGen = pollGenRef.current;
+        if (recoveryTimerRef.current !== null) {
+          window.clearTimeout(recoveryTimerRef.current);
+          recoveryTimerRef.current = null;
+        }
+        const probeHealth = async () => {
+          if (pollGenRef.current !== probeGen) return;
+          try {
+            const h = await apiClient.getHealth();
+            if (pollGenRef.current !== probeGen) return;
+            setHealth(h);
+            setConnectionError(null);
+            pollJobStatus(simId);
+          } catch {
+            if (pollGenRef.current !== probeGen) return;
+            recoveryTimerRef.current = window.setTimeout(probeHealth, HEALTH_RECOVERY_INTERVAL_MS);
+          }
+        };
+        recoveryTimerRef.current = window.setTimeout(probeHealth, HEALTH_RECOVERY_INTERVAL_MS);
+      };
+
       const tick = async () => {
         if (pollGenRef.current !== myGen || activePollIdRef.current !== simId) {
           return;
         }
+        const controller = new AbortController();
+        pollAbortRef.current = controller;
         try {
-          const st = await apiClient.getSimulationStatus(simId);
+          const st = await apiClient.getSimulationStatus(simId, { signal: controller.signal });
           if (pollGenRef.current !== myGen || activePollIdRef.current !== simId || st.simulation_id !== simId) {
             return;
           }
+          consecutiveFailures = 0;
+          setConnectionError(null);
           setActiveJob(st);
           setRecentRuns((prev) =>
             prev.map((r) => {
@@ -205,6 +266,7 @@ export default function App() {
               return {
                 ...r,
                 status: st.status,
+                status_unavailable: false,
                 scientifically_validated: st.scientifically_validated,
                 validation_status: st.validation_status,
                 validation_label: st.validation_label,
@@ -215,42 +277,94 @@ export default function App() {
           if (st.status === "completed") {
             stopPolling();
             await loadSimulationOutput(simId);
-            void loadBootstrap();
+            void loadBootstrap(false);
             return;
           }
           if (st.status === "failed" || st.status === "cancelled") {
             stopPolling();
             if (st.error) setBannerError(`${st.error.code}: ${st.error.message}`);
-            void loadBootstrap();
+            void loadBootstrap(false);
             return;
           }
+          setPollingState({ phase: "polling", simulationId: simId });
           if (pollGenRef.current === myGen && activePollIdRef.current === simId) {
             pollTimerRef.current = window.setTimeout(tick, 180);
           }
         } catch (err) {
+          if (err instanceof ApiClientError && err.code === "request_aborted") {
+            return;
+          }
           if (pollGenRef.current !== myGen || activePollIdRef.current !== simId) {
             return;
           }
-          stopPolling();
+          const isTransient = isTransientPollError(err);
+          const errMsg = err instanceof Error ? err.message : "Status polling failed.";
+          if (isTransient && consecutiveFailures < maxTransientFailures) {
+            consecutiveFailures += 1;
+            const delayMs = POLL_BACKOFF_SCHEDULE_MS[Math.min(consecutiveFailures - 1, POLL_BACKOFF_SCHEDULE_MS.length - 1)];
+            setConnectionError(errMsg);
+            setPollingState({
+              phase: "reconnecting",
+              simulationId: simId,
+              attempt: consecutiveFailures,
+              maxAttempts: maxTransientFailures,
+              nextRetryMs: delayMs,
+              message: errMsg,
+            });
+            setRecentRuns((prev) =>
+              prev.map((r) =>
+                r.simulation_id === simId && !isTerminalStatus(r.status)
+                  ? {
+                      ...r,
+                      status_unavailable: true,
+                      scientifically_validated: false,
+                      validation_status: "unknown",
+                      validation_label: "Status Unavailable (Reconnecting)",
+                    }
+                  : r,
+              ),
+            );
+            pollTimerRef.current = window.setTimeout(tick, delayMs);
+            return;
+          }
+          const reasonCode = err instanceof ApiClientError ? err.code : "status_unavailable";
+          const canResume = isTransient;
+          if (canResume) {
+            setConnectionError(errMsg);
+          }
+          stopPolling({
+            phase: "unavailable",
+            simulationId: simId,
+            reasonCode,
+            message: errMsg,
+            canResume,
+          });
+          // Retain the last confirmed activeJob.status (never fabricate "failed"); update Overview indicator truthfully.
           setRecentRuns((prev) =>
             prev.map((r) =>
               r.simulation_id === simId && !isTerminalStatus(r.status)
                 ? {
                     ...r,
+                    status_unavailable: true,
                     scientifically_validated: false,
                     validation_status: "unknown",
-                    validation_label: "Status Unknown (Polling Interrupted)",
+                    validation_label: canResume
+                      ? "Status Unavailable (Connection Lost)"
+                      : "Status Unavailable (Not Found on Backend)",
                   }
                 : r,
             ),
           );
-          setBannerError(err instanceof Error ? err.message : "Status polling failed.");
+          if (canResume) {
+            scheduleReconnectHealthProbe();
+          }
         }
       };
       pollTimerRef.current = window.setTimeout(tick, 120);
     },
     [stopPolling, loadSimulationOutput, loadBootstrap],
   );
+  resumePollRef.current = pollJobStatus;
 
   const handleSubmitSimulation = async (payload: SimulationRunRequest) => {
     stopPolling();
@@ -313,7 +427,7 @@ export default function App() {
       );
       if (st.status === "cancelled" || st.status === "completed" || st.status === "failed") {
         stopPolling();
-        void loadBootstrap();
+        void loadBootstrap(false);
       } else {
         pollJobStatus(simId);
       }
@@ -420,12 +534,55 @@ export default function App() {
         onSelectTab={setActiveTab}
         health={health}
         systemInfo={systemInfo}
-        backendError={bannerError}
+        backendError={connectionError}
         onRefreshHealth={() => void loadBootstrap()}
         hasResults={results !== null}
       />
 
       <main className="mx-auto max-w-[1480px] px-4 py-6 sm:px-6">
+        {pollingState.phase === "reconnecting" && (
+          <div
+            role="status"
+            data-testid="polling-status-banner"
+            className="mb-5 flex items-start justify-between gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200"
+          >
+            <div className="flex items-start gap-2.5">
+              <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+              <span>
+                Backend connection lost while polling job {pollingState.simulationId}. Reconnecting (attempt{" "}
+                {pollingState.attempt}/{pollingState.maxAttempts}, retrying in{" "}
+                {(pollingState.nextRetryMs / 1000).toFixed(2)} s) &mdash; retaining last confirmed status.
+              </span>
+            </div>
+          </div>
+        )}
+
+        {pollingState.phase === "unavailable" && (
+          <div
+            role="status"
+            data-testid="polling-status-banner"
+            className="mb-5 flex items-center justify-between gap-3 rounded-md border border-slate-600/60 bg-slate-800/70 px-4 py-3 text-xs text-slate-200"
+          >
+            <div className="flex items-start gap-2.5">
+              <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+              <span>
+                Status unavailable for job {pollingState.simulationId} ({pollingState.reasonCode}):{" "}
+                {pollingState.message}. Last confirmed server state has been preserved without assuming failure.
+              </span>
+            </div>
+            {pollingState.canResume && (
+              <button
+                type="button"
+                onClick={() => pollJobStatus(pollingState.simulationId)}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded border border-cyan-500/40 bg-cyan-500/15 px-2.5 py-1 text-xs font-medium text-cyan-200 hover:bg-cyan-500/25"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Check status</span>
+              </button>
+            )}
+          </div>
+        )}
+
         {bannerError && (
           <div
             role="alert"
@@ -468,10 +625,12 @@ export default function App() {
             caseDetail={caseDetail}
             systemInfo={systemInfo}
             activeJob={activeJob}
+            pollingState={pollingState}
             isSubmitting={isSubmitting}
             onSelectCase={(cid) => setSelectedCaseId(cid)}
             onSubmitSimulation={(req) => void handleSubmitSimulation(req)}
             onCancelSimulation={(sid) => void handleCancelSimulation(sid)}
+            onResumePolling={(sid) => pollJobStatus(sid)}
           />
         )}
 

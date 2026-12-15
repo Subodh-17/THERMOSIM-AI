@@ -1,0 +1,58 @@
+============================= test session starts =============================
+platform win32 -- Python 3.11.0, pytest-9.0.2, pluggy-1.6.0
+rootdir: F:\wce 2027 thermosim AI
+configfile: pyproject.toml
+testpaths: tests
+plugins: anyio-4.14.2, hypothesis-6.168.3, langsmith-0.14.4, asyncio-1.4.0, cov-7.1.0, requests-mock-1.12.1
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collected 154 items
+
+tests\test_analytical_and_crank_nicolson.py .......                      [  4%]
+tests\test_backend\test_api_routes_and_validation.py ......              [  8%]
+tests\test_backend\test_backend_scientific_integration.py ....           [ 11%]
+tests\test_backend\test_reliability_abort.py ......                      [ 14%]
+tests\test_backend\test_reliability_compare_admission.py ...             [ 16%]
+tests\test_backend\test_reliability_logging.py ....                      [ 19%]
+tests\test_backend\test_reliability_persistence.py .....                 [ 22%]
+tests\test_backend\test_reliability_settings.py .................        [ 33%]
+tests\test_backend\test_reliability_shutdown.py ...                      [ 35%]
+tests\test_backend\test_reliability_wait.py ..                           [ 37%]
+tests\test_backend\test_store.py ......                                  [ 40%]
+tests\test_energy_conservation.py ...                                    [ 42%]
+tests\test_environment_and_specs.py .....                                [ 46%]
+tests\test_frontend_e2e.py .                                             [ 46%]
+tests\test_fullstack_integration.py ........                             [ 51%]
+tests\test_mms_and_convergence.py .....                                  [ 55%]
+tests\test_package2_scientific_integrity.py .....                        [ 58%]
+tests\test_package2r_frontend.py .                                       [ 59%]
+tests\test_package2r_remediation.py ......                               [ 62%]
+tests\test_package2s_frontend.py .                                       [ 63%]
+tests\test_package2s_remediation.py ......                               [ 67%]
+tests\test_package2t_remediation.py ..                                   [ 68%]
+tests\test_package3_frontend_polling.py .                                [ 69%]
+tests\test_parallel\test_parallel_prediction.py ........                 [ 74%]
+tests\test_parallel\test_parallel_training_and_benchmarks.py ........... [ 81%]
+                                                                         [ 81%]
+tests\test_pinn\test_pinn_autograd_and_losses.py ......                  [ 85%]
+tests\test_pinn\test_pinn_scientific_validation.py .......               [ 90%]
+tests\test_pinn\test_step_lifted_integration.py ........                 [ 95%]
+tests\test_test_infrastructure.py .......                                [100%]
+
+============================ slowest 15 durations =============================
+46.74s call     tests/test_frontend_e2e.py::test_frontend_real_backend_e2e_and_visual_qa
+45.00s call     tests/test_package2r_frontend.py::test_package2r_frontend_badges_polling_race_and_csv_provenance
+40.61s call     tests/test_package3_frontend_polling.py::test_u9_frontend_status_polling_tolerates_transient_503_and_stops_on_404
+36.50s call     tests/test_package2s_frontend.py::test_package2s_cross_run_compare_race_and_l1_l5_isolation
+29.33s call     tests/test_pinn/test_pinn_scientific_validation.py::test_live_pinn_training_case_0
+16.62s call     tests/test_pinn/test_step_lifted_integration.py::test_parallel_training_and_validation_runner_step_lifted
+10.77s call     tests/test_pinn/test_step_lifted_integration.py::test_parallel_prediction_modes_on_step_lifted_model
+10.75s call     tests/test_parallel/test_parallel_prediction.py::test_empty_grid_and_mp_capacity_error_handling
+9.23s call     tests/test_parallel/test_parallel_training_and_benchmarks.py::test_ddp_cpu_training_matches_sequential_cpu_parameters
+7.92s call     tests/test_package2r_remediation.py::test_l1_case2b_full_201_step_cache_accuracy_and_upsampling
+6.07s call     tests/test_parallel/test_parallel_prediction.py::test_parallel_prediction_modes_ordering_and_parity
+5.80s call     tests/test_parallel/test_parallel_training_and_benchmarks.py::test_empty_shard_weighted_loss_no_nan_and_cli_happy_path
+5.66s call     tests/test_backend/test_reliability_persistence.py::test_u7b_hard_crash_recovery_marks_running_job_interrupted
+5.64s call     tests/test_backend/test_api_routes_and_validation.py::test_uvicorn_live_server_startup_and_health
+5.58s call     tests/test_backend/test_reliability_shutdown.py::test_u5_live_uvicorn_subprocess_shutdown_prompt_and_clean
+======================= 154 passed in 348.53s (0:05:48) =======================
+rc=0

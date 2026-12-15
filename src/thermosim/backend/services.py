@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 from concurrent.futures import Future
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import hashlib
+import json
+import logging
 import math
 import threading
 import time
-from typing import Any
+from typing import Any, Literal
 import uuid
 
 import numpy as np
@@ -49,6 +52,7 @@ from thermosim.pinn.evaluate import (
 )
 from thermosim.reference import evaluate_analytical, solve_reference
 from .core import BackendRuntime, BackendSettings, CANONICAL_VALIDATED_RESOLUTIONS, estimate_job_memory_mb
+from .store import JobStore, ResultCorruptError, ResultExpiredError
 from .schemas import (
     BoundaryConditionInput,
     CanonicalValidationBaseline,
@@ -82,6 +86,8 @@ from .validation import (
     compute_auto_strides,
     is_validated_resolution,
 )
+
+log = logging.getLogger("thermosim.backend")
 
 
 class BackendError(Exception):
@@ -125,6 +131,8 @@ class _SimulationJob:
     completed_at_utc: str | None = None
     execution_time_s: float | None = None
     error: ErrorDetail | None = None
+    abort_reason: str | None = None
+    deadline: float | None = None
     cancel_event: threading.Event = field(default_factory=threading.Event)
     done_event: threading.Event = field(default_factory=threading.Event)
     future: Future[Any] | None = None
@@ -190,10 +198,18 @@ def _bc_to_domain(bc_in: BoundaryConditionInput, is_si: bool) -> BoundaryConditi
 class SimulationManager:
     """Thread-safe scientific simulation lifecycle manager and case registry."""
 
-    def __init__(self, runtime: BackendRuntime) -> None:
+    def __init__(
+        self,
+        runtime: BackendRuntime,
+        store: JobStore | None = None,
+        recovered_interrupted_jobs: int = 0,
+    ) -> None:
         self.runtime = runtime
         self.settings: BackendSettings = runtime.settings
+        self.store = store
+        self._recovered_interrupted_jobs = int(recovered_interrupted_jobs)
         self._jobs_lock = threading.Lock()
+        self._worker_local = threading.local()
         self._jobs: dict[str, _SimulationJob] = {}
         self._evidence_lock = threading.Lock()
         # Content-addressed cache keyed on ((len, sha256) of metrics, (len, sha256) of eval_manifest)
@@ -321,10 +337,53 @@ class SimulationManager:
         except (OSError, json.JSONDecodeError, ValueError):
             return False, None, None, None
 
+    def shutdown(self, grace_s: float | None = None) -> None:
+        """Signal running jobs, cancel queued futures as job_interrupted, and bound executor wait."""
+        running_futures: list[Future[Any]] = []
+        with self._jobs_lock:
+            for job in self._jobs.values():
+                if job.status in ("queued", "running"):
+                    job.abort_reason = "shutdown"
+                    job.cancel_event.set()
+                    if job.status == "queued" and job.future is not None and job.future.cancel():
+                        err = ErrorDetail(
+                            code="job_interrupted",
+                            message="Simulation interrupted by backend shutdown.",
+                        )
+                        completed_at = _utc_now_iso()
+                        self._transition_locked(
+                            job,
+                            status="failed",
+                            stage="interrupted",
+                            scientifically_validated=False,
+                            validation_status="fail",
+                            validation_label="Not Validated (Execution Failed)",
+                            completed_at_utc=completed_at,
+                            error=err,
+                        )
+                        job.done_event.set()
+                        log.warning(
+                            "job_interrupted job_id=%s stage=interrupted status=failed error_code=job_interrupted",
+                            job.simulation_id,
+                        )
+                    elif job.future is not None and not job.future.done():
+                        running_futures.append(job.future)
+        t_sd0 = time.perf_counter()
+        log.info("shutdown_started running_futures=%d grace_s=%s", len(running_futures), grace_s)
+        self.runtime.shutdown(grace_s=grace_s, running_futures=running_futures)
+        log.info("shutdown_completed duration_s=%.6f", time.perf_counter() - t_sd0)
+
     def health(self) -> HealthResponse:
         with self._jobs_lock:
             active = sum(1 for j in self._jobs.values() if j.status == "running")
             queued = sum(1 for j in self._jobs.values() if j.status == "queued")
+        store_state: Literal["ok", "disabled", "error"] = "disabled"
+        if self.store is not None:
+            try:
+                self.store.list(limit=1, offset=0)
+                store_state = "ok"
+            except Exception:
+                store_state = "error"
         return HealthResponse(
             status="ok",
             app_name=self.settings.app_name,
@@ -332,6 +391,9 @@ class SimulationManager:
             active_jobs=active,
             queued_jobs=queued,
             cuda_available=torch.cuda.is_available(),
+            compares_in_flight=self.runtime.compares_in_flight,
+            store=store_state,
+            recovered_interrupted_jobs=self._recovered_interrupted_jobs,
         )
 
     def system_info(self) -> SystemInfoResponse:
@@ -754,37 +816,154 @@ class SimulationManager:
         with self._jobs_lock:
             pending = sum(1 for j in self._jobs.values() if j.status in ("queued", "running"))
             if pending >= self.settings.max_queued_jobs:
+                log.warning(
+                    "admission_rejected reason=too_many_jobs pending=%d max_queued_jobs=%d",
+                    pending,
+                    self.settings.max_queued_jobs,
+                )
                 raise BackendError(
                     429,
                     "too_many_jobs",
                     f"Job queue full ({pending} active/queued >= max_queued_jobs={self.settings.max_queued_jobs}).",
                 )
             self._evict_finished_if_needed_locked()
+            if self.store is not None:
+                self.store.insert_job(
+                    {
+                        "simulation_id": sim_id,
+                        "status": job.status,
+                        "stage": job.stage,
+                        "created_at_utc": job.created_at_utc,
+                        "is_canonical": job.is_canonical,
+                        "scientifically_validated": job.scientifically_validated,
+                        "validation_status": job.validation_status,
+                        "validation_label": job.validation_label,
+                        "request_json": req.model_dump_json(),
+                    }
+                )
             self._jobs[sim_id] = job
             job.future = self.runtime.executor.submit(self._execute_job, job, req, resolved)
 
-        if req.wait_for_completion:
-            finished = job.done_event.wait(timeout=self.settings.job_timeout_s)
-            if not finished:
-                job.cancel_event.set()
+        log.info(
+            "job_submitted job_id=%s case=%s mode=%s device=%s nx=%s ny=%s nt=%s",
+            sim_id,
+            resolved.problem.case_id,
+            resolved.exec_mode,
+            resolved.target_device,
+            resolved.nx,
+            resolved.ny,
+            resolved.nt,
+        )
         return self.get_status(sim_id)
 
-    def _check_abort(self, job: _SimulationJob, t_start: float) -> None:
+    _STORE_TRANSITION_FIELDS = frozenset(
+        {
+            "status",
+            "stage",
+            "started_at_utc",
+            "completed_at_utc",
+            "execution_time_s",
+            "validation_status",
+            "validation_label",
+            "scientifically_validated",
+        }
+    )
+
+    def _transition_locked(
+        self,
+        job: _SimulationJob,
+        _store_only: dict[str, Any] | None = None,
+        **fields: Any,
+    ) -> None:
+        for key, value in fields.items():
+            setattr(job, key, value)
+        if self.store is not None:
+            db_fields: dict[str, Any] = {
+                k: v for k, v in fields.items() if k in self._STORE_TRANSITION_FIELDS
+            }
+            if "error" in fields:
+                err_obj = fields["error"]
+                db_fields["error_json"] = err_obj.model_dump_json() if err_obj is not None else None
+            if _store_only:
+                db_fields.update(_store_only)
+            if db_fields:
+                self.store.transition(job.simulation_id, ("queued", "running"), **db_fields)
+
+    def _evict_store(self) -> None:
+        if self.store is not None:
+            self.store.evict(
+                max_results=self.settings.max_stored_jobs,
+                max_history=self.settings.max_job_history,
+            )
+
+    def _transition(self, job: _SimulationJob, **fields: Any) -> None:
+        with self._jobs_lock:
+            self._transition_locked(job, **fields)
+
+    def _abort_requested(self, job: _SimulationJob) -> bool:
         if job.cancel_event.is_set():
-            raise InterruptedError("Simulation cancelled by request.")
-        if (time.perf_counter() - t_start) > self.settings.job_timeout_s:
+            return True
+        if job.deadline is not None and time.perf_counter() > job.deadline:
+            if job.abort_reason is None:
+                job.abort_reason = "timeout"
+            job.cancel_event.set()
+            return True
+        return False
+
+    def _raise_for_abort(self, job: _SimulationJob) -> None:
+        reason = job.abort_reason
+        if reason == "timeout":
             raise TimeoutError(f"Simulation exceeded job_timeout_s={self.settings.job_timeout_s}s.")
+        if reason == "shutdown":
+            raise InterruptedError("Simulation interrupted by backend shutdown.")
+        raise InterruptedError("Simulation cancelled by request.")
+
+    def _check_abort(self, job: _SimulationJob, *, check_deadline: bool = True) -> None:
+        if check_deadline:
+            if self._abort_requested(job):
+                self._raise_for_abort(job)
+        else:
+            # Final commit re-checks cancel/shutdown only so completed work isn't discarded on post-audit deadline overrun.
+            if job.abort_reason in ("cancel", "shutdown") or (
+                job.cancel_event.is_set() and job.abort_reason != "timeout"
+            ):
+                self._raise_for_abort(job)
+
+    @contextmanager
+    def _gpu(self, job: _SimulationJob | None = None):
+        active_job = job if job is not None else getattr(self._worker_local, "job", None)
+        while True:
+            if active_job is not None:
+                self._check_abort(active_job)
+            if self.runtime.gpu_lock.acquire(timeout=0.1):
+                break
+        try:
+            yield
+        finally:
+            self.runtime.gpu_lock.release()
 
     def _execute_job(self, job: _SimulationJob, req: SimulationRunRequest, res: _ResolvedProblem) -> None:
         enforce_tf32_off()
+        self._worker_local.job = job
         t_start = time.perf_counter()
-        job.started_at_utc = _utc_now_iso()
-        job.status = "running"
-        job.stage = "preparing"
+        self._transition(
+            job,
+            started_at_utc=_utc_now_iso(),
+            status="running",
+            stage="preparing",
+            deadline=t_start + self.settings.job_timeout_s,
+        )
         prob = res.problem
+        log.info(
+            "job_started job_id=%s case=%s mode=%s device=%s",
+            job.simulation_id,
+            prob.case_id,
+            res.exec_mode,
+            res.target_device,
+        )
 
         try:
-            self._check_abort(job, t_start)
+            self._check_abort(job)
             x, y, t = _validation_axes(prob, res.nx, res.ny, res.nt)
             sc = prob.compute_scaling()
 
@@ -797,11 +976,11 @@ class SimulationManager:
             is_prediction = res.exec_mode != "reference"
 
             if res.exec_mode == "pinn_pretrained":
-                job.stage = "loading_checkpoint"
+                self._transition(job, stage="loading_checkpoint")
                 t_l0 = time.perf_counter()
                 cached = self.runtime.cache.get(prob.case_id, res.target_device, problem=prob)
                 t_load_s = time.perf_counter() - t_l0
-                self._check_abort(job, t_start)
+                self._check_abort(job)
                 model = cached.model
                 model_type = cached.pinn_config.model_type
                 ckpt_identity = {
@@ -811,12 +990,14 @@ class SimulationManager:
                     "step_lift_params": cached.manifest.get("step_lift_params"),
                     "final_model_dtype": str(next(model.parameters()).dtype),
                 }
-                job.stage = "running_inference"
-                T_field = self._predict_on_grid(model, prob, x, y, t, res.target_device, req.parallel_backend)
+                self._transition(job, stage="running_inference")
+                T_field = self._predict_on_grid(
+                    model, prob, x, y, t, res.target_device, req.parallel_backend
+                )
                 source_label = f"PINN Prediction ({type(model).__name__})"
 
             elif res.exec_mode == "pinn_train":
-                job.stage = "training_pinn"
+                self._transition(job, stage="training_pinn")
                 topts = req.training_options
                 mtype = topts.model_type if topts else "mlp"
                 hlayers = topts.hidden_layers if topts else (32, 32)
@@ -840,11 +1021,15 @@ class SimulationManager:
                     seed=seed,
                 )
                 if res.target_device == "cuda":
-                    with self.runtime.gpu_lock:
-                        train_res = train_pinn(prob, cfg, output_dir=None, cancel_check=job.cancel_event.is_set)
+                    with self._gpu(job):
+                        train_res = train_pinn(
+                            prob, cfg, output_dir=None, cancel_check=lambda: self._abort_requested(job)
+                        )
                 else:
-                    train_res = train_pinn(prob, cfg, output_dir=None, cancel_check=job.cancel_event.is_set)
-                self._check_abort(job, t_start)
+                    train_res = train_pinn(
+                        prob, cfg, output_dir=None, cancel_check=lambda: self._abort_requested(job)
+                    )
+                self._check_abort(job)
                 model = train_res.model
                 model_type = cfg.model_type
                 ckpt_identity = {
@@ -854,12 +1039,14 @@ class SimulationManager:
                     "step_lift_params": train_res.manifest.get("step_lift_params"),
                     "final_model_dtype": str(next(model.parameters()).dtype),
                 }
-                job.stage = "running_inference"
-                T_field = self._predict_on_grid(model, prob, x, y, t, res.target_device, req.parallel_backend)
+                self._transition(job, stage="running_inference")
+                T_field = self._predict_on_grid(
+                    model, prob, x, y, t, res.target_device, req.parallel_backend
+                )
                 source_label = f"PINN Prediction ({type(model).__name__}, on-demand trained)"
 
             else:  # reference solver
-                job.stage = "solving_reference"
+                self._transition(job, stage="solving_reference")
                 T_field, ref_solver_name = self._solve_reference_grid(prob, x, y, t, req.reference_solver)
                 ref_quality_kind = self._classify_reference_quality(
                     prob, x, y, t, ref_solver_name, is_canonical=res.is_canonical
@@ -867,17 +1054,17 @@ class SimulationManager:
                 source_label = f"Reference Solver ({ref_solver_name})"
 
             t_solve_s = time.perf_counter() - t_solve0
-            self._check_abort(job, t_start)
+            self._check_abort(job)
 
             # First-Law Energy Conservation Audit
-            job.stage = "auditing_energy"
+            self._transition(job, stage="auditing_energy")
             t_e0 = time.perf_counter()
             dT_dn_bdry = None
             if model is not None:
                 dev = next(model.parameters()).device
                 dtp = next(model.parameters()).dtype
                 if dev.type == "cuda":
-                    with self.runtime.gpu_lock:
+                    with self._gpu(job):
                         dT_dn_bdry = _eval_boundary_normal_derivs(model, prob, x, t, y, dev, dtp)
                 else:
                     dT_dn_bdry = _eval_boundary_normal_derivs(model, prob, x, t, y, dev, dtp)
@@ -929,7 +1116,7 @@ class SimulationManager:
                     t_power=hold_cfg.t_sample_power,
                 ).to(device=dev_m, dtype=dtp_m)
                 if dev_m.type == "cuda":
-                    with self.runtime.gpu_lock:
+                    with self._gpu(job):
                         _tot, comps = compute_pinn_losses(model, hold_batch, sc.Fo_max, hold_cfg)
                 else:
                     _tot, comps = compute_pinn_losses(model, hold_batch, sc.Fo_max, hold_cfg)
@@ -1022,67 +1209,217 @@ class SimulationManager:
                 source_label=source_label,
             )
 
-            # Atomic commit under _jobs_lock with late-cancel guard (B5, B6)
-            with self._jobs_lock:
-                self._check_abort(job, t_start)
-                job.problem = prob
-                job.metadata = meta
-                job.scientifically_validated = validated_flag
-                job.validation_status = assessment.overall_status
-                job.validation_label = assessment.overall_label
-                job.x = x
-                job.y = y
-                job.t = t
-                job.T_field = T_field
-                job.energy_payload = energy_payload
-                job.max_energy_imbalance = float(eb.max_imbalance)
-                job.delta_u_final_J = float(full_eb.delta_U[-1])
-                job.e_scale_J = float(full_eb.E_scale)
-                job.live_ic_l_inf = live_ic_l_inf
-                job.live_pde_residual = live_pde_res
-                job.live_bc_residual = live_bc_res
-                job.canonical_metrics_ref = canon_metrics
-                job.evidence_error_ref = ev_err
-                job.reference_quality_kind = run_ref_kind
-                job.exec_mode_resolved = res.exec_mode
-                job.timing_payload = timing_payload
-                job.provenance_payload = prov_payload
-                job.execution_time_s = round(total_s, 6)
-                job.completed_at_utc = _utc_now_iso()
-                job.stage = "completed"
-                job.status = "completed"
+            snapshot_json_str = json.dumps(
+                {
+                    "energy_payload": energy_payload.model_dump(),
+                    "max_energy_imbalance": float(eb.max_imbalance),
+                    "delta_u_final_J": float(full_eb.delta_U[-1]),
+                    "e_scale_J": float(full_eb.E_scale),
+                    "live_ic_l_inf": live_ic_l_inf,
+                    "live_pde_residual": live_pde_res,
+                    "live_bc_residual": live_bc_res,
+                    "canonical_metrics_ref": canon_metrics,
+                    "evidence_error_ref": ev_err,
+                    "reference_quality_kind": run_ref_kind,
+                    "exec_mode_resolved": res.exec_mode,
+                    "timing_payload": timing_payload.model_dump(),
+                    "provenance_payload": prov_payload.model_dump(),
+                }
+            )
+            store_only_commit: dict[str, Any] = {
+                "metadata_json": meta.model_dump_json(),
+                "snapshot_json": snapshot_json_str,
+            }
+
+            self._check_abort(job, check_deadline=False)
+            rel_res_path: str | None = None
+            if self.store is not None:
+                rel_res_path, res_sha, res_bytes = self.store.put_result(
+                    job.simulation_id,
+                    x=x,
+                    y=y,
+                    t=t,
+                    T_field=T_field,
+                )
+                store_only_commit.update(
+                    {
+                        "result_path": rel_res_path,
+                        "result_sha256": res_sha,
+                        "result_bytes": res_bytes,
+                    }
+                )
+
+            # Atomic commit under _jobs_lock with late-cancel/shutdown guard (deadline not re-checked here)
+            try:
+                with self._jobs_lock:
+                    self._check_abort(job, check_deadline=False)
+                    self._transition_locked(
+                        job,
+                        _store_only=store_only_commit,
+                        problem=prob,
+                        metadata=meta,
+                        scientifically_validated=validated_flag,
+                        validation_status=assessment.overall_status,
+                        validation_label=assessment.overall_label,
+                        x=x,
+                        y=y,
+                        t=t,
+                        T_field=T_field,
+                        energy_payload=energy_payload,
+                        max_energy_imbalance=float(eb.max_imbalance),
+                        delta_u_final_J=float(full_eb.delta_U[-1]),
+                        e_scale_J=float(full_eb.E_scale),
+                        live_ic_l_inf=live_ic_l_inf,
+                        live_pde_residual=live_pde_res,
+                        live_bc_residual=live_bc_res,
+                        canonical_metrics_ref=canon_metrics,
+                        evidence_error_ref=ev_err,
+                        reference_quality_kind=run_ref_kind,
+                        exec_mode_resolved=res.exec_mode,
+                        timing_payload=timing_payload,
+                        provenance_payload=prov_payload,
+                        execution_time_s=round(total_s, 6),
+                        completed_at_utc=_utc_now_iso(),
+                        stage="completed",
+                        status="completed",
+                    )
+            except BaseException:
+                if self.store is not None and rel_res_path is not None:
+                    (self.store.runs_dir / rel_res_path).unlink(missing_ok=True)
+                raise
+            self._evict_store()
+            log.info(
+                "job_completed job_id=%s case=%s mode=%s device=%s stage=completed status=completed duration_s=%.6f validation_status=%s",
+                job.simulation_id,
+                prob.case_id,
+                res.exec_mode,
+                res.target_device,
+                total_s,
+                assessment.overall_status,
+            )
 
         except InterruptedError as exc:
+            dur_s = round(time.perf_counter() - t_start, 6)
             with self._jobs_lock:
-                job.status = "cancelled"
-                job.stage = "cancelled"
-                job.scientifically_validated = False
-                job.validation_status = "fail"
-                job.validation_label = "Not Validated (Execution Cancelled)"
-                job.completed_at_utc = _utc_now_iso()
-                job.execution_time_s = round(time.perf_counter() - t_start, 6)
-                job.error = ErrorDetail(code="simulation_cancelled", message=str(exc))
+                reason = job.abort_reason
+                if reason == "timeout":
+                    self._transition_locked(
+                        job,
+                        status="failed",
+                        stage="timeout",
+                        scientifically_validated=False,
+                        validation_status="fail",
+                        validation_label="Not Validated (Execution Failed)",
+                        completed_at_utc=_utc_now_iso(),
+                        execution_time_s=dur_s,
+                        error=ErrorDetail(
+                            code="simulation_timeout",
+                            message=f"Simulation exceeded job_timeout_s={self.settings.job_timeout_s}s.",
+                        ),
+                    )
+                    log.warning(
+                        "job_timeout job_id=%s case=%s mode=%s device=%s stage=timeout status=failed duration_s=%.6f error_code=simulation_timeout",
+                        job.simulation_id,
+                        prob.case_id,
+                        res.exec_mode,
+                        res.target_device,
+                        dur_s,
+                    )
+                elif reason == "shutdown":
+                    self._transition_locked(
+                        job,
+                        status="failed",
+                        stage="interrupted",
+                        scientifically_validated=False,
+                        validation_status="fail",
+                        validation_label="Not Validated (Execution Failed)",
+                        completed_at_utc=_utc_now_iso(),
+                        execution_time_s=dur_s,
+                        error=ErrorDetail(
+                            code="job_interrupted",
+                            message="Simulation interrupted by backend shutdown.",
+                        ),
+                    )
+                    log.warning(
+                        "job_interrupted job_id=%s case=%s mode=%s device=%s stage=interrupted status=failed duration_s=%.6f error_code=job_interrupted",
+                        job.simulation_id,
+                        prob.case_id,
+                        res.exec_mode,
+                        res.target_device,
+                        dur_s,
+                    )
+                else:
+                    self._transition_locked(
+                        job,
+                        status="cancelled",
+                        stage="cancelled",
+                        scientifically_validated=False,
+                        validation_status="fail",
+                        validation_label="Not Validated (Execution Cancelled)",
+                        completed_at_utc=_utc_now_iso(),
+                        execution_time_s=dur_s,
+                        error=ErrorDetail(code="simulation_cancelled", message=str(exc)),
+                    )
+                    log.info(
+                        "job_cancelled job_id=%s case=%s mode=%s device=%s stage=cancelled status=cancelled duration_s=%.6f error_code=simulation_cancelled",
+                        job.simulation_id,
+                        prob.case_id,
+                        res.exec_mode,
+                        res.target_device,
+                        dur_s,
+                    )
         except TimeoutError as exc:
+            dur_s = round(time.perf_counter() - t_start, 6)
             with self._jobs_lock:
-                job.status = "failed"
-                job.stage = "timeout"
-                job.scientifically_validated = False
-                job.validation_status = "fail"
-                job.validation_label = "Not Validated (Execution Failed)"
-                job.completed_at_utc = _utc_now_iso()
-                job.execution_time_s = round(time.perf_counter() - t_start, 6)
-                job.error = ErrorDetail(code="simulation_timeout", message=str(exc))
+                self._transition_locked(
+                    job,
+                    status="failed",
+                    stage="timeout",
+                    scientifically_validated=False,
+                    validation_status="fail",
+                    validation_label="Not Validated (Execution Failed)",
+                    completed_at_utc=_utc_now_iso(),
+                    execution_time_s=dur_s,
+                    error=ErrorDetail(code="simulation_timeout", message=str(exc)),
+                )
+            log.warning(
+                "job_timeout job_id=%s case=%s mode=%s device=%s stage=timeout status=failed duration_s=%.6f error_code=simulation_timeout",
+                job.simulation_id,
+                prob.case_id,
+                res.exec_mode,
+                res.target_device,
+                dur_s,
+            )
         except Exception as exc:
+            dur_s = round(time.perf_counter() - t_start, 6)
+            log.exception(
+                "job_failed job_id=%s case=%s mode=%s device=%s stage=failed status=failed duration_s=%.6f error_code=execution_failed exc_type=%s",
+                job.simulation_id,
+                prob.case_id,
+                res.exec_mode,
+                res.target_device,
+                dur_s,
+                type(exc).__name__,
+            )
             with self._jobs_lock:
-                job.status = "failed"
-                job.stage = "failed"
-                job.scientifically_validated = False
-                job.validation_status = "fail"
-                job.validation_label = "Not Validated (Execution Failed)"
-                job.completed_at_utc = _utc_now_iso()
-                job.execution_time_s = round(time.perf_counter() - t_start, 6)
-                job.error = ErrorDetail(code="execution_failed", message=f"{type(exc).__name__}: {exc}")
+                self._transition_locked(
+                    job,
+                    status="failed",
+                    stage="failed",
+                    scientifically_validated=False,
+                    validation_status="fail",
+                    validation_label="Not Validated (Execution Failed)",
+                    completed_at_utc=_utc_now_iso(),
+                    execution_time_s=dur_s,
+                    error=ErrorDetail(
+                        code="execution_failed",
+                        message=f"Simulation failed: {type(exc).__name__}. See server log for job {job.simulation_id}.",
+                    ),
+                )
         finally:
+            self._worker_local.job = None
+            if job.status in ("failed", "cancelled"):
+                self._evict_store()
             job.done_event.set()
 
     def _predict_on_grid(
@@ -1100,7 +1437,7 @@ class SimulationManager:
             dev = next(model.parameters()).device
             dtp = next(model.parameters()).dtype
             if dev.type == "cuda":
-                with self.runtime.gpu_lock:
+                with self._gpu():
                     return _predict_T_grid(model, prob, x, y, t, dev, dtp)
             return _predict_T_grid(model, prob, x, y, t, dev, dtp)
 
@@ -1118,7 +1455,7 @@ class SimulationManager:
         elif parallel_backend == "thread_cpu":
             run = predict_thread_cpu(model, z_grid)
         elif parallel_backend == "cuda_gpu":
-            with self.runtime.gpu_lock:
+            with self._gpu():
                 run = predict_cuda_gpu(model, z_grid)
         else:
             raise ValueError(f"Unsupported parallel_backend '{parallel_backend}'.")
@@ -1179,73 +1516,262 @@ class SimulationManager:
             raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{sim_id}'.")
         return job
 
+    def _status_from_fields(
+        self,
+        *,
+        simulation_id: str,
+        status: str,
+        stage: str,
+        created_at_utc: str,
+        started_at_utc: str | None,
+        completed_at_utc: str | None,
+        execution_time_s: float | None,
+        error: ErrorDetail | None,
+        is_canonical: bool,
+        scientifically_validated: bool,
+        validation_status: str,
+        validation_label: str,
+    ) -> SimulationStatusResponse:
+        # Read-time lifecycle derivation (B5): incomplete/failed jobs are NEVER validated
+        if status in ("queued", "running"):
+            sci_val = False
+            val_status = "pending"
+            val_label = "Pending Execution Completion"
+        elif status == "cancelled":
+            sci_val = False
+            val_status = "fail"
+            val_label = "Not Validated (Execution Cancelled)"
+        elif status == "failed":
+            sci_val = False
+            val_status = "fail"
+            val_label = "Not Validated (Execution Failed)"
+        else:
+            sci_val = bool(scientifically_validated)
+            val_status = validation_status
+            val_label = validation_label
+        return SimulationStatusResponse(
+            simulation_id=simulation_id,
+            status=status,  # type: ignore[arg-type]
+            stage=stage,
+            created_at_utc=created_at_utc,
+            started_at_utc=started_at_utc,
+            completed_at_utc=completed_at_utc,
+            execution_time_s=execution_time_s,
+            error=error,
+            is_canonical=is_canonical,
+            scientifically_validated=sci_val,
+            validation_status=val_status,  # type: ignore[arg-type]
+            validation_label=val_label,
+        )
+
     def get_status(self, sim_id: str) -> SimulationStatusResponse:
         with self._jobs_lock:
             job = self._jobs.get(sim_id)
-            if job is None:
-                raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{sim_id}'.")
-            st = job.status
-            # Read-time lifecycle derivation (B5): incomplete/failed jobs are NEVER validated
-            if st in ("queued", "running"):
-                sci_val = False
-                val_status = "pending"
-                val_label = "Pending Execution Completion"
-            elif st == "cancelled":
-                sci_val = False
-                val_status = "fail"
-                val_label = "Not Validated (Execution Cancelled)"
-            elif st == "failed":
-                sci_val = False
-                val_status = "fail"
-                val_label = "Not Validated (Execution Failed)"
-            else:
-                sci_val = bool(job.scientifically_validated)
-                val_status = job.validation_status
-                val_label = job.validation_label
-            return SimulationStatusResponse(
-                simulation_id=job.simulation_id,
-                status=st,  # type: ignore[arg-type]
-                stage=job.stage,
-                created_at_utc=job.created_at_utc,
-                started_at_utc=job.started_at_utc,
-                completed_at_utc=job.completed_at_utc,
-                execution_time_s=job.execution_time_s,
-                error=job.error,
-                is_canonical=job.is_canonical,
-                scientifically_validated=sci_val,
-                validation_status=val_status,  # type: ignore[arg-type]
-                validation_label=val_label,
-            )
+            if job is not None:
+                return self._status_from_fields(
+                    simulation_id=job.simulation_id,
+                    status=job.status,
+                    stage=job.stage,
+                    created_at_utc=job.created_at_utc,
+                    started_at_utc=job.started_at_utc,
+                    completed_at_utc=job.completed_at_utc,
+                    execution_time_s=job.execution_time_s,
+                    error=job.error,
+                    is_canonical=job.is_canonical,
+                    scientifically_validated=job.scientifically_validated,
+                    validation_status=job.validation_status,
+                    validation_label=job.validation_label,
+                )
+        if self.store is not None:
+            row = self.store.get(sim_id)
+            if row is not None:
+                err = ErrorDetail.model_validate_json(row["error_json"]) if row.get("error_json") else None
+                return self._status_from_fields(
+                    simulation_id=row["simulation_id"],
+                    status=row["status"],
+                    stage=row["stage"],
+                    created_at_utc=row["created_at_utc"],
+                    started_at_utc=row.get("started_at_utc"),
+                    completed_at_utc=row.get("completed_at_utc"),
+                    execution_time_s=row.get("execution_time_s"),
+                    error=err,
+                    is_canonical=bool(row["is_canonical"]),
+                    scientifically_validated=bool(row["scientifically_validated"]),
+                    validation_status=row["validation_status"],
+                    validation_label=row["validation_label"],
+                )
+        raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{sim_id}'.")
 
     def cancel_simulation(self, sim_id: str) -> SimulationStatusResponse:
+        evict_after = False
         with self._jobs_lock:
             job = self._jobs.get(sim_id)
             if job is None:
+                if self.store is not None and self.store.get(sim_id) is not None:
+                    return self.get_status(sim_id)
                 raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{sim_id}'.")
+            if job.status in ("queued", "running") and job.abort_reason in (None, "timeout"):
+                job.abort_reason = "cancel"
             job.cancel_event.set()
             if job.status == "queued" and job.future is not None and job.future.cancel():
-                job.status = "cancelled"
-                job.stage = "cancelled"
-                job.scientifically_validated = False
-                job.validation_status = "fail"
-                job.validation_label = "Not Validated (Execution Cancelled)"
-                job.completed_at_utc = _utc_now_iso()
-                job.error = ErrorDetail(code="simulation_cancelled", message="Cancelled before execution.")
+                self._transition_locked(
+                    job,
+                    status="cancelled",
+                    stage="cancelled",
+                    scientifically_validated=False,
+                    validation_status="fail",
+                    validation_label="Not Validated (Execution Cancelled)",
+                    completed_at_utc=_utc_now_iso(),
+                    error=ErrorDetail(code="simulation_cancelled", message="Cancelled before execution."),
+                )
                 job.done_event.set()
+                evict_after = True
+                log.info(
+                    "job_cancelled job_id=%s stage=cancelled status=cancelled duration_s=0.0 error_code=simulation_cancelled",
+                    job.simulation_id,
+                )
+        if evict_after:
+            self._evict_store()
         return self.get_status(sim_id)
 
     def get_metadata(self, sim_id: str) -> SimulationMetadataResponse:
         with self._jobs_lock:
             job = self._jobs.get(sim_id)
-            if job is None:
-                raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{sim_id}'.")
-            if job.status != "completed" or job.metadata is None:
-                raise BackendError(
-                    409,
-                    "simulation_not_ready",
-                    f"Simulation '{sim_id}' has status '{job.status}'; metadata requires 'completed'.",
-                )
-            return job.metadata
+            if job is not None:
+                if job.status != "completed" or job.metadata is None:
+                    raise BackendError(
+                        409,
+                        "simulation_not_ready",
+                        f"Simulation '{sim_id}' has status '{job.status}'; metadata requires 'completed'.",
+                    )
+                return job.metadata
+        if self.store is not None:
+            row = self.store.get(sim_id)
+            if row is not None:
+                if row["status"] != "completed" or not row.get("metadata_json"):
+                    raise BackendError(
+                        409,
+                        "simulation_not_ready",
+                        f"Simulation '{sim_id}' has status '{row['status']}'; metadata requires 'completed'.",
+                    )
+                return SimulationMetadataResponse.model_validate_json(row["metadata_json"])
+        raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{sim_id}'.")
+
+    def _load_completed_snapshot(self, sim_id: str, *, need_problem: bool = False) -> dict[str, Any]:
+        """Return completed job fields & arrays from memory, or lazy-load + SHA-verify from JobStore."""
+        with self._jobs_lock:
+            job = self._jobs.get(sim_id)
+            if job is not None:
+                if job.status != "completed" or job.T_field is None or job.metadata is None:
+                    raise BackendError(
+                        409,
+                        "simulation_not_ready",
+                        f"Simulation '{sim_id}' has status '{job.status}'; results require 'completed'.",
+                    )
+                assert job.x is not None and job.t is not None and job.energy_payload is not None
+                assert job.timing_payload is not None and job.provenance_payload is not None
+                if need_problem and job.problem is None:
+                    raise BackendError(409, "simulation_not_ready", f"Simulation '{sim_id}' lacks ProblemSpec.")
+                return {
+                    "in_memory": True,
+                    "problem": job.problem,
+                    "metadata": job.metadata,
+                    "x": job.x,
+                    "y": job.y,
+                    "t": job.t,
+                    "T_field": job.T_field,
+                    "energy_payload": job.energy_payload,
+                    "timing_payload": job.timing_payload,
+                    "provenance_payload": job.provenance_payload,
+                    "is_canonical": job.is_canonical,
+                    "max_energy_imbalance": job.max_energy_imbalance,
+                    "delta_u_final_J": job.delta_u_final_J,
+                    "e_scale_J": job.e_scale_J,
+                    "canonical_metrics_ref": job.canonical_metrics_ref,
+                    "evidence_error_ref": job.evidence_error_ref,
+                    "exec_mode_resolved": job.exec_mode_resolved,
+                    "reference_quality_kind": job.reference_quality_kind,
+                    "live_ic_l_inf": job.live_ic_l_inf,
+                    "live_pde_residual": job.live_pde_residual,
+                    "live_bc_residual": job.live_bc_residual,
+                    "status": job.status,
+                    "validation_status": job.validation_status,
+                    "validation_label": job.validation_label,
+                    "scientifically_validated": bool(job.scientifically_validated),
+                }
+
+        if self.store is None:
+            raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{sim_id}'.")
+
+        row = self.store.get(sim_id)
+        if row is None:
+            raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{sim_id}'.")
+        if row["status"] != "completed":
+            raise BackendError(
+                409,
+                "simulation_not_ready",
+                f"Simulation '{sim_id}' has status '{row['status']}'; results require 'completed'.",
+            )
+        if int(row["results_expired"]) == 1:
+            raise BackendError(
+                410,
+                "simulation_results_expired",
+                f"Stored results for simulation '{sim_id}' have expired past max_stored_jobs={self.settings.max_stored_jobs}.",
+            )
+
+        try:
+            arrays = self.store.load_result(sim_id)
+        except ResultExpiredError as exc:
+            raise BackendError(410, "simulation_results_expired", str(exc)) from exc
+        except ResultCorruptError as exc:
+            raise BackendError(409, "simulation_results_corrupt", str(exc)) from exc
+
+        try:
+            meta = SimulationMetadataResponse.model_validate_json(row["metadata_json"])
+            snap = json.loads(row["snapshot_json"])
+            energy_payload = EnergyMetricsPayload.model_validate(snap["energy_payload"])
+            timing_payload = ExecutionTimingPayload.model_validate(snap["timing_payload"])
+            prov_payload = PredictionProvenancePayload.model_validate(snap["provenance_payload"])
+            prob = None
+            if need_problem:
+                req_orig = SimulationRunRequest.model_validate_json(row["request_json"])
+                prob = self._resolve_problem_and_validate(req_orig).problem
+        except BackendError:
+            raise
+        except Exception as exc:
+            raise BackendError(
+                409,
+                "simulation_results_corrupt",
+                f"Corrupt stored metadata or snapshot payload for '{sim_id}'.",
+            ) from exc
+
+        return {
+            "in_memory": False,
+            "problem": prob,
+            "metadata": meta,
+            "x": arrays["x"],
+            "y": arrays["y"],
+            "t": arrays["t"],
+            "T_field": arrays["T_field"],
+            "energy_payload": energy_payload,
+            "timing_payload": timing_payload,
+            "provenance_payload": prov_payload,
+            "is_canonical": bool(row["is_canonical"]),
+            "max_energy_imbalance": snap["max_energy_imbalance"],
+            "delta_u_final_J": snap["delta_u_final_J"],
+            "e_scale_J": snap["e_scale_J"],
+            "canonical_metrics_ref": snap.get("canonical_metrics_ref"),
+            "evidence_error_ref": snap.get("evidence_error_ref"),
+            "exec_mode_resolved": snap["exec_mode_resolved"],
+            "reference_quality_kind": snap.get("reference_quality_kind"),
+            "live_ic_l_inf": snap.get("live_ic_l_inf"),
+            "live_pde_residual": snap.get("live_pde_residual"),
+            "live_bc_residual": snap.get("live_bc_residual"),
+            "status": row["status"],
+            "validation_status": row["validation_status"],
+            "validation_label": row["validation_label"],
+            "scientifically_validated": bool(row["scientifically_validated"]),
+        }
 
     def get_results(
         self,
@@ -1256,23 +1782,12 @@ class SimulationManager:
     ) -> SimulationResultsResponse:
         if t_stride < 1 or spatial_stride < 1:
             raise BackendError(422, "invalid_stride", "t_stride and spatial_stride must be >= 1.")
-        with self._jobs_lock:
-            job = self._jobs.get(sim_id)
-            if job is None:
-                raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{sim_id}'.")
-            if job.status != "completed" or job.T_field is None or job.metadata is None:
-                raise BackendError(
-                    409,
-                    "simulation_not_ready",
-                    f"Simulation '{sim_id}' has status '{job.status}'; results require 'completed'.",
-                )
-            assert job.x is not None and job.t is not None and job.energy_payload is not None
-            assert job.timing_payload is not None and job.provenance_payload is not None
-            snap_meta = job.metadata
-            snap_x, snap_y, snap_t, snap_T = job.x, job.y, job.t, job.T_field
-            snap_energy = job.energy_payload
-            snap_timing = job.timing_payload
-            snap_prov = job.provenance_payload
+        snap = self._load_completed_snapshot(sim_id, need_problem=False)
+        snap_meta = snap["metadata"]
+        snap_x, snap_y, snap_t, snap_T = snap["x"], snap["y"], snap["t"], snap["T_field"]
+        snap_energy = snap["energy_payload"]
+        snap_timing = snap["timing_payload"]
+        snap_prov = snap["provenance_payload"]
 
         if auto_downsample and t_stride == 1 and spatial_stride == 1 and snap_T.size > self.settings.max_response_points:
             t_stride, spatial_stride = compute_auto_strides(
@@ -1332,7 +1847,7 @@ class SimulationManager:
 
     def _resolve_validated_case2b_reference(
         self,
-        job: _SimulationJob,
+        job: _SimulationJob | None,
         prob: ProblemSpec,
         x: np.ndarray,
         y: np.ndarray,
@@ -1479,36 +1994,29 @@ class SimulationManager:
                 "simulation_id_mismatch",
                 f"Comparison payload simulation_id '{req.expected_simulation_id}' does not match path '{sim_id}'.",
             )
-        with self._jobs_lock:
-            job = self._jobs.get(sim_id)
-            if job is None:
-                raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{sim_id}'.")
-            if job.status != "completed" or job.T_field is None or job.problem is None:
-                raise BackendError(
-                    409,
-                    "simulation_not_ready",
-                    f"Simulation '{sim_id}' has status '{job.status}'; comparison requires 'completed'.",
-                )
-            assert job.x is not None and job.t is not None and job.metadata is not None
-            assert job.max_energy_imbalance is not None and job.delta_u_final_J is not None and job.e_scale_J is not None
-            assert job.provenance_payload is not None
-            prob = job.problem
-            x, y, t = job.x, job.y, job.t
-            T_field = job.T_field
-            snap_meta = job.metadata
-            snap_is_canonical = job.is_canonical
-            snap_max_imb = job.max_energy_imbalance
-            snap_du_final = job.delta_u_final_J
-            snap_escale = job.e_scale_J
-            snap_canon_ref = job.canonical_metrics_ref
-            snap_ev_err = job.evidence_error_ref
-            snap_exec_mode = job.exec_mode_resolved
-            snap_ref_quality_kind = job.reference_quality_kind
-            snap_live_ic = job.live_ic_l_inf
-            snap_live_pde = job.live_pde_residual
-            snap_live_bc = job.live_bc_residual
-            snap_prov = job.provenance_payload
-            snap_status = job.status
+        snap = self._load_completed_snapshot(sim_id, need_problem=True)
+        prob = snap["problem"]
+        x, y, t = snap["x"], snap["y"], snap["t"]
+        T_field = snap["T_field"]
+        snap_meta = snap["metadata"]
+        snap_is_canonical = snap["is_canonical"]
+        snap_max_imb = snap["max_energy_imbalance"]
+        snap_du_final = snap["delta_u_final_J"]
+        snap_escale = snap["e_scale_J"]
+        snap_canon_ref = snap["canonical_metrics_ref"]
+        snap_ev_err = snap["evidence_error_ref"]
+        snap_exec_mode = snap["exec_mode_resolved"]
+        snap_ref_quality_kind = snap["reference_quality_kind"]
+        snap_live_ic = snap["live_ic_l_inf"]
+        snap_live_pde = snap["live_pde_residual"]
+        snap_live_bc = snap["live_bc_residual"]
+        snap_prov = snap["provenance_payload"]
+        snap_status = snap["status"]
+        snap_val_status = snap["validation_status"]
+        snap_val_label = snap["validation_label"]
+        snap_sci_ok = snap["scientifically_validated"]
+        t_cmp0 = time.perf_counter()
+        log.info("compare_started job_id=%s solver=%s", sim_id, req.reference_solver)
 
         if req.reference_solver == "analytical" and (
             not snap_is_canonical or prob.case_id not in ("Case-0", "Case-1A", "Case-1B", "Case-1C", "Case-2A")
@@ -1526,7 +2034,7 @@ class SimulationManager:
 
         if prob.case_id == "Case-2B" and snap_is_canonical and req.reference_solver in ("auto", "crank_nicolson"):
             assert y is not None
-            T_ref, ref_method, ref_cfg = self._resolve_validated_case2b_reference(job, prob, x, y, t)
+            T_ref, ref_method, ref_cfg = self._resolve_validated_case2b_reference(None, prob, x, y, t)
             ref_quality_kind = str(ref_cfg["reference_kind"])
             metrics = compute_error_metrics(T_field, T_ref, t_base=sc.T_base)
             # If requested grid is coarser than validated (101x101x101), also report on-grid CN separately
@@ -1680,35 +2188,62 @@ class SimulationManager:
             comparison_reference_quality_kind=ref_quality_kind,
         )
 
-        # Atomic monotonic write-back (B4, Blocker 1/2/3/5)
+        @staticmethod
+        def _monotonic_compare_outcome(
+            *,
+            current_status: str,
+            current_label: str,
+            current_sci_ok: bool,
+            primary_ref_quality_kind: str | None,
+            snap_exec_mode: str,
+            updated_assess: Any,
+            compare_sci_ok: bool,
+            is_authoritative_ref: bool,
+        ) -> tuple[bool, str, str, bool, Any | None]:
+            if current_status == "fail" or not is_authoritative_ref:
+                return False, current_status, current_label, bool(current_sci_ok), None
+
+            target_status = updated_assess.overall_status
+            target_label = updated_assess.overall_label
+            target_sci_ok = compare_sci_ok
+            # Never allow comparison write-back to erase primary coarse-grid label/caveat (F-M1)
+            if snap_exec_mode == "reference" and primary_ref_quality_kind == "coarse_on_grid_cn":
+                target_label = current_label
+                target_sci_ok = False
+            if target_status != "fail":
+                if current_status == "insufficient_evidence":
+                    target_status = "insufficient_evidence"
+                    target_label = current_label
+                    target_sci_ok = False
+                elif current_status == "pass_with_limitations" and target_status == "pass":
+                    target_status = "pass_with_limitations"
+                    target_label = current_label
+                    target_sci_ok = True
+            new_assess = updated_assess.model_copy(
+                update={
+                    "overall_status": target_status,
+                    "overall_label": target_label,
+                }
+            )
+            return True, target_status, target_label, target_sci_ok, new_assess
+
+        # Atomic monotonic write-back (B4, Package 2R/2S, M-1) serialized across in-memory
+        # and store-reloaded/evicted jobs so sticky fail and monotonicity always hold.
         is_authoritative_ref = ref_quality_kind in AUTHORITATIVE_REFERENCE_KINDS
         with self._jobs_lock:
-            if job.status == "completed" and job.metadata is not None:
-                if job.validation_status == "fail":
-                    pass  # Sticky fail from ANY source cannot be upgraded by /compare
-                elif is_authoritative_ref:
-                    target_status = updated_assess.overall_status
-                    target_label = updated_assess.overall_label
-                    target_sci_ok = compare_sci_ok
-                    # Never allow comparison write-back to erase primary coarse-grid label/caveat (F-M1)
-                    if snap_exec_mode == "reference" and job.reference_quality_kind == "coarse_on_grid_cn":
-                        target_label = job.validation_label
-                        target_sci_ok = False
-                    if target_status != "fail":
-                        if job.validation_status == "insufficient_evidence":
-                            target_status = "insufficient_evidence"
-                            target_label = job.validation_label
-                            target_sci_ok = False
-                        elif job.validation_status == "pass_with_limitations" and target_status == "pass":
-                            target_status = "pass_with_limitations"
-                            target_label = job.validation_label
-                            target_sci_ok = True
-                    new_assess = updated_assess.model_copy(
-                        update={
-                            "overall_status": target_status,
-                            "overall_label": target_label,
-                        }
-                    )
+            job = self._jobs.get(sim_id)
+            if job is not None and job.status == "completed" and job.metadata is not None:
+                changed, target_status, target_label, target_sci_ok, new_assess = _monotonic_compare_outcome(
+                    current_status=job.validation_status,
+                    current_label=job.validation_label,
+                    current_sci_ok=bool(job.scientifically_validated),
+                    primary_ref_quality_kind=job.reference_quality_kind,
+                    snap_exec_mode=snap_exec_mode,
+                    updated_assess=updated_assess,
+                    compare_sci_ok=compare_sci_ok,
+                    is_authoritative_ref=is_authoritative_ref,
+                )
+                if changed and new_assess is not None:
                     job.validation_status = target_status
                     job.validation_label = target_label
                     job.scientifically_validated = target_sci_ok
@@ -1719,12 +2254,69 @@ class SimulationManager:
                             "validation_assessment": new_assess,
                         }
                     )
-                # Non-authoritative / coarse CN / high-Nt comparisons never overwrite stored job verdict
-            stored_val_status = job.validation_status
-            stored_val_label = job.validation_label
-            stored_sci_ok = bool(job.scientifically_validated)
-            meta_for_prov = job.metadata or snap_meta
-            stored_val_assess = meta_for_prov.validation_assessment
+                    if self.store is not None:
+                        self.store.update_validation(
+                            sim_id,
+                            validation_status=target_status,
+                            validation_label=target_label,
+                            scientifically_validated=target_sci_ok,
+                            metadata_json=job.metadata.model_dump_json(),
+                        )
+                stored_val_status = job.validation_status
+                stored_val_label = job.validation_label
+                stored_sci_ok = bool(job.scientifically_validated)
+                meta_for_prov = job.metadata or snap_meta
+                stored_val_assess = meta_for_prov.validation_assessment
+            elif self.store is not None:
+                latest_row = self.store.get(sim_id)
+                if latest_row is not None and latest_row["status"] == "completed" and latest_row.get("metadata_json"):
+                    latest_meta = SimulationMetadataResponse.model_validate_json(latest_row["metadata_json"])
+                    changed, target_status, target_label, target_sci_ok, new_assess = _monotonic_compare_outcome(
+                        current_status=latest_row["validation_status"],
+                        current_label=latest_row["validation_label"],
+                        current_sci_ok=bool(latest_row["scientifically_validated"]),
+                        primary_ref_quality_kind=latest_meta.reference_quality_kind or snap_ref_quality_kind,
+                        snap_exec_mode=snap_exec_mode,
+                        updated_assess=updated_assess,
+                        compare_sci_ok=compare_sci_ok,
+                        is_authoritative_ref=is_authoritative_ref,
+                    )
+                    if changed and new_assess is not None:
+                        latest_meta = latest_meta.model_copy(
+                            update={
+                                "scientifically_validated": target_sci_ok,
+                                "validation_disclaimer": target_label,
+                                "validation_assessment": new_assess,
+                            }
+                        )
+                        self.store.update_validation(
+                            sim_id,
+                            validation_status=target_status,
+                            validation_label=target_label,
+                            scientifically_validated=target_sci_ok,
+                            metadata_json=latest_meta.model_dump_json(),
+                        )
+                        stored_val_status = target_status
+                        stored_val_label = target_label
+                        stored_sci_ok = target_sci_ok
+                    else:
+                        stored_val_status = latest_row["validation_status"]
+                        stored_val_label = latest_row["validation_label"]
+                        stored_sci_ok = bool(latest_row["scientifically_validated"])
+                    meta_for_prov = latest_meta
+                    stored_val_assess = latest_meta.validation_assessment
+                else:
+                    stored_val_status = snap_val_status
+                    stored_val_label = snap_val_label
+                    stored_sci_ok = bool(snap_sci_ok)
+                    meta_for_prov = snap_meta
+                    stored_val_assess = snap_meta.validation_assessment
+            else:
+                stored_val_status = snap_val_status
+                stored_val_label = snap_val_label
+                stored_sci_ok = bool(snap_sci_ok)
+                meta_for_prov = snap_meta
+                stored_val_assess = snap_meta.validation_assessment
 
         abs_err = np.abs(T_field - T_ref)
         ref_out: list[Any] | None = None
@@ -1770,6 +2362,13 @@ class SimulationManager:
             "allow_tf32": meta_for_prov.allow_tf32,
         }
 
+        log.info(
+            "compare_completed job_id=%s method=%s status=completed validation_status=%s duration_s=%.4f",
+            sim_id,
+            ref_method,
+            stored_val_status,
+            time.perf_counter() - t_cmp0,
+        )
         return CompareResponse(
             simulation_id=sim_id,
             primary_source=snap_prov.source_label,

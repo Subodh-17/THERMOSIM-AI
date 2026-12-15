@@ -1,0 +1,22 @@
+# probe_live.py (adapted from Package 3 review): real uvicorn subprocess, CREATE_NEW_PROCESS_GROUP + CTRL_BREAK_EVENT, port 8765
+cold start #0 -> healthy after 5.60s
+cold start #1 -> healthy after 5.41s
+cold start #2 -> healthy after 5.41s
+graceful CTRL_BREAK with running training: process exited rc=3 after 1.97s
+DB row after graceful shutdown: ('failed', 'interrupted', '{"code":"job_interrupted","message":"Simulation interrupted by backend shutdown.","details":null}')
+thermosim.backend events in uvicorn log (event -> count): {'backend_startup': 1, 'job_submitted': 1, 'job_started': 1, 'backend_shutdown_started': 1, 'shutdown_started': 1, 'job_interrupted': 1, 'shutdown_completed': 1, 'backend_shutdown_completed': 1}
+raw lines lacking the handler format but naming an event: []
+--- tail of uvicorn log ---
+2026-12-16 00:47:06,306 INFO [thermosim.backend] job_started job_id=00b33bf97714478f case=Case-0 mode=pinn_train device=cpu
+INFO:     127.0.0.1:54615 - "POST /api/simulations/run HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:54616 - "GET /api/simulations/00b33bf97714478f/status HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+2026-12-16 00:47:06,974 INFO [thermosim.backend] backend_shutdown_started
+2026-12-16 00:47:06,974 INFO [thermosim.backend] shutdown_started running_futures=1 grace_s=None
+2026-12-16 00:47:08,594 WARNING [thermosim.backend] job_interrupted job_id=00b33bf97714478f case=Case-0 mode=pinn_train device=cpu stage=interrupted status=failed duration_s=2.287938 error_code=job_interrupted
+2026-12-16 00:47:08,594 INFO [thermosim.backend] shutdown_completed duration_s=1.620689
+2026-12-16 00:47:08,599 INFO [thermosim.backend] backend_shutdown_completed duration_s=1.625815 store_closed=True
+INFO:     Application shutdown complete.
+INFO:     Finished server process [42548]
+restart healthy after 5.38s; health.recovered_interrupted_jobs=0 store=ok; job -> failed/interrupted/job_interrupted

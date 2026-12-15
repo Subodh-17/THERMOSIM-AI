@@ -39,6 +39,7 @@ def test_package2r_frontend_badges_polling_race_and_csv_provenance() -> None:
         fe_port = free_port()
 
         env_be = os.environ.copy()
+        env_be["THERMOSIM_RUNS_DIR"] = str(run_dir / "backend_runs")
         env_be["THERMOSIM_CORS_ORIGINS"] = f"http://127.0.0.1:{fe_port},http://localhost:{fe_port}"
         be = ManagedProcess(
             "p2r-be",

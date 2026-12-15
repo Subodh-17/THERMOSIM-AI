@@ -69,9 +69,9 @@ function catalogBadgeMeta(c: CaseSummaryResponse): {
 }
 
 export function recentRunBadgeMeta(run: RecentRunSummary): { className: string; label: string } {
-  if (run.validation_status === "unknown") {
+  if (run.status_unavailable || run.validation_status === "unknown") {
     return {
-      className: "border-rose-500/40 bg-rose-500/10 text-rose-300",
+      className: "border-amber-500/40 bg-amber-500/10 text-amber-200",
       label: "Status Unknown",
     };
   }
@@ -144,7 +144,7 @@ export function recentRunBadgeMeta(run: RecentRunSummary): { className: string; 
       const _exhaustive: never = st;
       void _exhaustive;
       return {
-        className: "border-rose-500/40 bg-rose-500/10 text-rose-300",
+        className: "border-amber-500/40 bg-amber-500/10 text-amber-200",
         label: "Status Unknown",
       };
     }
@@ -411,7 +411,9 @@ export function OverviewDashboard({
                         );
                       })()}
                     </td>
-                    <td className="py-2 pr-3">{run.status}</td>
+                    <td className="py-2 pr-3">
+                      {run.status_unavailable ? `${run.status} (unavailable)` : run.status}
+                    </td>
                     <td className="py-2 pr-3">
                       {run.execution_time_s !== null ? `${run.execution_time_s.toFixed(3)} s` : "—"}
                     </td>

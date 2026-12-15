@@ -91,6 +91,7 @@ def test_package2s_cross_run_compare_race_and_l1_l5_isolation() -> None:
         src_path = str(REPO_ROOT / "src")
         existing_pp = env_be.get("PYTHONPATH", "")
         env_be["PYTHONPATH"] = f"{src_path}{os.pathsep}{existing_pp}" if existing_pp else src_path
+        env_be["THERMOSIM_RUNS_DIR"] = str(run_dir / "backend_runs")
         env_be["THERMOSIM_CORS_ORIGINS"] = f"http://127.0.0.1:{fe_port},http://localhost:{fe_port}"
         be = ManagedProcess(
             "p2s-be",

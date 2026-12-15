@@ -1,4 +1,4 @@
-import { AlertTriangle, Info, Lock, Play, RotateCcw, Square, Unlock } from "lucide-react";
+import { AlertTriangle, Info, Lock, Play, RefreshCw, RotateCcw, Square, Unlock, WifiOff } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type {
   BoundaryConditionInput,
@@ -9,6 +9,7 @@ import type {
   ExecutionMode,
   InitialConditionKind,
   ParallelBackend,
+  PollingStatusState,
   ReferenceSolverChoice,
   SimulationRunRequest,
   SimulationStatusResponse,
@@ -21,10 +22,12 @@ interface SimulationWorkspaceProps {
   caseDetail: CaseDetailResponse | null;
   systemInfo: SystemInfoResponse | null;
   activeJob: SimulationStatusResponse | null;
+  pollingState: PollingStatusState;
   isSubmitting: boolean;
   onSelectCase: (caseId: string) => void;
   onSubmitSimulation: (req: SimulationRunRequest) => void;
   onCancelSimulation: (simId: string) => void;
+  onResumePolling: (simId: string) => void;
 }
 
 interface BcDraft {
@@ -58,10 +61,12 @@ export function SimulationWorkspace({
   caseDetail,
   systemInfo,
   activeJob,
+  pollingState,
   isSubmitting,
   onSelectCase,
   onSubmitSimulation,
   onCancelSimulation,
+  onResumePolling,
 }: SimulationWorkspaceProps) {
   const [customMode, setCustomMode] = useState(false);
   const [executionMode, setExecutionMode] = useState<ExecutionMode>("pinn_pretrained");
@@ -358,7 +363,13 @@ export function SimulationWorkspace({
     onSubmitSimulation(payload);
   };
 
-  const isRunning = activeJob && (activeJob.status === "queued" || activeJob.status === "running");
+  const matchesActivePoll =
+    activeJob !== null && "simulationId" in pollingState && pollingState.simulationId === activeJob.simulation_id;
+  const isReconnecting = Boolean(matchesActivePoll && pollingState.phase === "reconnecting");
+  const isStatusUnavailable = Boolean(matchesActivePoll && pollingState.phase === "unavailable");
+  const isRunning = Boolean(
+    activeJob && (activeJob.status === "queued" || activeJob.status === "running") && !isStatusUnavailable,
+  );
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
@@ -441,6 +452,44 @@ export function SimulationWorkspace({
             >
               Job {activeJob.simulation_id}: {activeJob.status}
             </span>
+          )}
+          {activeJob && isReconnecting && pollingState.phase === "reconnecting" && (
+            <span
+              role="status"
+              data-testid="workspace-polling-status"
+              className="inline-flex items-center gap-1.5 rounded border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs font-medium text-amber-200"
+            >
+              <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                Job {activeJob.simulation_id}: reconnecting ({pollingState.attempt}/{pollingState.maxAttempts}, last
+                confirmed: {activeJob.status}/{activeJob.stage})
+              </span>
+            </span>
+          )}
+          {activeJob && isStatusUnavailable && pollingState.phase === "unavailable" && (
+            <>
+              <span
+                role="status"
+                data-testid="workspace-polling-status"
+                className="inline-flex items-center gap-1.5 rounded border border-slate-600/70 bg-slate-800/80 px-2.5 py-1.5 text-xs font-medium text-slate-200"
+              >
+                <WifiOff className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                <span>
+                  Job {activeJob.simulation_id}: status unavailable (last confirmed: {activeJob.status}/
+                  {activeJob.stage})
+                </span>
+              </span>
+              {pollingState.canResume && (
+                <button
+                  type="button"
+                  onClick={() => onResumePolling(activeJob.simulation_id)}
+                  className="inline-flex items-center gap-1.5 rounded border border-cyan-500/40 bg-cyan-500/15 px-3 py-2 text-xs font-medium text-cyan-200 hover:bg-cyan-500/25"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Check status</span>
+                </button>
+              )}
+            </>
           )}
           {isRunning && activeJob && (
             <button

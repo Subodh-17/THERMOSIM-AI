@@ -16,6 +16,7 @@ from pathlib import Path
 import os
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import time
@@ -110,14 +111,31 @@ else:  # pragma: no cover - POSIX path relies on process-tree termination only
 class ManagedProcess:
     """A spawned process tree that the test owns and is guaranteed to clean up."""
 
-    def __init__(self, name: str, cmd: list[str], cwd: Path, env: dict[str, str] | None, log_path: Path) -> None:
+    def __init__(
+        self,
+        name: str,
+        cmd: list[str],
+        cwd: Path,
+        env: dict[str, str] | None,
+        log_path: Path,
+        *,
+        creationflags: int = 0,
+    ) -> None:
         self.name = name
         self.cmd = cmd
         self.log_path = log_path
         log_path.parent.mkdir(parents=True, exist_ok=True)
         self._log: IO[bytes] = open(log_path, "wb")
         # Output goes to a file: an unread PIPE can fill up and stall a chatty server.
-        self.proc = subprocess.Popen(cmd, cwd=str(cwd), env=env, stdout=self._log, stderr=subprocess.STDOUT)
+        popen_kwargs: dict[str, Any] = {
+            "cwd": str(cwd),
+            "env": env,
+            "stdout": self._log,
+            "stderr": subprocess.STDOUT,
+        }
+        if os.name == "nt" and creationflags:
+            popen_kwargs["creationflags"] = creationflags
+        self.proc = subprocess.Popen(cmd, **popen_kwargs)
         self.pid = self.proc.pid
         self._job = _kill_on_close_job_for(self.pid)
         try:
@@ -192,6 +210,40 @@ class ManagedProcess:
         self._log.close()
         leaked = [p.pid for p in tree if _is_running(p)]
         self.record.update(stopped_utc=_utc(), returncode=self.proc.returncode, leaked_pids=leaked)
+        return self.record
+
+    def graceful_stop(self, timeout: float = 10.0) -> dict[str, Any]:
+        """Send a real OS graceful shutdown signal (CTRL_BREAK_EVENT on Windows, SIGTERM on POSIX)."""
+        tree = self._owned_tree()
+        self.record["descendant_pids"] = [p.pid for p in tree if p.pid != self.pid]
+        sig = signal.CTRL_BREAK_EVENT if (os.name == "nt" and hasattr(signal, "CTRL_BREAK_EVENT")) else signal.SIGTERM
+        self.proc.send_signal(sig)
+        timed_out = False
+        try:
+            self.proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            for p in self._owned_tree():
+                try:
+                    p.kill()
+                except psutil.NoSuchProcess:
+                    pass
+            _close_job(self._job)
+            self._job = None
+            self.proc.wait(timeout=5.0)
+        else:
+            if self._job and os.name == "nt":
+                _k32.CloseHandle(self._job)
+                self._job = None
+        if not self._log.closed:
+            self._log.close()
+        leaked = [p.pid for p in tree if _is_running(p)]
+        self.record.update(
+            stopped_utc=_utc(),
+            returncode=self.proc.returncode,
+            leaked_pids=leaked,
+            graceful_timed_out=timed_out,
+        )
         return self.record
 
 

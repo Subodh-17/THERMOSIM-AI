@@ -226,8 +226,9 @@ def test_checkpoint_cache_reuses_loaded_models(client: TestClient) -> None:
         cache.get = orig_get  # type: ignore[method-assign]
 
 
-def test_uvicorn_live_server_startup_and_health() -> None:
+def test_uvicorn_live_server_startup_and_health(tmp_path) -> None:
     """(1) Verify Uvicorn boots thermosim.backend.app:app and serves /api/health over HTTP cleanly."""
+    import os
     import socket
     import subprocess
     import sys
@@ -237,8 +238,11 @@ def test_uvicorn_live_server_startup_and_health() -> None:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
 
+    env = os.environ.copy()
+    env["THERMOSIM_RUNS_DIR"] = str(tmp_path / "backend_runs")
     proc = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "thermosim.backend.app:app", "--host", "127.0.0.1", "--port", str(port)],
+        env=env,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
     )

@@ -23,6 +23,9 @@ export interface HealthResponse {
   active_jobs: number;
   queued_jobs: number;
   cuda_available: boolean;
+  compares_in_flight?: number;
+  store?: "ok" | "disabled" | "error";
+  recovered_interrupted_jobs?: number;
 }
 
 export type ValidationAxisStatusCode =
@@ -420,11 +423,31 @@ export interface CompareResponse {
   limitations: string[];
 }
 
+export type PollingStatusState =
+  | { phase: "idle" }
+  | { phase: "polling"; simulationId: string }
+  | {
+      phase: "reconnecting";
+      simulationId: string;
+      attempt: number;
+      maxAttempts: number;
+      nextRetryMs: number;
+      message: string;
+    }
+  | {
+      phase: "unavailable";
+      simulationId: string;
+      reasonCode: string;
+      message: string;
+      canResume: boolean;
+    };
+
 export interface RecentRunSummary {
   simulation_id: string;
   case_id: string;
   execution_mode: string;
   status: SimulationStatus;
+  status_unavailable?: boolean;
   is_canonical: boolean;
   scientifically_validated: boolean;
   validation_status: RecentRunValidationStatus;

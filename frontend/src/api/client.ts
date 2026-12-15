@@ -101,8 +101,10 @@ export const apiClient = {
     });
   },
 
-  getSimulationStatus(simulationId: string): Promise<SimulationStatusResponse> {
-    return requestJson<SimulationStatusResponse>(`/api/simulations/${encodeURIComponent(simulationId)}/status`);
+  getSimulationStatus(simulationId: string, opts?: { signal?: AbortSignal }): Promise<SimulationStatusResponse> {
+    return requestJson<SimulationStatusResponse>(`/api/simulations/${encodeURIComponent(simulationId)}/status`, {
+      signal: opts?.signal,
+    });
   },
 
   cancelSimulation(simulationId: string): Promise<SimulationStatusResponse> {

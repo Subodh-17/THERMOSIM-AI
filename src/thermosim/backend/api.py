@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from fastapi import APIRouter, Depends, Query, Request
+
+log = logging.getLogger("thermosim.backend")
 
 from .schemas import (
     CaseDetailResponse,
@@ -17,7 +20,7 @@ from .schemas import (
     SimulationStatusResponse,
     SystemInfoResponse,
 )
-from .services import SimulationManager
+from .services import BackendError, SimulationManager
 
 router = APIRouter(prefix="/api", tags=["THERMOSIM AI"])
 
@@ -57,9 +60,12 @@ async def start_simulation(
     status = manager.submit_simulation(req_dispatch)
     if wait_flag:
         job = manager._get_job(status.simulation_id)
-        finished = await asyncio.to_thread(job.done_event.wait, manager.settings.job_timeout_s)
-        if not finished:
-            job.cancel_event.set()
+        wait_deadline = asyncio.get_running_loop().time() + manager.settings.job_timeout_s
+        while not job.done_event.is_set():
+            remaining = wait_deadline - asyncio.get_running_loop().time()
+            if remaining <= 0.0:
+                break
+            await asyncio.sleep(min(0.05, remaining))
         return manager.get_status(status.simulation_id)
     return status
 
@@ -106,4 +112,24 @@ async def compare_simulation(
     manager: SimulationManager = Depends(get_manager),
 ) -> CompareResponse:
     req = payload or CompareRequest()
-    return await asyncio.to_thread(manager.compare_with_reference, simulation_id, req)
+    if not manager.runtime.try_acquire_compare():
+        log.warning(
+            "compare_rejected reason=too_many_compares job_id=%s max_concurrent_compares=%d",
+            simulation_id,
+            manager.settings.max_concurrent_compares,
+        )
+        raise BackendError(
+            429,
+            "too_many_compares",
+            f"Too many concurrent comparisons (max_concurrent_compares={manager.settings.max_concurrent_compares}).",
+        )
+    log.info(
+        "compare_admitted job_id=%s solver=%s compares_in_flight=%d",
+        simulation_id,
+        req.reference_solver,
+        manager.runtime.compares_in_flight,
+    )
+    try:
+        return await asyncio.to_thread(manager.compare_with_reference, simulation_id, req)
+    finally:
+        manager.runtime.release_compare()

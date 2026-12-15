@@ -86,6 +86,17 @@ npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
 | Variable | Component | Default | Purpose |
 |---|---|---|---|
 | `THERMOSIM_CORS_ORIGINS` | Backend (`core.py`) | `http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000` | Comma-separated allowed CORS origins for browser requests. |
+| `THERMOSIM_RUNS_DIR` | Backend (`core.py`) | `<repo>/runs/backend` (`""` disables persistence) | Local persistence root directory for SQLite WAL `index.db`, instance lock, and `.npz` results. |
+| `THERMOSIM_OUTPUTS_DIR` | Backend (`core.py`) | `<repo>/experiments/pinn/outputs` | Directory holding canonical PINN checkpoints (`model.pt`, `manifest.json`, `metrics.json`). |
+| `THERMOSIM_MAX_WORKERS` | Backend (`core.py`) | `2` | Maximum worker threads for simulation execution. |
+| `THERMOSIM_MAX_QUEUED_JOBS` | Backend (`core.py`) | `16` | Maximum active + queued simulation jobs before `429 too_many_jobs`. |
+| `THERMOSIM_MAX_CONCURRENT_COMPARES` | Backend (`core.py`) | `2` | Maximum concurrent `/compare` executions before `429 too_many_compares`. |
+| `THERMOSIM_MAX_STORED_JOBS` | Backend (`core.py`) | `64` | Maximum retained result payloads (memory and on-disk `.npz`). |
+| `THERMOSIM_MAX_JOB_HISTORY` | Backend (`core.py`) | `1000` | Maximum retained job metadata rows in SQLite `index.db`. |
+| `THERMOSIM_JOB_TIMEOUT_S` | Backend (`core.py`) | `120.0` | Per-job execution deadline and `wait_for_completion` wait bound [s]. |
+| `THERMOSIM_SHUTDOWN_GRACE_S` | Backend (`core.py`) | `10.0` | Graceful shutdown join bound [s] before interrupting remaining workers. |
+| `THERMOSIM_TORCH_THREADS` | Backend (`core.py`) | Unset (PyTorch default) | Optional `torch.set_num_threads` override (applied only when set). |
+| `THERMOSIM_LOG_LEVEL` | Backend (`core.py`) | `INFO` | Logging level for `thermosim.backend` (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`). |
 | `VITE_API_PROXY_TARGET` | Frontend Vite (`vite.config.ts`) | `http://127.0.0.1:8000` | Proxy target for `/api` routes in `vite` dev and preview modes. |
 | `VITE_API_BASE_URL` | Frontend client (`client.ts`) | `""` (relative `/api`) | Optional explicit backend origin when serving static assets without Vite proxy. |
 

@@ -1,0 +1,16 @@
+# probe_m1.py (final variant: max_concurrent_compares=8, barrier-gated 6-way concurrent compare, eviction via max_stored_jobs=3)
+# Run 2026-12-16 ~00:46 local. Forced compare-time outcome via monkeypatched build_validation_assessment (only when live_compare_rel_l2 is passed).
+1 in-memory   : before ('pass_with_limitations', True) | compare(fail) -> ('fail', 'fail', False) | /status ('fail', False) | /metadata ('fail', False)
+              : then compare(pass) -> ('pass', 'fail', False) | /status ('fail', False)
+2 restarted   : before ('pass_with_limitations', True) | compare(fail) -> ('fail', 'fail', False) | /status ('fail', False) | /metadata ('fail', False)
+              : then compare(pass) -> ('pass', 'fail', False) | /status ('fail', False)
+  upgrade try : before ('pass_with_limitations', True) | compare(pass) -> ('pass', 'pass_with_limitations', True) | /status ('pass_with_limitations', True) (pass_with_limitations must not become pass)
+  A persisted : /status ('fail', False)
+3 concurrent  : responses [('pass', 'pass_with_limitations'), ('pass', 'pass_with_limitations'), ('pass', 'pass_with_limitations'), ('fail', 'fail'), ('pass', 'fail'), ('pass', 'fail')] | final /status ('fail', False) /metadata ('fail', False)
+4 mem-evicted : in memory? False | compare(fail) -> ('fail', 'fail', False) | /status ('fail', False)
+5 DB guard    : direct update_validation(pass) on failed row -> fail
+
+# Earlier variant (default max_concurrent_compares=2, thread-local forcing) also observed:
+#  - 4 of 6 concurrent compares rejected 429 too_many_compares (admission works on reloaded jobs);
+#  - eviction via reference jobs did not evict the PINN result before the compare -> got 410 simulation_results_expired
+#    on a job whose results had been evicted from disk (correct fail-closed behaviour, not an M-1 path).

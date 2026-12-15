@@ -1,0 +1,98 @@
+============================= test session starts =============================
+platform win32 -- Python 3.11.0, pytest-9.0.2, pluggy-1.6.0
+rootdir: F:\wce 2027 thermosim AI
+configfile: pyproject.toml
+plugins: anyio-4.14.2, hypothesis-6.168.3, langsmith-0.14.4, asyncio-1.4.0, cov-7.1.0, requests-mock-1.12.1
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collected 1 item
+
+tests\test_frontend_e2e.py F
+
+================================== FAILURES ===================================
+________________ test_frontend_real_backend_e2e_and_visual_qa _________________
+
+    def test_frontend_real_backend_e2e_and_visual_qa() -> None:
+        """Verify full frontend-to-backend flow, animation, charts, comparison, validation, tablet layout, and a11y."""
+        prune_runs("e2e", keep=KEEP_RUNS)
+        run_dir = new_run_dir("e2e")
+        shot_dir = run_dir / "screenshots"
+        shot_dir.mkdir()
+        assert_not_historical(shot_dir)
+        dist_dir = run_dir / "dist"  # temporary: removed after the run
+        manifest: dict = {"run_dir": str(run_dir), "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "processes": []}
+        servers: list[ManagedProcess] = []
+        outcome = "error"
+    
+        try:
+            manifest["build"] = build_frontend_isolated(dist_dir, run_dir / "logs" / "vite_build.log")
+    
+            api_port = free_port()
+            fe_port = free_port()
+            manifest["environment"] = _environment_record(api_port, fe_port)
+    
+            env_be = os.environ.copy()
+            env_be["THERMOSIM_CORS_ORIGINS"] = f"http://127.0.0.1:{fe_port},http://localhost:{fe_port}"
+            be = _start_backend(api_port, env_be, run_dir, "initial")
+            servers.append(be)
+    
+            env_fe = os.environ.copy()
+            env_fe["VITE_API_PROXY_TARGET"] = f"http://127.0.0.1:{api_port}"
+            # node + vite.js directly: no npm.cmd/cmd.exe intermediates whose children could be orphaned.
+            fe = ManagedProcess(
+                "vite-preview",
+                [node_executable(), str(vite_entry()), "preview", "--outDir", str(dist_dir),
+                 "--host", "127.0.0.1", "--port", str(fe_port), "--strictPort"],
+                FRONTEND_DIR,
+                env_fe,
+                run_dir / "logs" / "vite_preview.log",
+            )
+            servers.append(fe)
+    
+            wait_http_ok(f"http://127.0.0.1:{api_port}/api/health", be)
+            fe_url = f"http://127.0.0.1:{fe_port}"
+            wait_http_ok(fe_url, fe)
+    
+            console_errors: list[str] = []
+            page_errors: list[str] = []
+            browser_metrics: dict[str, float] = {}
+    
+            with playwright.sync_playwright() as p:
+>               browser = p.chromium.launch(headless=True, channel=BROWSER_CHANNEL or None)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_frontend_e2e.py:125: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\Subodh\AppData\Local\Programs\Python\Python311\Lib\site-packages\playwright\sync_api\_generated.py:16814: in launch
+    self._sync(
+C:\Users\Subodh\AppData\Local\Programs\Python\Python311\Lib\site-packages\playwright\_impl\_browser_type.py:101: in launch
+    await self._channel.send(
+C:\Users\Subodh\AppData\Local\Programs\Python\Python311\Lib\site-packages\playwright\_impl\_connection.py:76: in send
+    return await self._connection.wrap_api_call(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <playwright._impl._connection.Connection object at 0x00000260B0C0AA50>
+cb = <function Channel.send.<locals>.<lambda> at 0x00000260B0C14AE0>
+is_internal = False, title = None
+
+    async def wrap_api_call(
+        self, cb: Callable[[], Any], is_internal: bool = False, title: str = None
+    ) -> Any:
+        if self._api_zone.get():
+            return await cb()
+        task = asyncio.current_task(self._loop)
+        parsed_st = _attach_api_call_information(
+            getattr(task, "__pw_stack__", None) or _capture_stack_trace(),
+            is_internal,
+            title,
+        )
+        self._api_zone.set(parsed_st)
+        try:
+            return await cb()
+        except Exception as error:
+>           raise rewrite_error(error, f"{parsed_st['apiName']}: {error}") from None
+E           playwright._impl._errors.Error: BrowserType.launch: Unsupported chromium channel "no-such-browser-channel"
+
+C:\Users\Subodh\AppData\Local\Programs\Python\Python311\Lib\site-packages\playwright\_impl\_connection.py:632: Error
+=========================== short test summary info ===========================
+FAILED tests/test_frontend_e2e.py::test_frontend_real_backend_e2e_and_visual_qa
+============================= 1 failed in 30.79s ==============================

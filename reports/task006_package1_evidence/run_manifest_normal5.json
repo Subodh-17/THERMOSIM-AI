@@ -1,0 +1,125 @@
+{
+  "run_dir": "F:\\wce 2027 thermosim AI\\test-artifacts\\e2e\\20261215T062023Z-000050c16af29140",
+  "started_utc": "2026-12-15T06:20:23Z",
+  "processes": [
+    {
+      "name": "backend-initial",
+      "pid": 37132,
+      "create_time": 1797315647.2304015,
+      "cmdline": [
+        "F:\\wce 2027 thermosim AI\\.venv\\Scripts\\python.exe",
+        "-m",
+        "uvicorn",
+        "thermosim.backend.app:app",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "51060"
+      ],
+      "started_utc": "2026-12-15T06:20:47+00:00",
+      "job_object": true,
+      "log": "F:\\wce 2027 thermosim AI\\test-artifacts\\e2e\\20261215T062023Z-000050c16af29140\\logs\\backend_initial.log",
+      "descendant_pids": [
+        31552
+      ],
+      "stopped_utc": "2026-12-15T06:21:02+00:00",
+      "returncode": 15,
+      "leaked_pids": []
+    },
+    {
+      "name": "backend-restarted",
+      "pid": 41188,
+      "create_time": 1797315662.3644528,
+      "cmdline": [
+        "F:\\wce 2027 thermosim AI\\.venv\\Scripts\\python.exe",
+        "-m",
+        "uvicorn",
+        "thermosim.backend.app:app",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "51060"
+      ],
+      "started_utc": "2026-12-15T06:21:02+00:00",
+      "job_object": true,
+      "log": "F:\\wce 2027 thermosim AI\\test-artifacts\\e2e\\20261215T062023Z-000050c16af29140\\logs\\backend_restarted.log",
+      "descendant_pids": [
+        39840
+      ],
+      "stopped_utc": "2026-12-15T06:21:08+00:00",
+      "returncode": 15,
+      "leaked_pids": []
+    },
+    {
+      "name": "vite-preview",
+      "pid": 40892,
+      "create_time": 1797315647.2607217,
+      "cmdline": [
+        "C:\\nvm4w\\nodejs\\node.EXE",
+        "F:\\wce 2027 thermosim AI\\frontend\\node_modules\\vite\\bin\\vite.js",
+        "preview",
+        "--outDir",
+        "F:\\wce 2027 thermosim AI\\test-artifacts\\e2e\\20261215T062023Z-000050c16af29140\\dist",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "51061",
+        "--strictPort"
+      ],
+      "started_utc": "2026-12-15T06:20:47+00:00",
+      "job_object": true,
+      "log": "F:\\wce 2027 thermosim AI\\test-artifacts\\e2e\\20261215T062023Z-000050c16af29140\\logs\\vite_preview.log",
+      "descendant_pids": [
+        7532
+      ],
+      "stopped_utc": "2026-12-15T06:21:08+00:00",
+      "returncode": 15,
+      "leaked_pids": []
+    }
+  ],
+  "build": {
+    "name": "vite-build",
+    "pid": 39060,
+    "create_time": 1797315623.3064702,
+    "cmdline": [
+      "C:\\nvm4w\\nodejs\\node.EXE",
+      "F:\\wce 2027 thermosim AI\\frontend\\node_modules\\vite\\bin\\vite.js",
+      "build",
+      "--outDir",
+      "F:\\wce 2027 thermosim AI\\test-artifacts\\e2e\\20261215T062023Z-000050c16af29140\\dist",
+      "--emptyOutDir",
+      "--logLevel",
+      "warn"
+    ],
+    "started_utc": "2026-12-15T06:20:23+00:00",
+    "job_object": true,
+    "log": "F:\\wce 2027 thermosim AI\\test-artifacts\\e2e\\20261215T062023Z-000050c16af29140\\logs\\vite_build.log",
+    "descendant_pids": [],
+    "stopped_utc": "2026-12-15T06:20:47+00:00",
+    "returncode": 0,
+    "leaked_pids": [],
+    "elapsed_s": 23.82
+  },
+  "environment": {
+    "python": "3.11.0",
+    "python_executable": "F:\\wce 2027 thermosim AI\\.venv\\Scripts\\python.exe",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "node": "v22.18.0",
+    "vite_entry": "F:\\wce 2027 thermosim AI\\frontend\\node_modules\\vite\\bin\\vite.js",
+    "playwright": "1.63.0",
+    "browser_channel": "msedge",
+    "git_head": "a181693ca3c2c8dcb98e45c01eaac1d074f6ed04",
+    "git_dirty": true,
+    "api_port": 51060,
+    "frontend_port": 51061
+  },
+  "browser_metrics": {
+    "overview_load_s": 1.265,
+    "case2b_e2e_render_s": 0.879,
+    "case2b_compare_render_s": 0.124,
+    "custom_copper_render_s": 0.251
+  },
+  "outcome": "passed",
+  "leaked": [],
+  "finished_utc": "2026-12-15T06:21:08Z"
+}

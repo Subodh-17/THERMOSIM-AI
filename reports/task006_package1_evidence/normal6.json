@@ -1,0 +1,62 @@
+{
+  "scenario": "normal6",
+  "pre_existing_matching": [],
+  "bystanders_tracked": 3,
+  "rc": 0,
+  "seconds": 47.1,
+  "tail": [
+    "[E2E] run_dir=F:\\wce 2027 thermosim AI\\test-artifacts\\e2e\\20261215T065823Z-000052d4470289ec timings={'overview_load_s': 1.262, 'case2b_e2e_render_s': 0.875, 'case2b_compare_render_s': 0.125, 'custom_copper_render_s': 0.257}",
+    "============================= 1 passed in 45.22s =============================="
+  ],
+  "run_dir": "F:\\wce 2027 thermosim AI\\test-artifacts\\e2e\\20261215T065823Z-000052d4470289ec",
+  "outcome": "passed",
+  "processes": [
+    [
+      "backend-initial",
+      25660,
+      [
+        37608
+      ],
+      15,
+      [],
+      true
+    ],
+    [
+      "backend-restarted",
+      37064,
+      [
+        25552
+      ],
+      15,
+      [],
+      true
+    ],
+    [
+      "vite-preview",
+      4544,
+      [
+        36304
+      ],
+      15,
+      [],
+      true
+    ]
+  ],
+  "screenshots": [
+    "01_overview_desktop.png",
+    "02_workspace_case2b_desktop.png",
+    "03_results_heatmap_case2b_desktop.png",
+    "04_scientific_charts_desktop.png",
+    "05_pinn_vs_reference_desktop.png",
+    "06_overview_tablet.png",
+    "07_custom_results_desktop.png",
+    "08_cancelled_job_desktop.png",
+    "09_overview_mobile.png",
+    "10_backend_offline_desktop.png",
+    "11_backend_reconnected_desktop.png"
+  ],
+  "dist_removed": true,
+  "leaks_after": [],
+  "bystanders_killed": [],
+  "historical_changed": []
+}

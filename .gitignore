@@ -35,3 +35,8 @@ dist/
 .DS_Store
 Thumbs.db
 *.log
+# ...but logs cited as retained TASK 006 package evidence are committed
+!reports/task006_*_evidence/*.log
+
+# Per-run generated test evidence (TASK 006 Package 1); never retained history
+test-artifacts/

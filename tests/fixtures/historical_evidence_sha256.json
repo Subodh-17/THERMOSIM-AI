@@ -1,0 +1,23 @@
+{
+  "source_commit": "a181693ca3c2c8dcb98e45c01eaac1d074f6ed04",
+  "note": "Retained historical QA evidence (TASK 005B/005C). Tests must never modify these files.",
+  "sha256": {
+    "reports/qa_screenshots_task005B/01_overview_desktop.png": "df2439f235aa1331100cae3f32320ffd2fd5910f0ce6b1c48beb102d3268d3c1",
+    "reports/qa_screenshots_task005B/02_workspace_case2b_desktop.png": "0d8bec7e433b60e508d2bc773b89627d505f42bc66ada8566557ad0821259c59",
+    "reports/qa_screenshots_task005B/03_results_heatmap_case2b_desktop.png": "d281ce013562263d5811b2cab332a49ff8b73890bab46bea3351dbafdebff197",
+    "reports/qa_screenshots_task005B/04_scientific_charts_desktop.png": "9d14a134f82346cbb59d85c40e01dd323d0a8ab59e9c1f9806217ac65fdd4c67",
+    "reports/qa_screenshots_task005B/05_pinn_vs_reference_desktop.png": "9e8caf8d9c6234a01a01dd010069cf18c164494f5cf817eb098345e557563ea0",
+    "reports/qa_screenshots_task005B/06_overview_tablet.png": "d8290811a4ad0332c1de658f2d35d9b811b545b621c60e2c427a5d2c9ae3fe87",
+    "reports/qa_screenshots_task005C/01_overview_desktop.png": "df2439f235aa1331100cae3f32320ffd2fd5910f0ce6b1c48beb102d3268d3c1",
+    "reports/qa_screenshots_task005C/02_workspace_case2b_desktop.png": "964d7f2d5c25a22d41c709753e6322dd2fba1ab273e0e65eaaf2af8ea8ce0cb6",
+    "reports/qa_screenshots_task005C/03_results_heatmap_case2b_desktop.png": "e860d63eae785c6138512e9534bea1eeebf8c7dc15255fda42e18180ef988a34",
+    "reports/qa_screenshots_task005C/04_scientific_charts_desktop.png": "43ff1b01724fd20a1e11d20ceac0c269cadc1a4359c97795778152dc2e7f53ad",
+    "reports/qa_screenshots_task005C/05_pinn_vs_reference_desktop.png": "dca144bd363ce253a370d8a72abbe741eed49340e70826bf76ef5cfd671ba306",
+    "reports/qa_screenshots_task005C/06_overview_tablet.png": "ad48594969d3d5e0a3eed4c57c71b802b83af7accb928817dfec5359c1067cf2",
+    "reports/qa_screenshots_task005C/07_custom_results_desktop.png": "af1ee79884824050e5180c1356028b21ab69a3cd1f3770e196447e9b6adb4529",
+    "reports/qa_screenshots_task005C/08_cancelled_job_desktop.png": "a23668f637b3a490df28e8713754baa4c9dfeb36c11c5f8895429cfbd0f813a4",
+    "reports/qa_screenshots_task005C/09_overview_mobile.png": "e309a931b689de90d0e924a5cfa017e643cc3e7c156c9ba0a1c23cf9340beb62",
+    "reports/qa_screenshots_task005C/10_backend_offline_desktop.png": "e7fd6f49fdde70d78744a3aa7b05f2cbd2b273fa23f2f389fcf171451337300b",
+    "reports/qa_screenshots_task005C/11_backend_reconnected_desktop.png": "f4c2fb0bf27c90f29a825232afa803642d660c4ec73e7b46ee07a7604002578e"
+  }
+}

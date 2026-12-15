@@ -1,0 +1,84 @@
+{
+  "case": {
+    "case_id": "Case-1B",
+    "description": "1D Carbon Steel insulated rod cosine temperature redistribution (strict Delta U = 0)",
+    "governing_equation": "rho * cp * dT/dt = div(k * grad(T)) + q'''",
+    "dimension": 1,
+    "geometry": {
+      "Lx": 0.5,
+      "Ly": null,
+      "units": "m"
+    },
+    "t_max": 2000.0,
+    "coordinate_units": "m",
+    "time_units": "s",
+    "temperature_units": "K",
+    "material": {
+      "name": "Carbon Steel",
+      "k": 50.0,
+      "rho": 7850.0,
+      "cp": 460.0,
+      "source_citation": "Nominal carbon steel engineering properties (Rev 2 Math Spec Sec. 4.2)",
+      "units": {
+        "k": "W/(m*K)",
+        "rho": "kg/m^3",
+        "cp": "J/(kg*K)",
+        "alpha": "m^2/s"
+      }
+    },
+    "alpha": 1.3846579894765993e-05,
+    "initial_temperature": {
+      "description": "Spatially varying T_0 in [300, 400] K (1D Carbon Steel insulated rod cosine temperature redistribution (strict Delta U = 0))",
+      "units": "K",
+      "is_uniform": false,
+      "min": 300.0,
+      "max": 400.0,
+      "mean": 350.0,
+      "sample_probes": {
+        "x=0": 400.0,
+        "x=Lx/2": 350.0,
+        "x=Lx": 300.0
+      }
+    },
+    "boundary_conditions": {
+      "left": {
+        "kind": "neumann",
+        "value": 0.0,
+        "h": 0.0,
+        "t_inf": null,
+        "has_callable": false,
+        "units": {
+          "value": "W/m^2"
+        }
+      },
+      "right": {
+        "kind": "neumann",
+        "value": 0.0,
+        "h": 0.0,
+        "t_inf": null,
+        "has_callable": false,
+        "units": {
+          "value": "W/m^2"
+        }
+      }
+    },
+    "has_source": false,
+    "source_terms": {
+      "active": false,
+      "units": "W/m^3",
+      "max_abs_probe": 0.0
+    },
+    "units": "SI (m, s, K, W, kg, J)",
+    "scaling": {
+      "L_ref": 0.5,
+      "T_ref": 300.0,
+      "Delta_T_ref": 100.0,
+      "T_base": 300.0,
+      "Fo_max": 0.11077263915812795
+    },
+    "is_step_discontinuous": false,
+    "source_method": "Exact single-mode analytical solution + 1D Crank-Nicolson"
+  },
+  "checkpoint_sha256": "281d1f6f46f0c331fbc325a020da30a68d121dd37ac31baf3447a96e76198173",
+  "evaluated_utc": "2026-12-14T18:55:00+00:00"
+}

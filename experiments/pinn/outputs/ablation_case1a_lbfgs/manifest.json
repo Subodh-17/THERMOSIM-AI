@@ -1,0 +1,97 @@
+{
+  "case": {
+    "case_id": "Case-1A",
+    "description": "1D Carbon Steel slab with insulated left boundary and Bi=2.0 Robin convective cooling on right boundary",
+    "governing_equation": "rho * cp * dT/dt = div(k * grad(T)) + q'''",
+    "dimension": 1,
+    "geometry": {
+      "Lx": 0.2,
+      "Ly": null
+    },
+    "t_max": 1000.0,
+    "material": {
+      "name": "Carbon Steel",
+      "k": 50.0,
+      "rho": 7850.0,
+      "cp": 460.0,
+      "source_citation": "Nominal carbon steel engineering properties (Rev 2 Math Spec Sec. 4.2)"
+    },
+    "alpha": 1.3846579894765993e-05,
+    "boundary_conditions": {
+      "left": {
+        "kind": "neumann",
+        "value": 0.0,
+        "h": 0.0,
+        "t_inf": null,
+        "has_callable": false
+      },
+      "right": {
+        "kind": "robin",
+        "value": null,
+        "h": 500.0,
+        "t_inf": 300.0,
+        "has_callable": false
+      }
+    },
+    "has_source": false,
+    "units": "SI (m, s, K, W, kg, J)",
+    "scaling": {
+      "L_ref": 0.2,
+      "T_ref": 300.0,
+      "Delta_T_ref": 100.0,
+      "T_base": 300.0,
+      "Fo_max": 0.3461644973691498
+    },
+    "is_step_discontinuous": true,
+    "source_method": "Analytical Robin eigenvalue series + 1D Crank-Nicolson"
+  },
+  "pinn_config": {
+    "hidden_layers": [
+      64,
+      64,
+      64,
+      64
+    ],
+    "activation": "tanh",
+    "n_interior": 4096,
+    "n_ic": 256,
+    "n_bc_per_face": 256,
+    "w_pde": 1.0,
+    "w_ic": 5.0,
+    "w_bc": 5.0,
+    "adam_steps": 5000,
+    "lr": 0.001,
+    "eta_min": 1e-05,
+    "grad_clip_norm": 5.0,
+    "lbfgs_mode": "always",
+    "lbfgs_auto_l2_threshold": 0.01,
+    "lbfgs_max_iter": 500,
+    "seed": 42,
+    "device": "cuda",
+    "dtype": "float32",
+    "log_interval": 500
+  },
+  "used_lbfgs": true,
+  "final_model_dtype": "torch.float64",
+  "device": "cuda",
+  "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+  "allow_tf32": false,
+  "fp32_matmul_precision": "highest",
+  "python_version": "3.11.0",
+  "torch_version": "2.14.0+cu130",
+  "numpy_version": "2.4.6",
+  "adam_elapsed_s": 87.02438679999977,
+  "lbfgs_elapsed_s": 22.21663990000161,
+  "total_elapsed_s": 109.24102670000138,
+  "peak_cuda_memory_mb": 153.48779296875,
+  "final_losses": {
+    "total": 0.00034175294837835357,
+    "pde": 9.63882558840341e-05,
+    "ic": 3.867414794159516e-05,
+    "bc": 1.0398790557268733e-05,
+    "bc_dir": 0.0,
+    "bc_neu": 1.298784624340131e-06,
+    "bc_rob": 9.100005932928601e-06,
+    "pde_rms": 0.009817752078965637
+  }
+}

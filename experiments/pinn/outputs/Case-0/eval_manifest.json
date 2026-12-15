@@ -1,0 +1,84 @@
+{
+  "case": {
+    "case_id": "Case-0",
+    "description": "DeepXDE 1D dimensionless transient heat equation parity benchmark (alpha=0.4)",
+    "governing_equation": "rho * cp * dT/dt = div(k * grad(T)) + q'''",
+    "dimension": 1,
+    "geometry": {
+      "Lx": 1.0,
+      "Ly": null,
+      "units": "dimensionless"
+    },
+    "t_max": 1.0,
+    "coordinate_units": "dimensionless",
+    "time_units": "dimensionless",
+    "temperature_units": "dimensionless",
+    "material": {
+      "name": "Dimensionless Parity Medium (alpha=0.4)",
+      "k": 0.4,
+      "rho": 1.0,
+      "cp": 1.0,
+      "source_citation": "DeepXDE Heat Equation Demo (https://deepxde.readthedocs.io/en/stable/demos/pinn_forward/heat.html)",
+      "units": {
+        "k": "dimensionless",
+        "rho": "dimensionless",
+        "cp": "dimensionless",
+        "alpha": "dimensionless"
+      }
+    },
+    "alpha": 0.4,
+    "initial_temperature": {
+      "description": "Spatially varying T_0 in [0, 1] dimensionless (DeepXDE 1D dimensionless transient heat equation parity benchmark (alpha=0.4))",
+      "units": "dimensionless",
+      "is_uniform": false,
+      "min": 0.0,
+      "max": 1.0,
+      "mean": 0.6334394849197619,
+      "sample_probes": {
+        "x=0": 0.0,
+        "x=Lx/2": 1.0,
+        "x=Lx": 1.2246467991473532e-16
+      }
+    },
+    "boundary_conditions": {
+      "left": {
+        "kind": "dirichlet",
+        "value": 0.0,
+        "h": 0.0,
+        "t_inf": null,
+        "has_callable": false,
+        "units": {
+          "value": "dimensionless"
+        }
+      },
+      "right": {
+        "kind": "dirichlet",
+        "value": 0.0,
+        "h": 0.0,
+        "t_inf": null,
+        "has_callable": false,
+        "units": {
+          "value": "dimensionless"
+        }
+      }
+    },
+    "has_source": false,
+    "source_terms": {
+      "active": false,
+      "units": "dimensionless",
+      "max_abs_probe": 0.0
+    },
+    "units": "Dimensionless (DeepXDE parity)",
+    "scaling": {
+      "L_ref": 1.0,
+      "T_ref": 0.0,
+      "Delta_T_ref": 1.0,
+      "T_base": 0.0,
+      "Fo_max": 0.4
+    },
+    "is_step_discontinuous": false,
+    "source_method": "DeepXDE heat.html exact analytical setup"
+  },
+  "checkpoint_sha256": "ad97c249596f86f7b6d21a8d6207e9ded4d49084ee203426d71a4482792fc442",
+  "evaluated_utc": "2026-12-14T18:54:57+00:00"
+}

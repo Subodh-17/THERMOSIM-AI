@@ -66,7 +66,21 @@ Train **identical initial CPU-seeded `state_dict` and identical Sobol collocatio
 
 ---
 
+### 3.1 Amendment — Controlled Training Protocol (ADR-021, Task 004F.5 audit F-04/F-05/F-07/F-09)
+Supersedes the training repeat count and step budgets above for **throughput** benchmarking:
+- Fixed step budgets: `Case-1A` 500 Adam steps, `Case-2B` 50 Adam steps (per-step cost is constant, so speedup at a fixed budget equals speedup at the full budget for identical optimization work).
+- 5 interleaved rounds; each round runs every mode once in a fresh subprocess (one cold + one warm run, warm timed), mode order rotated each round, 5 s cooldown between subprocesses.
+- Speedup = median(seq warm) / median(mode warm), same statistic on both sides, with a percentile-bootstrap 95% CI. A sequential-baseline CV above 5% marks every speedup of that workload `UNRELIABLE`.
+- The sequential baseline is pinned to the second P-core (logical CPU 2), not CPU 0; GPU training pins its dispatching process to the P-cores.
+- Training-row accuracy columns are a cross-mode parity check only. Reaching the case acceptance gates is shown by the canonical checkpoints, not by throughput runs (the §4 "all modes must pass the case acceptance threshold" clause is replaced by parity agreement).
+- The power plan and AC state are recorded per workload, and GPU temperature and SM clock per trial.
+
+---
+
 ## 4. Resource Telemetry & Accuracy Parity Gates **[Engineering Proposal]**
+
+> **Amended (ADR-021):** telemetry runs in a separate OS process pinned to the last E-core, never inside the timed process. CPU % = process-tree CPU time / wall (100 = one logical core). GPU % is NVML busy time, labelled "GPU busy %", not SM utilization.
+
 
 1. **Telemetry Collected (50 ms polling thread via `psutil` / NVML `pynvml` or `nvidia-smi`):**
    - CPU utilization (%) and summed process-tree RSS RAM (MiB) across all worker PIDs.

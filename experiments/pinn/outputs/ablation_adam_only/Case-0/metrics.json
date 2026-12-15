@@ -1,0 +1,48 @@
+{
+  "case_id": "Case-0",
+  "lbfgs_mode": "never",
+  "used_lbfgs": false,
+  "device": "cuda",
+  "adam_elapsed_s": 92.0727,
+  "lbfgs_elapsed_s": 0.0,
+  "total_elapsed_s": 92.0727,
+  "peak_cuda_memory_mb": 103.406,
+  "reference_source": "Closed-form analytical (Case-0)",
+  "mae": 0.00019449317380412448,
+  "rmse": 0.00023514783053568296,
+  "relative_l2_abs": 0.0009233217370531972,
+  "relative_l2_delta_t": 0.0009233217370531972,
+  "l_inf": 0.0012684976682066894,
+  "max_energy_imbalance": 0.0005009616129160496,
+  "final_energy_imbalance": 8.670766149891796e-05,
+  "full_interval_max_energy_imbalance": 0.0005009616129160496,
+  "full_interval_final_energy_imbalance": 8.670766149891796e-05,
+  "post_step_max_energy_imbalance": null,
+  "energy_window_note": "Full interval t in [0, 1.0]s",
+  "q_bdry_by_face_J": {
+    "left": -0.31212308048208554,
+    "right": -0.31208258373041964
+  },
+  "full_interval_q_bdry_by_face_J": {
+    "left": -0.31212308048208554,
+    "right": -0.31208258373041964
+  },
+  "boundary_flux_rmse": {},
+  "heldout_residuals": {
+    "total": 2.648594272613991e-05,
+    "pde": 2.5475466827629134e-05,
+    "ic": 5.978600370326603e-08,
+    "bc": 1.4230906231205154e-07,
+    "bc_dir": 1.4230906231205154e-07,
+    "bc_neu": 0.0,
+    "bc_rob": 0.0,
+    "pde_rms": 0.00504732271656394
+  },
+  "temporal_rmse_start_mid_end": [
+    0.0002481233479175811,
+    0.00021882192236032325,
+    0.00036236578287016915
+  ],
+  "spatial_rmse_max": 0.00047116483158215583,
+  "fields_npz": "fields.npz"
+}

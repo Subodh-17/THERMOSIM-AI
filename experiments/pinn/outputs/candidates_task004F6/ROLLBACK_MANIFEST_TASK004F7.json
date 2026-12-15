@@ -1,0 +1,46 @@
+{
+  "git_head": "ce98ffbcadf2ffb91eb8095bd00d1014a994dcd0",
+  "git_branch": "master",
+  "files": {
+    "WCE_Hackathon_2027_PS3.pdf": {
+      "size": 69179,
+      "sha256": "7011a8e7fc28b11e97426488b4785c0573d0dce86ccd58a3bd3d43033b7a35cf"
+    },
+    "experiments/pinn/configs.json": {
+      "size": 2467,
+      "sha256": "1c994b9267270bf83aaeb09fb6263d6bb7ac3dc174dc11bacc86187a730ada61"
+    },
+    "experiments/pinn/outputs/Case-2B/model.pt": {
+      "size": 405093,
+      "sha256": "384763f4b6cb95e6606f656c89d67ead035e3b75af12c4455ac93913e5f6c0ce"
+    },
+    "experiments/pinn/outputs/Case-2B/manifest.json": {
+      "size": 4034,
+      "sha256": "7a30af9e4347e649adb51d130ba95b5531ed79157f650e49b52f09ef23bf0517"
+    },
+    "experiments/pinn/outputs/candidates_task004F5/Case-2B_p1_previous_canonical/model.pt": {
+      "size": 405093,
+      "sha256": "384763f4b6cb95e6606f656c89d67ead035e3b75af12c4455ac93913e5f6c0ce"
+    },
+    "experiments/pinn/outputs/candidates_task004F5/Case-2B_p15/model.pt": {
+      "size": 405093,
+      "sha256": "61c57249ff90c0d9b513ebb6d61d379d2d565f174ce12c587627f5488dc53234"
+    },
+    "experiments/pinn/outputs/candidates_task004F6/C1_modmlp_spatiotemporal/model.pt": {
+      "size": 413713,
+      "sha256": "4da4ce57c69799095e45aeabdf1e3eb41883a66c2be7c9e7a673945a351ad660"
+    },
+    "experiments/pinn/outputs/candidates_task004F6/C2_bl_similarity_features/model.pt": {
+      "size": 406757,
+      "sha256": "2c7463804a0294496a8fc42caaa083081ff3164f785d2ba4cc8ce9256faa1b1b"
+    },
+    "experiments/pinn/outputs/candidates_task004F6/C3_erfc_step_lifted/model.pt": {
+      "size": 404837,
+      "sha256": "ed7744d998c679dbd66bdbc31d958f715d7d2330863122702070289e0c3736f0"
+    },
+    "experiments/pinn/outputs/candidates_task004F6/C3_erfc_step_lifted/manifest.json": {
+      "size": 3992,
+      "sha256": "0493c57de6ce0b4fe84a9432aaf4ca6264d1e929d5f92c4ae2b8d3949ccfe57b"
+    }
+  }
+}

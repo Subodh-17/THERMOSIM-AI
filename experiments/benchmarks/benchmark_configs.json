@@ -9,12 +9,36 @@
       "chunk_size": 65536,
       "batch_size": 524288,
       "modes": [
-        ["seq_cpu", 1, false],
-        ["thread_cpu", 8, true],
-        ["thread_cpu", 16, false],
-        ["mp_cpu", 4, false],
-        ["mp_cpu", 8, false],
-        ["cuda_gpu", 1, false]
+        [
+          "seq_cpu",
+          1,
+          false
+        ],
+        [
+          "thread_cpu",
+          8,
+          true
+        ],
+        [
+          "thread_cpu",
+          16,
+          false
+        ],
+        [
+          "mp_cpu",
+          4,
+          false
+        ],
+        [
+          "mp_cpu",
+          8,
+          false
+        ],
+        [
+          "cuda_gpu",
+          1,
+          false
+        ]
       ]
     },
     {
@@ -27,45 +51,107 @@
       "chunk_size": 65536,
       "batch_size": 524288,
       "modes": [
-        ["seq_cpu", 1, false],
-        ["thread_cpu", 8, true],
-        ["thread_cpu", 16, false],
-        ["mp_cpu", 4, false],
-        ["mp_cpu", 8, false],
-        ["cuda_gpu", 1, false]
+        [
+          "seq_cpu",
+          1,
+          false
+        ],
+        [
+          "thread_cpu",
+          8,
+          true
+        ],
+        [
+          "thread_cpu",
+          16,
+          false
+        ],
+        [
+          "mp_cpu",
+          4,
+          false
+        ],
+        [
+          "mp_cpu",
+          8,
+          false
+        ],
+        [
+          "cuda_gpu",
+          1,
+          false
+        ]
       ]
     }
   ],
   "training_workloads": [
     {
       "case_id": "Case-1A",
-      "repeats": 2,
+      "repeats": 1,
       "pinn_overrides": {
-        "adam_steps": 2000,
-        "lbfgs_mode": "never",
-        "log_interval": 500
-      },
-      "modes": [
-        ["train_seq_cpu", 1, false],
-        ["train_ddp_cpu", 4, true],
-        ["train_ddp_cpu", 8, true],
-        ["train_cuda_gpu", 1, false]
-      ]
-    },
-    {
-      "case_id": "Case-2B",
-      "repeats": 2,
-      "pinn_overrides": {
-        "adam_steps": 200,
+        "adam_steps": 500,
         "lbfgs_mode": "never",
         "log_interval": 100
       },
       "modes": [
-        ["train_seq_cpu", 1, false],
-        ["train_ddp_cpu", 4, true],
-        ["train_ddp_cpu", 8, true],
-        ["train_cuda_gpu", 1, false]
-      ]
+        [
+          "train_seq_cpu",
+          1,
+          false
+        ],
+        [
+          "train_ddp_cpu",
+          4,
+          true
+        ],
+        [
+          "train_ddp_cpu",
+          8,
+          true
+        ],
+        [
+          "train_cuda_gpu",
+          1,
+          false
+        ]
+      ],
+      "rounds": 5,
+      "cooldown_s": 5.0
+    },
+    {
+      "case_id": "Case-2B",
+      "repeats": 1,
+      "pinn_overrides": {
+        "model_type": "step_lifted",
+        "adam_steps": 50,
+        "lbfgs_mode": "never",
+        "log_interval": 25
+      },
+      "modes": [
+        [
+          "train_seq_cpu",
+          1,
+          false
+        ],
+        [
+          "train_ddp_cpu",
+          4,
+          true
+        ],
+        [
+          "train_ddp_cpu",
+          8,
+          true
+        ],
+        [
+          "train_cuda_gpu",
+          1,
+          false
+        ]
+      ],
+      "rounds": 5,
+      "cooldown_s": 5.0
     }
-  ]
+  ],
+  "protocol_note": "ADR-021: training throughput is measured at fixed step budgets (per-step cost is constant), 5 interleaved rounds, one fresh subprocess per mode per round (cold + 1 warm), rotated order, 5 s cooldown; speedup = median/median with bootstrap 95% CI; baseline CV > 5% marks the speedup unreliable. Accuracy columns of training rows are parity checks only, not acceptance-gate results."
 }

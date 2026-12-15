@@ -1,0 +1,104 @@
+{
+  "case": {
+    "case_id": "Case-2A",
+    "description": "2D Carbon Steel non-square plate sinusoidal decay with uniform Dirichlet edges",
+    "governing_equation": "rho * cp * dT/dt = div(k * grad(T)) + q'''",
+    "dimension": 2,
+    "geometry": {
+      "Lx": 0.4,
+      "Ly": 0.3,
+      "units": "m"
+    },
+    "t_max": 1000.0,
+    "coordinate_units": "m",
+    "time_units": "s",
+    "temperature_units": "K",
+    "material": {
+      "name": "Carbon Steel",
+      "k": 50.0,
+      "rho": 7850.0,
+      "cp": 460.0,
+      "source_citation": "Nominal carbon steel engineering properties (Rev 2 Math Spec Sec. 4.2)",
+      "units": {
+        "k": "W/(m*K)",
+        "rho": "kg/m^3",
+        "cp": "J/(kg*K)",
+        "alpha": "m^2/s"
+      }
+    },
+    "alpha": 1.3846579894765993e-05,
+    "initial_temperature": {
+      "description": "Spatially varying T_0 in [300, 400] K (2D Carbon Steel non-square plate sinusoidal decay with uniform Dirichlet edges)",
+      "units": "K",
+      "is_uniform": false,
+      "min": 300.0,
+      "max": 400.0,
+      "mean": 338.92907480062985,
+      "sample_probes": {
+        "(0,0)": 300.0,
+        "(Lx/2,Ly/2)": 400.0,
+        "(Lx,Ly)": 300.0
+      }
+    },
+    "boundary_conditions": {
+      "left": {
+        "kind": "dirichlet",
+        "value": 300.0,
+        "h": 0.0,
+        "t_inf": null,
+        "has_callable": false,
+        "units": {
+          "value": "K"
+        }
+      },
+      "right": {
+        "kind": "dirichlet",
+        "value": 300.0,
+        "h": 0.0,
+        "t_inf": null,
+        "has_callable": false,
+        "units": {
+          "value": "K"
+        }
+      },
+      "bottom": {
+        "kind": "dirichlet",
+        "value": 300.0,
+        "h": 0.0,
+        "t_inf": null,
+        "has_callable": false,
+        "units": {
+          "value": "K"
+        }
+      },
+      "top": {
+        "kind": "dirichlet",
+        "value": 300.0,
+        "h": 0.0,
+        "t_inf": null,
+        "has_callable": false,
+        "units": {
+          "value": "K"
+        }
+      }
+    },
+    "has_source": false,
+    "source_terms": {
+      "active": false,
+      "units": "W/m^3",
+      "max_abs_probe": 0.0
+    },
+    "units": "SI (m, s, K, W, kg, J)",
+    "scaling": {
+      "L_ref": 0.4,
+      "T_ref": 300.0,
+      "Delta_T_ref": 100.0,
+      "T_base": 300.0,
+      "Fo_max": 0.08654112434228745
+    },
+    "is_step_discontinuous": false,
+    "source_method": "Exact 2D analytical solution + 2D Sparse Crank-Nicolson (splu)"
+  },
+  "checkpoint_sha256": "4f3faa2575fb99dd8fdbd9d3469fcade625f1febb485ccc4f643baf4544373b3",
+  "evaluated_utc": "2026-12-14T18:55:02+00:00"
+}

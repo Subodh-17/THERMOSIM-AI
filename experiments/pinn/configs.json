@@ -1,6 +1,11 @@
 {
   "Case-0": {
-    "hidden_layers": [64, 64, 64, 64],
+    "hidden_layers": [
+      64,
+      64,
+      64,
+      64
+    ],
     "activation": "tanh",
     "n_interior": 4096,
     "n_ic": 256,
@@ -20,7 +25,12 @@
     "log_interval": 500
   },
   "Case-1A": {
-    "hidden_layers": [64, 64, 64, 64],
+    "hidden_layers": [
+      64,
+      64,
+      64,
+      64
+    ],
     "activation": "tanh",
     "n_interior": 4096,
     "n_ic": 256,
@@ -40,7 +50,12 @@
     "log_interval": 500
   },
   "Case-1B": {
-    "hidden_layers": [64, 64, 64, 64],
+    "hidden_layers": [
+      64,
+      64,
+      64,
+      64
+    ],
     "activation": "tanh",
     "n_interior": 4096,
     "n_ic": 256,
@@ -60,7 +75,12 @@
     "log_interval": 500
   },
   "Case-2A": {
-    "hidden_layers": [128, 128, 128, 128],
+    "hidden_layers": [
+      128,
+      128,
+      128,
+      128
+    ],
     "activation": "tanh",
     "n_interior": 16384,
     "n_ic": 1024,
@@ -80,7 +100,13 @@
     "log_interval": 1000
   },
   "Case-2B": {
-    "hidden_layers": [128, 128, 128, 128],
+    "model_type": "step_lifted",
+    "hidden_layers": [
+      128,
+      128,
+      128,
+      128
+    ],
     "activation": "tanh",
     "n_interior": 16384,
     "n_ic": 1024,
@@ -88,15 +114,17 @@
     "w_pde": 1.0,
     "w_ic": 5.0,
     "w_bc": 5.0,
-    "adam_steps": 8000,
+    "adam_steps": 5000,
     "lr": 0.001,
     "eta_min": 1e-05,
     "grad_clip_norm": 5.0,
-    "lbfgs_mode": "always",
-    "lbfgs_max_iter": 500,
+    "lbfgs_mode": "auto",
+    "lbfgs_residual_threshold": 0.015,
+    "lbfgs_max_iter": 300,
     "seed": 42,
     "device": "cuda",
     "dtype": "float32",
-    "log_interval": 1000
+    "log_interval": 1000,
+    "t_sample_power": 1.0
   }
 }

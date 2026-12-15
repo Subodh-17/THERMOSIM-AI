@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import asdict
 import json
 import os
 from pathlib import Path
@@ -21,8 +22,8 @@ def _run_prediction_worker(payload: dict[str, Any]) -> dict[str, Any]:
     import numpy as np
     import torch
     from thermosim.physics import get_canonical_case
-    from thermosim.pinn.config import PINNConfig, enforce_tf32_off
-    from thermosim.pinn.model import HeatPINN
+    from thermosim.pinn.config import enforce_tf32_off
+    from thermosim.pinn.model import load_pinn_checkpoint
     from thermosim.parallel.prediction import (
         MPPredictionPool,
         predict_cuda_gpu,
@@ -34,17 +35,13 @@ def _run_prediction_worker(payload: dict[str, Any]) -> dict[str, Any]:
     mode: str = payload["mode"]
     case_id: str = payload["case_id"]
     ckpt_dir = Path(payload["checkpoint_dir"])
-    manifest = json.loads((ckpt_dir / "manifest.json").read_text(encoding="utf-8"))
-    cfg = PINNConfig(**manifest["pinn_config"])
     prob = get_canonical_case(case_id)
 
     t_load0 = time.perf_counter()
-    model = HeatPINN(prob.dimension, cfg.hidden_layers, cfg.activation).eval()
     ckpt_bytes = (ckpt_dir / "model.pt").read_bytes()
     import hashlib
     ckpt_sha = hashlib.sha256(ckpt_bytes).hexdigest()
-    state = torch.load(ckpt_dir / "model.pt", map_location="cpu", weights_only=True)
-    model.load_state_dict({k: v.to(torch.float32) for k, v in state.items()})
+    model, cfg, _manifest = load_pinn_checkpoint(ckpt_dir, problem=prob, device="cpu", dtype=torch.float32)
     model_load_s = time.perf_counter() - t_load0
 
     # Deterministic dense grid coordinates
@@ -128,16 +125,7 @@ def _run_prediction_worker(payload: dict[str, Any]) -> dict[str, Any]:
         "cold_e2e_s": cold.e2e_elapsed_s + (startup_s if mode == "mp_cpu" else 0.0),
         "warm_compute_s": warm_comp,
         "warm_e2e_s": warm_e2e,
-        "telemetry": {
-            "cpu_util_pct_mean": tel.cpu_util_pct_mean,
-            "cpu_util_pct_max": tel.cpu_util_pct_max,
-            "peak_ram_rss_mb": tel.peak_ram_rss_mb,
-            "gpu_util_pct_mean": tel.gpu_util_pct_mean,
-            "gpu_util_pct_max": tel.gpu_util_pct_max,
-            "peak_vram_allocated_mb": tel.peak_vram_allocated_mb,
-            "peak_vram_reserved_mb": tel.peak_vram_reserved_mb,
-            "unavailable_metrics": tel.unavailable_metrics,
-        },
+        "telemetry": asdict(tel),
         "theta_out_npy": str(theta_out_path),
     }
 
@@ -169,20 +157,16 @@ def _run_training_worker(payload: dict[str, Any]) -> dict[str, Any]:
             return train_cuda_gpu(prob, cfg, telemetry_interval_s=tel_int)
         raise ValueError(f"Unknown training mode: {mode}")
 
-    # Cold run (Trial 0) plus warm steady-state repeats
+    # Cold run (Trial 0: first-use CUDA kernels, allocator warm-up) then max(repeats, 1) warm runs
     cold = _run_once()
     warm_comp: list[float] = []
     warm_e2e: list[float] = []
     final_res = cold
-    if repeats <= 1:
-        warm_comp = [cold.train_elapsed_s]
-        warm_e2e = [cold.total_elapsed_s]
-    else:
-        for _ in range(repeats):
-            r = _run_once()
-            warm_comp.append(r.train_elapsed_s)
-            warm_e2e.append(r.total_elapsed_s)
-            final_res = r
+    for _ in range(max(repeats, 1)):
+        r = _run_once()
+        warm_comp.append(r.train_elapsed_s)
+        warm_e2e.append(r.total_elapsed_s)
+        final_res = r
 
     # Scientific evaluation on identical validation grid
     eval_res = evaluate_pinn_against_reference(final_res.model, prob, config=cfg, nt=101)
@@ -204,16 +188,7 @@ def _run_training_worker(payload: dict[str, Any]) -> dict[str, Any]:
         "cold_e2e_s": cold.total_elapsed_s,
         "warm_compute_s": warm_comp,
         "warm_e2e_s": warm_e2e,
-        "telemetry": {
-            "cpu_util_pct_mean": tel.cpu_util_pct_mean,
-            "cpu_util_pct_max": tel.cpu_util_pct_max,
-            "peak_ram_rss_mb": tel.peak_ram_rss_mb,
-            "gpu_util_pct_mean": tel.gpu_util_pct_mean,
-            "gpu_util_pct_max": tel.gpu_util_pct_max,
-            "peak_vram_allocated_mb": tel.peak_vram_allocated_mb,
-            "peak_vram_reserved_mb": tel.peak_vram_reserved_mb,
-            "unavailable_metrics": tel.unavailable_metrics,
-        },
+        "telemetry": asdict(tel),
         "eval_metrics": {
             "relative_l2_delta_t": eval_res.error_metrics.relative_l2_delta_t,
             "mae": eval_res.error_metrics.mae,

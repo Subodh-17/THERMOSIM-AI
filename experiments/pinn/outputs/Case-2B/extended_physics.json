@@ -1,0 +1,82 @@
+{
+  "case_id": "Case-2B",
+  "case_dir": "experiments\\pinn\\outputs\\Case-2B",
+  "checkpoint_sha256": "67861bf81e55c8f69f6c2508d81eae6c2d40b36b0fe7b156ff33412c7a042cc5",
+  "init_weights_sha256": "7f4630f684c7538fe8cdf6472df785ea4974182a9ea03e27d11ca1bb3662b257",
+  "model_type": "step_lifted",
+  "step_lift_params": {
+    "fo_max": 0.08654112368822098,
+    "delta_theta_step": 0.49989110231399536,
+    "step_axis": 0,
+    "step_coord_tilde": 0.0,
+    "dist_sign": 1.0,
+    "face_name": ""
+  },
+  "final_model_dtype": "torch.float64",
+  "mae": 0.05018834288002844,
+  "rmse": 0.07811448989705626,
+  "relative_l2_abs": 0.00024225390325236413,
+  "relative_l2_delta_t": 0.0030523866815834293,
+  "l_inf": 2.0013429574357247,
+  "ic_linf_K": 0.9068083028055867,
+  "max_energy_imbalance_nt101": 0.003983588727290328,
+  "final_energy_imbalance_nt101": 0.0024446166085482415,
+  "energy_convergence": {
+    "nt_levels": [
+      101,
+      201,
+      401
+    ],
+    "max_imbalance": [
+      0.003983588727290328,
+      0.00417540506297912,
+      0.004187863012676035
+    ],
+    "rel_change_last_two": 0.002974774881414717,
+    "rel_tol": 0.1,
+    "abs_tol": 0.001,
+    "converged": true,
+    "gated_value": 0.004187863012676035,
+    "window_note": "Post-step window t >= 20.00s (odd Nt=393)"
+  },
+  "energy_convergence_201x201": {
+    "nt_levels": [
+      201,
+      401
+    ],
+    "max_imbalance": [
+      0.00417237629670361,
+      0.0041848342843102595
+    ],
+    "rel_change_last_two": 0.0029769369012668068,
+    "rel_tol": 0.1,
+    "abs_tol": 0.001,
+    "converged": true,
+    "gated_value": 0.0041848342843102595,
+    "window_note": "Post-step window t >= 20.00s (odd Nt=393)"
+  },
+  "du_10s_vs_cn801_pct": 0.11331536147077999,
+  "du_1000s_vs_cn801_pct": -0.2166519494507477,
+  "delta_u_vs_ref_max_rel": 0.031068196865812792,
+  "heldout_residuals": {
+    "total": 0.00034698032828446536,
+    "pde": 0.0002171631612814001,
+    "ic": 8.570896771651018e-06,
+    "bc": 1.7392536628962033e-05,
+    "bc_dir": 1.340673527220112e-06,
+    "bc_neu": 1.2893021420202983e-05,
+    "bc_rob": 3.158841681538939e-06,
+    "pde_rms": 0.014736456876786907
+  },
+  "boundary_flux_rmse": {
+    "right": 43.40049647179189,
+    "bottom": 30.255762202604274,
+    "top": 36.18211284633379
+  },
+  "q_bdry_by_face_J": {
+    "left": 4763997.3320872,
+    "right": -461533.3795987423,
+    "bottom": -404.2622591618448,
+    "top": -812.9282285351889
+  }
+}

@@ -1,0 +1,131 @@
+{
+  "case": {
+    "case_id": "Case-0",
+    "description": "DeepXDE 1D dimensionless transient heat equation parity benchmark (alpha=0.4)",
+    "governing_equation": "rho * cp * dT/dt = div(k * grad(T)) + q'''",
+    "dimension": 1,
+    "geometry": {
+      "Lx": 1.0,
+      "Ly": null,
+      "units": "dimensionless"
+    },
+    "t_max": 1.0,
+    "coordinate_units": "dimensionless",
+    "time_units": "dimensionless",
+    "temperature_units": "dimensionless",
+    "material": {
+      "name": "Dimensionless Parity Medium (alpha=0.4)",
+      "k": 0.4,
+      "rho": 1.0,
+      "cp": 1.0,
+      "source_citation": "DeepXDE Heat Equation Demo (https://deepxde.readthedocs.io/en/stable/demos/pinn_forward/heat.html)",
+      "units": {
+        "k": "dimensionless",
+        "rho": "dimensionless",
+        "cp": "dimensionless",
+        "alpha": "dimensionless"
+      }
+    },
+    "alpha": 0.4,
+    "initial_temperature": {
+      "description": "Spatially varying T_0 in [0, 1] dimensionless (DeepXDE 1D dimensionless transient heat equation parity benchmark (alpha=0.4))",
+      "units": "dimensionless",
+      "is_uniform": false,
+      "min": 0.0,
+      "max": 1.0,
+      "mean": 0.6334394849197619,
+      "sample_probes": {
+        "x=0": 0.0,
+        "x=Lx/2": 1.0,
+        "x=Lx": 1.2246467991473532e-16
+      }
+    },
+    "boundary_conditions": {
+      "left": {
+        "kind": "dirichlet",
+        "value": 0.0,
+        "h": 0.0,
+        "t_inf": null,
+        "has_callable": false,
+        "units": {
+          "value": "dimensionless"
+        }
+      },
+      "right": {
+        "kind": "dirichlet",
+        "value": 0.0,
+        "h": 0.0,
+        "t_inf": null,
+        "has_callable": false,
+        "units": {
+          "value": "dimensionless"
+        }
+      }
+    },
+    "has_source": false,
+    "source_terms": {
+      "active": false,
+      "units": "dimensionless",
+      "max_abs_probe": 0.0
+    },
+    "units": "Dimensionless (DeepXDE parity)",
+    "scaling": {
+      "L_ref": 1.0,
+      "T_ref": 0.0,
+      "Delta_T_ref": 1.0,
+      "T_base": 0.0,
+      "Fo_max": 0.4
+    },
+    "is_step_discontinuous": false,
+    "source_method": "DeepXDE heat.html exact analytical setup"
+  },
+  "pinn_config": {
+    "hidden_layers": [
+      64,
+      64,
+      64,
+      64
+    ],
+    "activation": "tanh",
+    "n_interior": 4096,
+    "n_ic": 256,
+    "n_bc_per_face": 256,
+    "w_pde": 1.0,
+    "w_ic": 5.0,
+    "w_bc": 5.0,
+    "adam_steps": 5000,
+    "lr": 0.001,
+    "eta_min": 1e-05,
+    "grad_clip_norm": 5.0,
+    "lbfgs_mode": "always",
+    "lbfgs_auto_l2_threshold": 0.01,
+    "lbfgs_max_iter": 500,
+    "seed": 42,
+    "device": "cuda",
+    "dtype": "float32",
+    "log_interval": 500
+  },
+  "used_lbfgs": true,
+  "final_model_dtype": "torch.float64",
+  "device": "cuda",
+  "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+  "allow_tf32": false,
+  "fp32_matmul_precision": "highest",
+  "python_version": "3.11.0",
+  "torch_version": "2.14.0+cu130",
+  "numpy_version": "2.4.6",
+  "adam_elapsed_s": 103.35357440000007,
+  "lbfgs_elapsed_s": 15.87544159999743,
+  "total_elapsed_s": 119.2290159999975,
+  "peak_cuda_memory_mb": 153.6513671875,
+  "final_losses": {
+    "total": 1.5764040895491918e-06,
+    "pde": 1.2877729739291222e-06,
+    "ic": 1.3016199378519752e-08,
+    "bc": 4.471002374549416e-08,
+    "bc_dir": 4.471002374549416e-08,
+    "bc_neu": 0.0,
+    "bc_rob": 0.0,
+    "pde_rms": 0.0011348008521009853
+  }
+}

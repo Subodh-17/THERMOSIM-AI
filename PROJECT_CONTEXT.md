@@ -33,4 +33,8 @@ Build a scientifically accurate, modular Physics-Informed Neural Network (PINN) 
 - `docs/architecture/` — [TECHNOLOGY_ASSESSMENT.md](file:///F:/wce%202027%20thermosim%20AI/docs/architecture/TECHNOLOGY_ASSESSMENT.md), [SYSTEM_ARCHITECTURE.md](file:///F:/wce%202027%20thermosim%20AI/docs/architecture/SYSTEM_ARCHITECTURE.md), [AI_TOOL_COORDINATION.md](file:///F:/wce%202027%20thermosim%20AI/docs/architecture/AI_TOOL_COORDINATION.md)
 - `docs/validation/` — [VALIDATION_PLAN.md](file:///F:/wce%202027%20thermosim%20AI/docs/validation/VALIDATION_PLAN.md)
 - `research/` — [RESEARCH_PLAN.md](file:///F:/wce%202027%20thermosim%20AI/research/RESEARCH_PLAN.md), [MATHEMATICAL_RISK_REGISTER.md](file:///F:/wce%202027%20thermosim%20AI/research/MATHEMATICAL_RISK_REGISTER.md)
-- `reports/` — [ENVIRONMENT_AUDIT.md](file:///F:/wce%202027%20thermosim%20AI/reports/ENVIRONMENT_AUDIT.md), [TASK_001_INITIALIZATION_REPORT.md](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_001_INITIALIZATION_REPORT.md)
+- `src/thermosim/` — Scientific core (`physics/`, `reference/`, `pinn/`, `parallel/`, `backend/`)
+- `frontend/` — React 19 + TypeScript + Vite 6 + Tailwind CSS 4 + Plotly.js interactive web workbench
+- `experiments/` — Canonical training configs/checkpoints (`pinn/`) and ADR-021 parallel benchmark outputs (`benchmarks/`)
+- `tests/` — 79 automated tests across physics, solvers, PINNs, parallel backends, FastAPI backend, full-stack, and Playwright E2E
+- `reports/` — Phase 1 through TASK 005D audit, benchmark, visual QA, demo runbook, and final verification deliverables

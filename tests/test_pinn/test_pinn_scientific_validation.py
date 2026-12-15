@@ -11,9 +11,11 @@ import torch
 
 from thermosim.physics import get_canonical_case
 from thermosim.pinn import (
-    HeatPINN,
     PINNConfig,
+    PINNModel,
+    audit_pinn_energy_convergence,
     evaluate_pinn_against_reference,
+    load_pinn_checkpoint,
     train_pinn,
 )
 from thermosim.pinn.config import resolve_device
@@ -22,20 +24,15 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 OUTPUTS_DIR = REPO_ROOT / "experiments" / "pinn" / "outputs"
 
 
-def _load_checkpoint_model(case_dir: Path, dimension: int) -> tuple[HeatPINN, PINNConfig]:
-    """Load saved HeatPINN state_dict and PINNConfig from a validated run directory."""
+def _load_checkpoint_model(case_dir: Path, dimension: int) -> tuple[PINNModel, PINNConfig]:
+    """Load saved HeatPINN or StepLiftedHeatPINN checkpoint and PINNConfig from a validated run directory."""
     manifest = json.loads((case_dir / "manifest.json").read_text(encoding="utf-8"))
-    cfg = PINNConfig(**manifest["pinn_config"])
-    dtype = torch.float64 if manifest.get("final_model_dtype") == "torch.float64" else torch.float32
-    device = resolve_device(cfg.device)
-    model = HeatPINN(
-        dimension=dimension,
-        hidden_layers=cfg.hidden_layers,
-        activation=cfg.activation,
-    )
-    state = torch.load(case_dir / "model.pt", map_location="cpu", weights_only=True)
-    model.load_state_dict(state)
-    return model.to(device=device, dtype=dtype), cfg
+    case_id = manifest.get("case", {}).get("case_id")
+    prob = get_canonical_case(case_id) if case_id else None
+    cfg_raw = PINNConfig(**manifest["pinn_config"])
+    model, cfg, _ = load_pinn_checkpoint(case_dir, problem=prob, device=resolve_device(cfg_raw.device))
+    assert model.dimension == dimension
+    return model, cfg
 
 
 def test_pinn_determinism_tf32_and_checkpoint_roundtrip(tmp_path: Path) -> None:
@@ -98,7 +95,7 @@ def test_canonical_checkpoints_scientific_and_conservation_gates(
     """Evaluate all 5 trained canonical checkpoints strictly against analytical/FDM refs and Simpson balance."""
     case_dir = OUTPUTS_DIR / case_id
     if not (case_dir / "model.pt").exists():
-        pytest.skip(f"Checkpoint missing at {case_dir}; run experiments/pinn/run_validation_suite.py")
+        pytest.fail(f"Versioned checkpoint missing at {case_dir}; evidence must be committed (audit F-02)")
 
     prob = get_canonical_case(case_id)
     model, cfg = _load_checkpoint_model(case_dir, prob.dimension)
@@ -106,10 +103,13 @@ def test_canonical_checkpoints_scientific_and_conservation_gates(
 
     assert np.isfinite(eval_res.T_pinn).all()
     assert eval_res.error_metrics.relative_l2_delta_t <= max_rel_l2
-    assert eval_res.energy_balance.max_imbalance <= max_eps_e
+    # Conservation gate on the converged evaluation (ADR-020), not on the coarse Nt=101 grid
+    conv = audit_pinn_energy_convergence(model, prob, nt_levels=(201, 401))
+    assert conv["converged"], f"Energy imbalance not converged in Nt: {conv}"
+    assert conv["gated_value"] <= max_eps_e, f"Converged energy imbalance above gate: {conv}"
     assert eval_res.full_interval_max_energy_imbalance is not None
     assert np.isfinite(eval_res.heldout_residuals["pde"])
-    pde_cap = 0.15 if (prob.dimension == 2 and prob.is_step_discontinuous) else 0.01
-    assert eval_res.heldout_residuals["pde"] < pde_cap
+    # One held-out PDE cap for every case; the Case-2B-only 0.15 relaxation was removed with ADR-023 (audit F-10)
+    assert eval_res.heldout_residuals["pde"] < 0.01
     if case_id == "Case-1B":
         assert max(eval_res.boundary_flux_rmse.values()) <= 15.0

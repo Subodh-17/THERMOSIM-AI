@@ -1,14 +1,14 @@
-"""Out-of-band CPU, process-tree RAM RSS, and Windows NVML GPU utilization telemetry."""
+"""Out-of-process CPU, process-tree RAM RSS, and Windows NVML GPU telemetry."""
 
 from __future__ import annotations
 
-import ctypes
+import json
+import os
+from pathlib import Path
+import subprocess
 import sys
-import threading
-import time
 from dataclasses import dataclass, field
 
-import psutil
 import torch
 
 
@@ -26,111 +26,71 @@ class ResourceTelemetry:
     sample_count: int
     telemetry_source: str
     unavailable_metrics: list[str] = field(default_factory=list)
+    gpu_temp_c_start: float | None = None
+    gpu_temp_c_max: float | None = None
+    gpu_sm_clock_mhz_mean: float | None = None
 
 
-class _NvmlUtilization(ctypes.Structure):
-    _fields_ = [("gpu", ctypes.c_uint), ("memory", ctypes.c_uint)]
+_SAMPLER = Path(__file__).with_name("_telemetry_proc.py")
+_NVML_MIN_WINDOW_S = 1.0
 
 
-class _NvmlReader:
-    """Lightweight ctypes reader for Windows nvml.dll GPU utilization (no CLI subprocesses)."""
+def _monitor_cpu_id() -> int:
+    """Last E-core if the CPU is hybrid, else the last logical CPU: never a timed P-core baseline core."""
+    from .config import detect_cpu_topology
 
-    def __init__(self) -> None:
-        self._lib: ctypes.CDLL | None = None
-        self._handle = ctypes.c_void_p()
-        self._active = False
-        self._lock = threading.Lock()
-        if sys.platform != "win32":
-            return
-        try:
-            lib = ctypes.CDLL(r"C:\Windows\System32\nvml.dll")
-            if lib.nvmlInit_v2() != 0:
-                return
-            if lib.nvmlDeviceGetHandleByIndex_v2(0, ctypes.byref(self._handle)) != 0:
-                lib.nvmlShutdown()
-                return
-            self._lib = lib
-            self._active = True
-        except OSError:
-            self._active = False
-
-    @property
-    def active(self) -> bool:
-        return self._active
-
-    def read_gpu_util(self) -> float | None:
-        with self._lock:
-            if not self._active or self._lib is None:
-                return None
-            util = _NvmlUtilization()
-            rc = self._lib.nvmlDeviceGetUtilizationRates(self._handle, ctypes.byref(util))
-            return float(util.gpu) if rc == 0 else None
-
-    def close(self) -> None:
-        with self._lock:
-            if self._active and self._lib is not None:
-                try:
-                    self._lib.nvmlShutdown()
-                except OSError:
-                    pass
-                self._active = False
+    topo = detect_cpu_topology()
+    if topo.e_core_ids:
+        return int(topo.e_core_ids[-1])
+    return int(topo.logical_cores) - 1
 
 
 class TelemetryMonitor:
-    """Background resource monitor polling process-tree RSS, host CPU%, and NVML GPU%."""
+    """Resource monitor running in a separate OS process pinned to its own logical CPU (audit F-07).
+
+    CPU % is process-tree CPU time over wall time (100 = one logical core), not host-wide load.
+    GPU % is NVML "utilization.gpu", i.e. the fraction of time a kernel was running (busy %), not SM occupancy.
+    """
 
     def __init__(self, interval_s: float = 0.05, monitor_gpu: bool = False) -> None:
         self.interval_s = interval_s
         self.monitor_gpu = monitor_gpu
-        self._stop = threading.Event()
-        self._thread: threading.Thread | None = None
-        self._proc = psutil.Process()
-        self._nvml = _NvmlReader() if monitor_gpu else None
-        self._cpu_samples: list[float] = []
-        self._rss_mb_samples: list[float] = []
-        self._gpu_samples: list[float] = []
-
-    def _sample_once(self, include_cpu: bool = True) -> None:
-        try:
-            rss = self._proc.memory_info().rss
-            for child in self._proc.children(recursive=True):
-                try:
-                    rss += child.memory_info().rss
-                except (psutil.NoSuchProcess, psutil.AccessDenied):
-                    pass
-            self._rss_mb_samples.append(rss / (1024.0 * 1024.0))
-            if include_cpu:
-                self._cpu_samples.append(float(psutil.cpu_percent(interval=None)))
-        except (psutil.NoSuchProcess, psutil.AccessDenied):
-            pass
-
-        if self._nvml is not None and self._nvml.active:
-            g = self._nvml.read_gpu_util()
-            if g is not None:
-                self._gpu_samples.append(g)
-
-    def _loop(self) -> None:
-        while not self._stop.wait(self.interval_s):
-            self._sample_once(include_cpu=True)
+        self._proc: subprocess.Popen[str] | None = None
+        self._cpu_id = -1
 
     def start(self) -> "TelemetryMonitor":
-        psutil.cpu_percent(interval=None)  # prime non-blocking differential counter without recording 0.0%
-        self._sample_once(include_cpu=False)
-        self._thread = threading.Thread(target=self._loop, daemon=True)
-        self._thread.start()
+        self._cpu_id = _monitor_cpu_id()
+        self._proc = subprocess.Popen(
+            [sys.executable, "-P", str(_SAMPLER), str(os.getpid()), str(self.interval_s),
+             "1" if self.monitor_gpu else "0", str(self._cpu_id)],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        assert self._proc.stdout is not None
+        ready = self._proc.stdout.readline().strip()
+        if ready != "ready":
+            self._proc.kill()
+            err = self._proc.communicate()[1]
+            raise RuntimeError(f"Telemetry sampler failed to start: {ready!r} {err}")
         return self
 
     def stop(self, use_cuda: bool = False) -> ResourceTelemetry:
-        self._stop.set()
-        if self._thread is not None:
-            self._thread.join(timeout=2.0)
-        self._sample_once()
+        if self._proc is None:
+            raise RuntimeError("TelemetryMonitor.stop() called before start().")
+        try:
+            out, err = self._proc.communicate("stop\n", timeout=30)
+        except subprocess.TimeoutExpired:
+            self._proc.kill()
+            raise
+        if self._proc.returncode != 0:
+            raise RuntimeError(f"Telemetry sampler exited with {self._proc.returncode}: {err}")
+        data = json.loads(out.strip().splitlines()[-1])
 
         unavailable: list[str] = []
-        cpu_mean = float(sum(self._cpu_samples) / len(self._cpu_samples)) if self._cpu_samples else None
-        cpu_max = float(max(self._cpu_samples)) if self._cpu_samples else None
-        peak_rss = float(max(self._rss_mb_samples)) if self._rss_mb_samples else 0.0
-
+        cpu_samples = data["cpu_pct_samples"]
+        gpu_samples = data["gpu_busy_samples"]
         gpu_mean: float | None = None
         gpu_max: float | None = None
         peak_alloc: float | None = None
@@ -138,27 +98,34 @@ class TelemetryMonitor:
         if use_cuda and torch.cuda.is_available():
             peak_alloc = float(torch.cuda.max_memory_allocated() / (1024.0 * 1024.0))
             peak_res = float(torch.cuda.max_memory_reserved() / (1024.0 * 1024.0))
-            if self._gpu_samples:
-                gpu_mean = float(sum(self._gpu_samples) / len(self._gpu_samples))
-                gpu_max = float(max(self._gpu_samples))
+            if data.get("wall_s", 0.0) < _NVML_MIN_WINDOW_S:
+                # NVML busy% is averaged over a window longer than this run, so it would read ~0 regardless
+                unavailable.append("gpu_util_pct (run shorter than NVML averaging window)")
+            elif gpu_samples:
+                gpu_mean = float(sum(gpu_samples) / len(gpu_samples))
+                gpu_max = float(max(gpu_samples))
             else:
                 unavailable.append("gpu_util_pct")
         else:
             unavailable.extend(["gpu_util_pct", "peak_vram_allocated_mb", "peak_vram_reserved_mb"])
 
-        src = "psutil" + (" + nvml.dll + torch.cuda" if (use_cuda and self._nvml and self._nvml.active) else (" + torch.cuda" if use_cuda else ""))
-        if self._nvml is not None:
-            self._nvml.close()
-
         return ResourceTelemetry(
-            cpu_util_pct_mean=cpu_mean,
-            cpu_util_pct_max=cpu_max,
-            peak_ram_rss_mb=peak_rss,
+            cpu_util_pct_mean=float(data["cpu_pct_run"]),
+            cpu_util_pct_max=float(max(cpu_samples)) if cpu_samples else None,
+            peak_ram_rss_mb=float(max(data["rss_mb_samples"])),
             gpu_util_pct_mean=gpu_mean,
             gpu_util_pct_max=gpu_max,
             peak_vram_allocated_mb=peak_alloc,
             peak_vram_reserved_mb=peak_res,
-            sample_count=len(self._rss_mb_samples),
-            telemetry_source=src,
+            sample_count=len(data["rss_mb_samples"]),
+            telemetry_source=(
+                f"out-of-process psutil sampler on logical CPU {self._cpu_id} "
+                "(cpu% = process-tree CPU time / wall, 100 = one core)"
+                + (" + NVML busy%" if self.monitor_gpu else "")
+                + (" + torch.cuda peak memory" if use_cuda else "")
+            ),
             unavailable_metrics=unavailable,
+            gpu_temp_c_start=data["gpu_temp_c_start"],
+            gpu_temp_c_max=data["gpu_temp_c_max"],
+            gpu_sm_clock_mhz_mean=data["gpu_sm_clock_mhz_mean"],
         )

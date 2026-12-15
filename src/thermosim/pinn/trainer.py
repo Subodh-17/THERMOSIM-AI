@@ -8,7 +8,7 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import numpy as np
 import torch
@@ -16,7 +16,7 @@ import torch
 from thermosim.physics.problem import ProblemSpec
 from .config import PINNConfig, enforce_tf32_off, resolve_device, set_seed
 from .losses import compute_pinn_losses
-from .model import HeatPINN
+from .model import PINNModel, StepLiftedHeatPINN, build_pinn_model
 from .sampling import CollocationBatch, sample_collocation_batch
 
 
@@ -24,7 +24,7 @@ from .sampling import CollocationBatch, sample_collocation_batch
 class PINNTrainResult:
     """Trained PINN model, loss history, timing, and hardware telemetry."""
 
-    model: HeatPINN
+    model: PINNModel
     config: PINNConfig
     history: list[dict[str, float]]
     adam_elapsed_s: float
@@ -42,7 +42,7 @@ def _sync_if_cuda(device: torch.device) -> None:
         torch.cuda.synchronize(device)
 
 
-def _state_dict_sha256(model: HeatPINN) -> str:
+def _state_dict_sha256(model: PINNModel) -> str:
     h = hashlib.sha256()
     for k, v in model.state_dict().items():
         h.update(k.encode("utf-8"))
@@ -54,6 +54,7 @@ def train_pinn(
     problem: ProblemSpec,
     config: PINNConfig | None = None,
     output_dir: str | Path | None = None,
+    cancel_check: Callable[[], bool] | None = None,
 ) -> PINNTrainResult:
     """Train dimensionless HeatPINN on ProblemSpec with reproducible seeding and TF32 off."""
     cfg = config or PINNConfig.for_problem(problem)
@@ -70,15 +71,12 @@ def train_pinn(
         n_bc_per_face=cfg.n_bc_per_face,
         seed=cfg.seed,
         scaling=scaling,
+        t_power=cfg.t_sample_power,
     )
     batch = batch_f64.to(device=device, dtype=base_dtype)
 
     # Cross-device weight parity rule: initialize on CPU under seed, then transfer to target device
-    model = HeatPINN(
-        dimension=problem.dimension,
-        hidden_layers=cfg.hidden_layers,
-        activation=cfg.activation,
-    )
+    model = build_pinn_model(problem.dimension, cfg, problem=problem)
     init_weights_sha256 = _state_dict_sha256(model)
     model = model.to(device=device, dtype=base_dtype)
 
@@ -97,6 +95,8 @@ def train_pinn(
     model.train()
     last_components: dict[str, torch.Tensor] = {}
     for step in range(1, cfg.adam_steps + 1):
+        if cancel_check is not None and cancel_check():
+            raise InterruptedError("Simulation cancelled by request.")
         optimizer.zero_grad(set_to_none=True)
         total, comps = compute_pinn_losses(model, batch, scaling.Fo_max, cfg)
         if not torch.isfinite(total):
@@ -186,6 +186,7 @@ def train_pinn(
     manifest: dict[str, Any] = {
         "case": problem.case_manifest(),
         "pinn_config": cfg.model_dump(),
+        "step_lift_params": model.export_step_params() if isinstance(model, StepLiftedHeatPINN) else None,
         "init_weights_sha256": init_weights_sha256,
         "used_lbfgs": run_lbfgs,
         "final_model_dtype": str(next(model.parameters()).dtype),

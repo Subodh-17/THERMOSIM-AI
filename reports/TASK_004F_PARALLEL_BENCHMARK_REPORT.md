@@ -1,5 +1,11 @@
 # TASK 004F Parallel Computing & Scaling Benchmark Report
 
+> **Correction notice (Task 004F.5, 2026-12-14).** The independent audit (`reports/CLAUDE_TASK_004F_INDEPENDENT_AUDIT.md`) found that some figures in this report do not hold, and `reports/TASK_004F5_REMEDIATION_REPORT.md` gives the corrected values. The text below is kept unchanged as the historical record. In particular:
+> - Case-2B post-step $\varepsilon_E$ of `1.232%` was measured on a coarse $N_t=101$ grid. Converged at $N_t=401$ it is `1.686%`, above the 1.5% gate (ADR-020). The checkpoint described here was replaced on 2026-12-15 by the time-graded p = 1.5 model (ADR-023): converged `0.660%`, relL2 `1.38%`, stored energy `1.8%` below the reference at 1000 s (disclosed, not gated).
+> - The full-interval maxima (`24.19%` PINN, `27.20%`/`26.04%` CN) are non-convergent quadrature artifacts. They are informational only.
+> - All Task 004F **training** speedups (`9.53x`, `6.17x`, `6.48x`, `4.19x`, `56.38x`, `36.47x`, `3.23x`, `1.95x`) and the 1D GPU `0.88x` are retracted (ADR-021). Prediction speedups are unaffected apart from about a 10% bias from the in-process telemetry thread on the sequential baseline.
+
+
 **Date:** 2026-12-14  
 **Hardware / Software Environment:** `NVIDIA GeForce RTX 5070 Laptop GPU` (`8150.6 MB` VRAM), `Intel Core i9-14900HX` (`24` physical cores: `8` P-cores `[0, 2, 4, 6, 8, 10, 12, 14]` + `16` E-cores `[16..31]`, `32` logical threads), `31.64 GB` host RAM, Windows 11, Python `3.11.0`, PyTorch `2.14.0+cu130` (`CUDA 13.0`, TF32 explicitly disabled).  
 **Harness Architecture:** Every mode executes in a fresh isolated OS subprocess (`python -m thermosim.parallel._cli`) with BLAS/OMP threads set to `1` prior to lazy `torch` import, P-core affinity restoration (`restore_cpu_affinity`), and out-of-band `psutil` + `C:\Windows\System32\nvml.dll` telemetry polling at `50 ms` (`interval_s=0.05`).

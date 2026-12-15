@@ -1,0 +1,149 @@
+{
+  "candidate_name": "C2_bl_similarity_features",
+  "case": {
+    "case_id": "Case-2B",
+    "description": "2D Carbon Steel plate with Gaussian hotspot IC, left Dirichlet 350 K, insulated top/bottom, right Robin Bi=2.0",
+    "governing_equation": "rho * cp * dT/dt = div(k * grad(T)) + q'''",
+    "dimension": 2,
+    "geometry": {
+      "Lx": 0.4,
+      "Ly": 0.3,
+      "units": "m"
+    },
+    "t_max": 1000.0,
+    "coordinate_units": "m",
+    "time_units": "s",
+    "temperature_units": "K",
+    "material": {
+      "name": "Carbon Steel",
+      "k": 50.0,
+      "rho": 7850.0,
+      "cp": 460.0,
+      "source_citation": "Nominal carbon steel engineering properties (Rev 2 Math Spec Sec. 4.2)",
+      "units": {
+        "k": "W/(m*K)",
+        "rho": "kg/m^3",
+        "cp": "J/(kg*K)",
+        "alpha": "m^2/s"
+      }
+    },
+    "alpha": 1.3846579894765993e-05,
+    "initial_temperature": {
+      "description": "Spatially varying T_0 in [300, 400] K (2D Carbon Steel plate with Gaussian hotspot IC, left Dirichlet 350 K, insulated top/bottom, right Robin Bi=2.0)",
+      "units": "K",
+      "is_uniform": false,
+      "min": 300.00037266531723,
+      "max": 400.0,
+      "mean": 312.55343739402986,
+      "sample_probes": {
+        "(0,0)": 300.00037266531723,
+        "(Lx/2,Ly/2)": 400.0,
+        "(Lx,Ly)": 300.00037266531723
+      }
+    },
+    "boundary_conditions": {
+      "left": {
+        "kind": "dirichlet",
+        "value": 350.0,
+        "h": 0.0,
+        "t_inf": null,
+        "has_callable": false,
+        "units": {
+          "value": "K"
+        }
+      },
+      "right": {
+        "kind": "robin",
+        "value": null,
+        "h": 250.0,
+        "t_inf": 300.0,
+        "has_callable": false,
+        "units": {
+          "h": "W/(m^2*K)",
+          "t_inf": "K"
+        }
+      },
+      "bottom": {
+        "kind": "neumann",
+        "value": 0.0,
+        "h": 0.0,
+        "t_inf": null,
+        "has_callable": false,
+        "units": {
+          "value": "W/m^2"
+        }
+      },
+      "top": {
+        "kind": "neumann",
+        "value": 0.0,
+        "h": 0.0,
+        "t_inf": null,
+        "has_callable": false,
+        "units": {
+          "value": "W/m^2"
+        }
+      }
+    },
+    "has_source": false,
+    "source_terms": {
+      "active": false,
+      "units": "W/m^3",
+      "max_abs_probe": 0.0
+    },
+    "units": "SI (m, s, K, W, kg, J)",
+    "scaling": {
+      "L_ref": 0.4,
+      "T_ref": 300.0,
+      "Delta_T_ref": 100.0,
+      "T_base": 300.0,
+      "Fo_max": 0.08654112434228745
+    },
+    "is_step_discontinuous": true,
+    "source_method": "2D Sparse Crank-Nicolson (splu) with Rannacher start-up"
+  },
+  "pinn_config": {
+    "hidden_layers": [
+      128,
+      128,
+      128,
+      128
+    ],
+    "activation": "tanh",
+    "n_interior": 20480,
+    "n_ic": 2048,
+    "n_bc_per_face": 1024,
+    "w_pde": 2.0,
+    "w_ic": 15.0,
+    "w_bc": 10.0,
+    "adam_steps": 5000,
+    "lr": 0.001,
+    "eta_min": 1e-05,
+    "grad_clip_norm": 5.0,
+    "lbfgs_mode": "auto",
+    "lbfgs_residual_threshold": 0.015,
+    "lbfgs_max_iter": 300,
+    "seed": 42,
+    "device": "auto",
+    "dtype": "float32",
+    "log_interval": 1000,
+    "t_sample_power": 1.0
+  },
+  "init_weights_sha256": "a220902113a5e8ccc7d570c6bcc94e7176ae7d2e3e75a035cc86646230e78936",
+  "final_model_dtype": "torch.float64",
+  "device": "cuda",
+  "allow_tf32": false,
+  "adam_elapsed_s": 211.6334177000026,
+  "lbfgs_elapsed_s": 70.84775660000014,
+  "total_elapsed_s": 282.48117430000275,
+  "peak_cuda_memory_mb": 1366.21484375,
+  "final_losses": {
+    "total": 0.020777128926860483,
+    "pde": 0.0027654213351457203,
+    "ic": 0.00044916351177133005,
+    "bc": 0.0008508833579999093,
+    "bc_dir": 0.0007847836339382822,
+    "bc_neu": 4.7056397108275846e-05,
+    "bc_rob": 1.904332695335125e-05,
+    "pde_rms": 0.052587273509336084
+  }
+}

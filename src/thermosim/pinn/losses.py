@@ -5,12 +5,12 @@ from __future__ import annotations
 import torch
 
 from .config import PINNConfig
-from .model import HeatPINN
+from .model import PINNModel
 from .sampling import CollocationBatch
 
 
 def compute_spatial_grad_and_laplacian(
-    model: HeatPINN,
+    model: PINNModel,
     z_tilde: torch.Tensor,
     create_graph: bool = True,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
@@ -39,7 +39,7 @@ def compute_spatial_grad_and_laplacian(
 
 
 def _boundary_spatial_grad(
-    model: HeatPINN, z_face: torch.Tensor, create_graph: bool = True
+    model: PINNModel, z_face: torch.Tensor, create_graph: bool = True
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Compute (theta, grad_tilde_x theta) on boundary points."""
     z_in = z_face.detach().requires_grad_(True)
@@ -49,7 +49,7 @@ def _boundary_spatial_grad(
 
 
 def compute_pinn_losses(
-    model: HeatPINN,
+    model: PINNModel,
     batch: CollocationBatch,
     fo_max: float,
     config: PINNConfig,

@@ -1,0 +1,72 @@
+{
+  "case_id": "Case-1B",
+  "lbfgs_mode": "always",
+  "used_lbfgs": true,
+  "device": "cuda",
+  "adam_elapsed_s": 69.2304,
+  "lbfgs_elapsed_s": 0.0833,
+  "total_elapsed_s": 69.3137,
+  "peak_cuda_memory_mb": 143.765,
+  "reference_source": "Closed-form analytical (Case-1B)",
+  "mae": 0.011542338448691148,
+  "rmse": 0.016118887889833105,
+  "relative_l2_abs": 4.595804399016023e-05,
+  "relative_l2_delta_t": 0.0002937080326437615,
+  "l_inf": 0.09519367324486439,
+  "max_energy_imbalance": 1.75093228854592e-05,
+  "final_energy_imbalance": 8.552393308376444e-07,
+  "energy_convergence": {
+    "nt_levels": [
+      101,
+      201,
+      401
+    ],
+    "max_imbalance": [
+      1.75093228854592e-05,
+      1.7509526545468212e-05,
+      1.7509539226253897e-05
+    ],
+    "rel_change_last_two": 7.242215526799921e-07,
+    "rel_tol": 0.1,
+    "abs_tol": 0.001,
+    "converged": true,
+    "gated_value": 1.7509539226253897e-05,
+    "window_note": "Full interval t in [0, 2000.0]s"
+  },
+  "energy_imbalance_fixed_scale_max": 1.75093228854592e-05,
+  "delta_u_vs_ref_max_rel": null,
+  "full_interval_max_energy_imbalance": 1.75093228854592e-05,
+  "full_interval_note": "Informational only: max over the switched denominator is not convergent under refinement for step data (audit F-03, ADR-020).",
+  "full_interval_final_energy_imbalance": 8.552393308376444e-07,
+  "post_step_max_energy_imbalance": null,
+  "energy_window_note": "Full interval t in [0, 2000.0]s",
+  "q_bdry_by_face_J": {
+    "left": 91.38184826131383,
+    "right": -851.3252092712455
+  },
+  "full_interval_q_bdry_by_face_J": {
+    "left": 91.38184826131383,
+    "right": -851.3252092712455
+  },
+  "boundary_flux_rmse": {
+    "left": 3.7626647823256865,
+    "right": 6.6781291769856646
+  },
+  "heldout_residuals": {
+    "total": 1.0063110370531697e-05,
+    "pde": 8.157518593653104e-06,
+    "ic": 1.3338026496213885e-07,
+    "bc": 2.477380904135799e-07,
+    "bc_dir": 0.0,
+    "bc_neu": 2.477380904135799e-07,
+    "bc_rob": 0.0,
+    "pde_rms": 0.0028561370054066217
+  },
+  "temporal_rmse_start_mid_end": [
+    0.03672476985670482,
+    0.010249667312564102,
+    0.01433047470604826
+  ],
+  "spatial_rmse_max": 0.03781717859482823,
+  "fields_npz": "fields.npz"
+}

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -11,9 +13,10 @@ import torch
 
 from thermosim.physics import get_canonical_case
 from thermosim.pinn import (
-    HeatPINN,
     PINNConfig,
+    audit_pinn_energy_convergence,
     evaluate_pinn_against_reference,
+    load_pinn_checkpoint,
     plot_pinn_diagnostics,
     save_prediction_fields_npz,
     train_pinn,
@@ -32,16 +35,18 @@ def run_case(
     case_dir = out_root / case_id
 
     if reeval_only and (case_dir / "model.pt").exists() and (case_dir / "manifest.json").exists():
-        manifest = json.loads((case_dir / "manifest.json").read_text(encoding="utf-8"))
-        cfg = PINNConfig(**manifest["pinn_config"])
-        dtype = torch.float64 if manifest.get("final_model_dtype") == "torch.float64" else torch.float32
-        dev = resolve_device(cfg.device)
-        model = HeatPINN(prob.dimension, cfg.hidden_layers, cfg.activation)
-        model.load_state_dict(torch.load(case_dir / "model.pt", map_location="cpu", weights_only=True))
-        model = model.to(device=dev, dtype=dtype)
+        man_raw = json.loads((case_dir / "manifest.json").read_text(encoding="utf-8"))
+        cfg_raw = PINNConfig(**man_raw["pinn_config"])
+        dev = resolve_device(cfg_raw.device)
+        model, cfg, manifest = load_pinn_checkpoint(case_dir, problem=prob, device=dev)
         history = json.loads((case_dir / "history.json").read_text(encoding="utf-8"))
-        manifest["case"] = prob.case_manifest()
-        (case_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        # Training manifest is immutable provenance (audit F-02); re-evaluation provenance goes elsewhere.
+        eval_manifest = {
+            "case": prob.case_manifest(),
+            "checkpoint_sha256": hashlib.sha256((case_dir / "model.pt").read_bytes()).hexdigest(),
+            "evaluated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        }
+        (case_dir / "eval_manifest.json").write_text(json.dumps(eval_manifest, indent=2), encoding="utf-8")
         used_lbfgs = bool(manifest.get("used_lbfgs", False))
         adam_s = float(manifest.get("adam_elapsed_s", 0.0))
         lbfgs_s = float(manifest.get("lbfgs_elapsed_s", 0.0))
@@ -65,11 +70,14 @@ def run_case(
         eval_res, prob, case_dir / "fields.npz", checkpoint_path=case_dir / "model.pt"
     )
     plot_pinn_diagnostics(eval_res, history, case_dir)
+    # Gated conservation value: finest Nt, accepted only if Nt=201 vs 401 agree within 10% (ADR-020)
+    energy_conv = audit_pinn_energy_convergence(model, prob, nt_levels=(101, 201, 401))
 
     em = eval_res.error_metrics
     eb = eval_res.energy_balance
     summary = {
         "case_id": case_id,
+        "model_type": cfg.model_type,
         "lbfgs_mode": cfg.lbfgs_mode,
         "used_lbfgs": used_lbfgs,
         "device": dev_str,
@@ -85,7 +93,11 @@ def run_case(
         "l_inf": em.l_inf,
         "max_energy_imbalance": eb.max_imbalance,
         "final_energy_imbalance": float(eb.imbalance_ratio[-1]),
+        "energy_convergence": energy_conv,
+        "energy_imbalance_fixed_scale_max": eval_res.energy_imbalance_fixed_scale_max,
+        "delta_u_vs_ref_max_rel": eval_res.delta_u_vs_ref_max_rel,
         "full_interval_max_energy_imbalance": eval_res.full_interval_max_energy_imbalance,
+        "full_interval_note": "Informational only: max over the switched denominator is not convergent under refinement for step data (audit F-03, ADR-020).",
         "full_interval_final_energy_imbalance": (
             float(eval_res.full_interval_energy_balance.imbalance_ratio[-1])
             if eval_res.full_interval_energy_balance is not None
@@ -143,7 +155,9 @@ def main() -> None:
         res = run_case(cid, configs.get(cid), out_root, reeval_only=args.reeval_only)
         print(
             f"[{cid}] relL2_dT={res['relative_l2_delta_t']:.5f}, "
-            f"max_eps_E={res['max_energy_imbalance']:.5f}, "
+            f"max_eps_E(Nt101)={res['max_energy_imbalance']:.5f}, "
+            f"gated_eps_E={res['energy_convergence']['gated_value']:.5f} "
+            f"(converged={res['energy_convergence']['converged']}), "
             f"full_eps_E={res['full_interval_max_energy_imbalance']:.5f}, "
             f"VRAM={res['peak_cuda_memory_mb']:.1f}MB"
         )

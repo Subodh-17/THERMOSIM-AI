@@ -51,6 +51,7 @@ class PINNConfig(BaseModel):
 
     model_config = ConfigDict(frozen=True, allow_inf_nan=False)
 
+    model_type: Literal["mlp", "step_lifted"] = "mlp"
     hidden_layers: tuple[int, ...] = (64, 64, 64, 64)
     activation: Literal["tanh", "silu"] = "tanh"
     n_interior: int = Field(default=4096, ge=64)
@@ -70,6 +71,9 @@ class PINNConfig(BaseModel):
     device: Literal["auto", "cpu", "cuda"] = "auto"
     dtype: Literal["float32", "float64"] = "float32"
     log_interval: int = Field(default=500, ge=1)
+    # Interior & boundary collocation time is drawn as t~ = u**p; p > 1 concentrates points near t = 0
+    # (step-data startup layer, audit F-01). p = 1 is the original uniform Sobol sampling, bit for bit.
+    t_sample_power: float = Field(default=1.0, ge=1.0)
 
     @model_validator(mode="after")
     def _validate_lr_schedule(self) -> "PINNConfig":

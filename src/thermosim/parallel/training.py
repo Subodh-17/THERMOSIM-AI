@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import timedelta
 import multiprocessing as mp
 import os
@@ -20,7 +20,7 @@ import torch.nn as nn
 from thermosim.physics.problem import ProblemSpec
 from thermosim.pinn.config import PINNConfig, enforce_tf32_off, set_seed
 from thermosim.pinn.losses import compute_pinn_losses
-from thermosim.pinn.model import HeatPINN
+from thermosim.pinn.model import PINNModel, build_pinn_model, resolve_step_lift_params
 from thermosim.pinn.sampling import CollocationBatch, sample_collocation_batch
 from thermosim.pinn.trainer import _state_dict_sha256
 from .config import apply_process_cpu_affinity, detect_cpu_topology, get_process_cpu_affinity, restore_cpu_affinity
@@ -40,7 +40,7 @@ class ParallelTrainingResult:
     """Trained HeatPINN model, startup/compute timings, weights hash, and telemetry."""
 
     mode: str
-    model: HeatPINN
+    model: PINNModel
     config: PINNConfig
     workers: int
     torch_num_threads: int
@@ -106,7 +106,7 @@ def partition_collocation_batch(
 
 
 def compute_sample_weighted_pinn_loss(
-    model: HeatPINN,
+    model: PINNModel,
     local_batch: CollocationBatch,
     global_counts: dict[str, int],
     fo_max: float,
@@ -147,7 +147,7 @@ def compute_sample_weighted_pinn_loss(
 class _DDPLossWrapper(nn.Module):
     """Wraps HeatPINN + sample-weighted PINN loss cleanly for PyTorch DDP forward/backward hooks."""
 
-    def __init__(self, inner: HeatPINN, fo_max: float, cfg: PINNConfig, world_size: int) -> None:
+    def __init__(self, inner: PINNModel, fo_max: float, cfg: PINNConfig, world_size: int) -> None:
         super().__init__()
         self.inner = inner
         self.fo_max = fo_max
@@ -181,18 +181,20 @@ def train_seq_cpu(
     torch.set_num_threads(1)
     _set_interop_single_thread()
     topo = detect_cpu_topology()
-    pin_ids = [topo.p_core_physical_ids[0]] if topo.p_core_physical_ids else []
+    # Logical CPU 0 takes most OS interrupts on Windows; use the second P-core when there is one (audit F-07)
+    pin_ids = [topo.p_core_physical_ids[min(1, len(topo.p_core_physical_ids) - 1)]] if topo.p_core_physical_ids else []
     active_aff = apply_process_cpu_affinity(pin_ids) if pin_ids else saved_aff
     try:
         cfg = _adam_cfg_for_benchmark(problem, config)
         set_seed(cfg.seed)
         scaling = problem.compute_scaling()
         batch_f64 = sample_collocation_batch(
-            problem, cfg.n_interior, cfg.n_ic, cfg.n_bc_per_face, seed=cfg.seed, scaling=scaling
+            problem, cfg.n_interior, cfg.n_ic, cfg.n_bc_per_face, seed=cfg.seed, scaling=scaling,
+            t_power=cfg.t_sample_power,
         )
         batch = batch_f64.to(torch.device("cpu"), torch.float32)
 
-        model = HeatPINN(problem.dimension, cfg.hidden_layers, cfg.activation)
+        model = build_pinn_model(problem.dimension, cfg, problem=problem)
         init_sha = _state_dict_sha256(model)
         optimizer = torch.optim.Adam(model.parameters(), lr=cfg.lr)
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
@@ -265,6 +267,7 @@ def _ddp_cpu_worker(
     threads_per_worker: int,
     core_id: int | None,
     out_q: Any,
+    step_params: dict[str, Any] | None = None,
 ) -> None:
     """Worker entrypoint for Windows 'spawn' Gloo DDP CPU data-parallel PINN training."""
     try:
@@ -286,7 +289,7 @@ def _ddp_cpu_worker(
         try:
             set_seed(cfg.seed)
             local_batch, global_counts = partition_collocation_batch(batch_cpu_f32, rank, world_size)
-            base_model = HeatPINN(dimension, cfg.hidden_layers, cfg.activation)
+            base_model = build_pinn_model(dimension, cfg, step_params=step_params)
             init_sha = _state_dict_sha256(base_model)
 
             ddp_wrapper = torch.nn.parallel.DistributedDataParallel(
@@ -361,8 +364,10 @@ def train_ddp_cpu(
     set_seed(cfg.seed)
     scaling = problem.compute_scaling()
     batch_f32 = sample_collocation_batch(
-        problem, cfg.n_interior, cfg.n_ic, cfg.n_bc_per_face, seed=cfg.seed, scaling=scaling
+        problem, cfg.n_interior, cfg.n_ic, cfg.n_bc_per_face, seed=cfg.seed, scaling=scaling,
+        t_power=cfg.t_sample_power,
     ).to(torch.device("cpu"), torch.float32)
+    step_params = asdict(resolve_step_lift_params(problem)) if cfg.model_type == "step_lifted" else None
 
     topo = detect_cpu_topology()
     core_ids = (
@@ -393,6 +398,7 @@ def train_ddp_cpu(
                         threads_per_worker,
                         core_ids[r],
                         out_q,
+                        step_params,
                     ),
                 )
                 for r in range(world_size)
@@ -448,8 +454,8 @@ def train_ddp_cpu(
     if len(shas) != 1:
         raise RuntimeError(f"Initial weights diverged across DDP ranks: {shas}")
 
-    model = HeatPINN(problem.dimension, cfg.hidden_layers, cfg.activation)
-    model.load_state_dict(rank0["state_dict"])
+    model = build_pinn_model(problem.dimension, cfg, problem=problem, step_params=step_params)
+    model.load_state_dict(rank0["state_dict"], strict=True)
     train_s = float(rank0["train_elapsed_s"])
     total_s = t_total1 - t_total0
     return ParallelTrainingResult(
@@ -481,17 +487,35 @@ def train_cuda_gpu(
         raise RuntimeError("CUDA requested for train_cuda_gpu, but torch.cuda.is_available() is False.")
     enforce_tf32_off()
     dev = torch.device("cuda")
+    saved_aff = get_process_cpu_affinity()
+    topo = detect_cpu_topology()
+    # Kernel launches are issued by one host thread; keep it off E-cores so 1D (launch-bound) timing is stable
+    active_aff = apply_process_cpu_affinity(list(topo.p_core_all_logical_ids)) if topo.e_core_ids else saved_aff
+    try:
+        return _train_cuda_gpu_pinned(problem, config, telemetry_interval_s, dev, active_aff)
+    finally:
+        restore_cpu_affinity(saved_aff)
+
+
+def _train_cuda_gpu_pinned(
+    problem: ProblemSpec,
+    config: PINNConfig | None,
+    telemetry_interval_s: float,
+    dev: torch.device,
+    active_aff: list[int],
+) -> ParallelTrainingResult:
     cfg = _adam_cfg_for_benchmark(problem, config)
     set_seed(cfg.seed)
     scaling = problem.compute_scaling()
 
     t_setup0 = time.perf_counter()
     batch_f64 = sample_collocation_batch(
-        problem, cfg.n_interior, cfg.n_ic, cfg.n_bc_per_face, seed=cfg.seed, scaling=scaling
+        problem, cfg.n_interior, cfg.n_ic, cfg.n_bc_per_face, seed=cfg.seed, scaling=scaling,
+        t_power=cfg.t_sample_power,
     )
     batch = batch_f64.to(device=dev, dtype=torch.float32)
 
-    model = HeatPINN(problem.dimension, cfg.hidden_layers, cfg.activation)
+    model = build_pinn_model(problem.dimension, cfg, problem=problem)
     init_sha = _state_dict_sha256(model)
     model = model.to(device=dev, dtype=torch.float32)
     optimizer = torch.optim.Adam(model.parameters(), lr=cfg.lr)
@@ -545,7 +569,7 @@ def train_cuda_gpu(
         config=cfg,
         workers=1,
         torch_num_threads=torch.get_num_threads(),
-        affinity_ids=[],
+        affinity_ids=active_aff,
         init_weights_sha256=init_sha,
         startup_elapsed_s=t_setup1 - t_setup0,
         train_elapsed_s=t1 - t0,

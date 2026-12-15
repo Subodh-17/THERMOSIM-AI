@@ -24,7 +24,7 @@ from thermosim.reference.analytical import evaluate_analytical
 from thermosim.reference.crank_nicolson import solve_reference
 from .config import PINNConfig, enforce_tf32_off
 from .losses import compute_pinn_losses
-from .model import HeatPINN
+from .model import PINNModel
 from .sampling import sample_collocation_batch
 
 
@@ -49,10 +49,13 @@ class PINNEvaluationResult:
     post_step_energy_balance: EnergyBalanceResult | None = None
     q_bdry_by_face: dict[str, float] = field(default_factory=dict)
     full_interval_q_bdry_by_face: dict[str, float] = field(default_factory=dict)
+    # Quadrature-robust diagnostics (audit F-03): fixed E_scale denominator, and stored energy vs reference
+    energy_imbalance_fixed_scale_max: float | None = None
+    delta_u_vs_ref_max_rel: float | None = None
 
 
 def _predict_grid_chunked(
-    model: HeatPINN,
+    model: PINNModel,
     z_grid: np.ndarray,
     device: torch.device,
     dtype: torch.dtype,
@@ -71,7 +74,7 @@ def _predict_grid_chunked(
 
 
 def _eval_boundary_normal_derivs(
-    model: HeatPINN,
+    model: PINNModel,
     problem: ProblemSpec,
     x: np.ndarray,
     t: np.ndarray,
@@ -128,8 +131,106 @@ def _eval_boundary_normal_derivs(
     return out
 
 
+def _validation_axes(
+    problem: ProblemSpec, nx: int | None, ny: int | None, nt: int
+) -> tuple[np.ndarray, np.ndarray | None, np.ndarray]:
+    """Odd-count uniform (x, y, t) validation axes required by Simpson energy quadrature."""
+    nx_val = (201 if problem.dimension == 1 else 101) if nx is None else nx
+    ny_val = (101 if ny is None else ny) if problem.dimension == 2 else None
+    if nx_val < 3 or nx_val % 2 == 0:
+        raise ValueError(f"nx must be odd >= 3 for Simpson energy quadrature, got {nx_val}.")
+    if ny_val is not None and (ny_val < 3 or ny_val % 2 == 0):
+        raise ValueError(f"ny must be odd >= 3 for Simpson energy quadrature, got {ny_val}.")
+    if nt < 3 or nt % 2 == 0:
+        raise ValueError(f"nt must be odd >= 3 for Simpson energy quadrature, got {nt}.")
+    x = np.linspace(0.0, problem.Lx, nx_val, dtype=np.float64)
+    y = np.linspace(0.0, float(problem.Ly), ny_val, dtype=np.float64) if ny_val is not None else None
+    t = np.linspace(0.0, problem.t_max, nt, dtype=np.float64)
+    return x, y, t
+
+
+def _predict_T_grid(
+    model: PINNModel,
+    problem: ProblemSpec,
+    x: np.ndarray,
+    y: np.ndarray | None,
+    t: np.ndarray,
+    device: torch.device,
+    dtype: torch.dtype,
+) -> np.ndarray:
+    """Physical temperature [K] on the (Nt, Nx[, Ny]) validation grid."""
+    sc = problem.compute_scaling()
+    if y is None:
+        T_m, X_m = np.meshgrid(t / problem.t_max, x / sc.L_ref, indexing="ij")
+        z_grid = np.column_stack([X_m.reshape(-1), T_m.reshape(-1)])
+        shape: tuple[int, ...] = (t.shape[0], x.shape[0])
+    else:
+        T_m, X_m, Y_m = np.meshgrid(t / problem.t_max, x / sc.L_ref, y / sc.L_ref, indexing="ij")
+        z_grid = np.column_stack([X_m.reshape(-1), Y_m.reshape(-1), T_m.reshape(-1)])
+        shape = (t.shape[0], x.shape[0], y.shape[0])
+    theta = _predict_grid_chunked(model, z_grid, device, dtype).reshape(shape)
+    return sc.T_ref + sc.Delta_T_ref * theta
+
+
+def _energy_window_start(problem: ProblemSpec, t: np.ndarray) -> tuple[int, str]:
+    """Start index of the gated energy window: post-step (odd length) for step-Dirichlet cases, else 0."""
+    nt = t.shape[0]
+    has_dirichlet = any(bc.kind == "dirichlet" for bc in problem.bcs.values())
+    if not (problem.is_step_discontinuous and has_dirichlet):
+        return 0, f"Full interval t in [0, {problem.t_max}]s"
+    t_cut = 1.0 if problem.dimension == 1 else 20.0
+    start_idx = min(int(np.searchsorted(t, t_cut)), nt - 3)
+    if (nt - start_idx) % 2 == 0:
+        start_idx = max(0, start_idx - 1) if start_idx + 1 > nt - 3 else start_idx + 1
+    return start_idx, f"Post-step window t >= {t[start_idx]:.2f}s (odd Nt={nt - start_idx})"
+
+
+def audit_pinn_energy_convergence(
+    model: PINNModel,
+    problem: ProblemSpec,
+    nt_levels: tuple[int, ...] = (201, 401),
+    nx: int | None = None,
+    ny: int | None = None,
+    rel_tol: float = 0.10,
+    abs_tol: float = 1e-3,
+) -> dict[str, Any]:
+    """Gated max energy imbalance at successive temporal refinements (Math Spec Sec. 5.3, ADR-020).
+
+    The gated value is the finest level; it counts only if the last two levels agree within
+    max(rel_tol * value, abs_tol). abs_tol (0.1 percentage point) keeps tiny, far-below-gate values
+    from failing on relative noise.
+    """
+    if len(nt_levels) < 2:
+        raise ValueError("Convergence audit needs at least two Nt levels.")
+    param = next(model.parameters())
+    device, dtype = param.device, param.dtype
+    values: list[float] = []
+    note = ""
+    for nt in nt_levels:
+        x, y, t = _validation_axes(problem, nx, ny, nt)
+        T_pinn = _predict_T_grid(model, problem, x, y, t, device, dtype)
+        dn = _eval_boundary_normal_derivs(model, problem, x, t, y, device, dtype)
+        s, note = _energy_window_start(problem, t)
+        eb = audit_energy_conservation(
+            problem, x, t[s:], T_pinn[s:], y=y, dT_dn_bdry={k: v[s:] for k, v in dn.items()}
+        )
+        values.append(float(eb.max_imbalance))
+    abs_change = abs(values[-1] - values[-2])
+    rel_change = abs_change / max(values[-1], 1e-12)
+    return {
+        "nt_levels": list(nt_levels),
+        "max_imbalance": values,
+        "rel_change_last_two": rel_change,
+        "rel_tol": rel_tol,
+        "abs_tol": abs_tol,
+        "converged": bool(abs_change <= max(rel_tol * values[-1], abs_tol)),
+        "gated_value": values[-1],
+        "window_note": note,
+    }
+
+
 def evaluate_pinn_against_reference(
-    model: HeatPINN,
+    model: PINNModel,
     problem: ProblemSpec,
     config: PINNConfig | None = None,
     nx: int | None = None,
@@ -143,31 +244,10 @@ def evaluate_pinn_against_reference(
     param = next(model.parameters())
     device, dtype = param.device, param.dtype
 
-    nx_val = (201 if problem.dimension == 1 else 101) if nx is None else nx
-    ny_val = (101 if ny is None else ny) if problem.dimension == 2 else None
-    if nx_val < 3 or nx_val % 2 == 0:
-        raise ValueError(f"nx must be odd >= 3 for Simpson energy quadrature, got {nx_val}.")
-    if ny_val is not None and (ny_val < 3 or ny_val % 2 == 0):
-        raise ValueError(f"ny must be odd >= 3 for Simpson energy quadrature, got {ny_val}.")
-    if nt < 3 or nt % 2 == 0:
-        raise ValueError(f"nt must be odd >= 3 for Simpson energy quadrature, got {nt}.")
-
-    x = np.linspace(0.0, problem.Lx, nx_val, dtype=np.float64)
-    y = np.linspace(0.0, float(problem.Ly), ny_val, dtype=np.float64) if ny_val is not None else None
-    t = np.linspace(0.0, problem.t_max, nt, dtype=np.float64)
-
-    # Build dimensionless validation mesh in (Nt, Nx[, Ny]) indexing='ij'
-    if problem.dimension == 1:
-        T_m, X_m = np.meshgrid(t / problem.t_max, x / sc.L_ref, indexing="ij")
-        z_grid = np.column_stack([X_m.reshape(-1), T_m.reshape(-1)])
-        theta_pred = _predict_grid_chunked(model, z_grid, device, dtype).reshape(nt, nx_val)
-    else:
-        assert y is not None and ny_val is not None
-        T_m, X_m, Y_m = np.meshgrid(t / problem.t_max, x / sc.L_ref, y / sc.L_ref, indexing="ij")
-        z_grid = np.column_stack([X_m.reshape(-1), Y_m.reshape(-1), T_m.reshape(-1)])
-        theta_pred = _predict_grid_chunked(model, z_grid, device, dtype).reshape(nt, nx_val, ny_val)
-
-    T_pinn = sc.T_ref + sc.Delta_T_ref * theta_pred
+    x, y, t = _validation_axes(problem, nx, ny, nt)
+    nx_val = x.shape[0]
+    ny_val = y.shape[0] if y is not None else None
+    T_pinn = _predict_T_grid(model, problem, x, y, t, device, dtype)
 
     # Reference evaluation on identical grid points
     if problem.case_id in ("Case-0", "Case-1A", "Case-1B", "Case-1C", "Case-2A"):
@@ -217,16 +297,9 @@ def evaluate_pinn_against_reference(
     full_q_faces = _face_heat_totals(t, dT_dn_bdry)
 
     # Odd-length post-step window handling for step-Dirichlet problems (t^{-1/2} startup singularity)
-    has_dirichlet = any(bc.kind == "dirichlet" for bc in problem.bcs.values())
-    start_idx = 0
-    window_note = f"Full interval t in [0, {problem.t_max}]s"
+    start_idx, window_note = _energy_window_start(problem, t)
     post_eb: EnergyBalanceResult | None = None
-    if problem.is_step_discontinuous and has_dirichlet:
-        t_cut = 1.0 if problem.dimension == 1 else 20.0
-        start_idx = min(int(np.searchsorted(t, t_cut)), nt - 3)
-        if (nt - start_idx) % 2 == 0:
-            start_idx = max(0, start_idx - 1) if start_idx + 1 > nt - 3 else start_idx + 1
-        window_note = f"Post-step window t >= {t[start_idx]:.2f}s (odd Nt={nt - start_idx})"
+    if start_idx > 0:
         dT_dn_win = {k: v[start_idx:] for k, v in dT_dn_bdry.items()}
         eb = audit_energy_conservation(
             problem, x, t[start_idx:], T_pinn[start_idx:], y=y, dT_dn_bdry=dT_dn_win
@@ -255,6 +328,18 @@ def evaluate_pinn_against_reference(
     _, heldout_comps = compute_pinn_losses(model, test_batch, sc.Fo_max, cfg, create_graph=False)
     heldout_residuals = {k: float(v.detach().cpu()) for k, v in heldout_comps.items()}
 
+    fixed_scale_max = float(
+        np.max(np.abs(full_eb.delta_U - (full_eb.Q_bdry_net + full_eb.Q_gen))) / full_eb.E_scale
+    )
+    # Stored energy needs no boundary-flux time quadrature, so it is immune to the t^{-1/2} startup error.
+    dU_ref = audit_energy_conservation(problem, x, t, T_ref, y=y).delta_U
+    du_mask = np.abs(dU_ref) > 0.01 * full_eb.E_scale
+    du_vs_ref = (
+        float(np.max(np.abs(full_eb.delta_U[du_mask] - dU_ref[du_mask]) / np.abs(dU_ref[du_mask])))
+        if du_mask.any()
+        else None
+    )
+
     return PINNEvaluationResult(
         case_id=problem.case_id,
         error_metrics=metrics,
@@ -273,6 +358,8 @@ def evaluate_pinn_against_reference(
         post_step_energy_balance=post_eb,
         q_bdry_by_face=q_faces,
         full_interval_q_bdry_by_face=full_q_faces,
+        energy_imbalance_fixed_scale_max=fixed_scale_max,
+        delta_u_vs_ref_max_rel=du_vs_ref,
     )
 
 

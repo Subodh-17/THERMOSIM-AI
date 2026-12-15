@@ -136,12 +136,19 @@ def main() -> None:
                 pinn_config=p_cfg,
                 modes=modes,
                 repeats=int(wl["repeats"]),
+                rounds=int(wl.get("rounds", 5)),
+                cooldown_s=float(wl.get("cooldown_s", 0.0)),
             )
             all_records.extend(recs)
             for r in recs:
+                ci = (
+                    f"[{r.speedup_ci95_low:.2f},{r.speedup_ci95_high:.2f}]"
+                    if r.speedup_ci95_low is not None else "[n/a]"
+                )
                 print(
                     f"[TRAIN {cid}] {r.mode:18s} comp={r.compute_timing.median_s:.3f}s "
-                    f"e2e={r.e2e_timing.median_s:.3f}s sp={r.speedup_compute_vs_seq:.2f}x "
+                    f"cv={r.compute_timing.cv_pct or 0.0:.1f}% "
+                    f"e2e={r.e2e_timing.median_s:.3f}s sp={r.speedup_compute_vs_seq:.2f}x CI95={ci} "
                     f"relL2={r.relative_l2_delta_t:.5f} epsE={r.max_energy_imbalance:.5f} "
                     f"RAM={r.peak_ram_rss_mb:.1f}MB"
                 )

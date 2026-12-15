@@ -1,0 +1,85 @@
+{
+  "case": {
+    "case_id": "Case-1A",
+    "description": "1D Carbon Steel slab with insulated left boundary and Bi=2.0 Robin convective cooling on right boundary",
+    "governing_equation": "rho * cp * dT/dt = div(k * grad(T)) + q'''",
+    "dimension": 1,
+    "geometry": {
+      "Lx": 0.2,
+      "Ly": null,
+      "units": "m"
+    },
+    "t_max": 1000.0,
+    "coordinate_units": "m",
+    "time_units": "s",
+    "temperature_units": "K",
+    "material": {
+      "name": "Carbon Steel",
+      "k": 50.0,
+      "rho": 7850.0,
+      "cp": 460.0,
+      "source_citation": "Nominal carbon steel engineering properties (Rev 2 Math Spec Sec. 4.2)",
+      "units": {
+        "k": "W/(m*K)",
+        "rho": "kg/m^3",
+        "cp": "J/(kg*K)",
+        "alpha": "m^2/s"
+      }
+    },
+    "alpha": 1.3846579894765993e-05,
+    "initial_temperature": {
+      "description": "Uniform 400 K",
+      "units": "K",
+      "is_uniform": true,
+      "min": 400.0,
+      "max": 400.0,
+      "mean": 400.0,
+      "sample_probes": {
+        "x=0": 400.0,
+        "x=Lx/2": 400.0,
+        "x=Lx": 400.0
+      }
+    },
+    "boundary_conditions": {
+      "left": {
+        "kind": "neumann",
+        "value": 0.0,
+        "h": 0.0,
+        "t_inf": null,
+        "has_callable": false,
+        "units": {
+          "value": "W/m^2"
+        }
+      },
+      "right": {
+        "kind": "robin",
+        "value": null,
+        "h": 500.0,
+        "t_inf": 300.0,
+        "has_callable": false,
+        "units": {
+          "h": "W/(m^2*K)",
+          "t_inf": "K"
+        }
+      }
+    },
+    "has_source": false,
+    "source_terms": {
+      "active": false,
+      "units": "W/m^3",
+      "max_abs_probe": 0.0
+    },
+    "units": "SI (m, s, K, W, kg, J)",
+    "scaling": {
+      "L_ref": 0.2,
+      "T_ref": 300.0,
+      "Delta_T_ref": 100.0,
+      "T_base": 300.0,
+      "Fo_max": 0.3461644973691498
+    },
+    "is_step_discontinuous": true,
+    "source_method": "Analytical Robin eigenvalue series + 1D Crank-Nicolson"
+  },
+  "checkpoint_sha256": "19023c61bb93d593069b3dee9c2e162460738e2ba935841967939d25257fc82f",
+  "evaluated_utc": "2026-12-14T18:54:59+00:00"
+}

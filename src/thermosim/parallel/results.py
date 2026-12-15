@@ -22,19 +22,39 @@ class TimingStats:
     std_s: float
     min_s: float
     max_s: float
+    q1_s: float | None = None
+    q3_s: float | None = None
+    cv_pct: float | None = None  # sample std / mean of warm samples
 
 
 def summarize_timings(cold_s: float, warm_samples_s: list[float]) -> TimingStats:
     arr = np.asarray(warm_samples_s, dtype=np.float64)
+    std = float(np.std(arr, ddof=1)) if arr.size > 1 else 0.0
     return TimingStats(
         cold_s=float(cold_s),
         warm_samples_s=[float(x) for x in warm_samples_s],
         median_s=float(np.median(arr)),
         mean_s=float(np.mean(arr)),
-        std_s=float(np.std(arr, ddof=1)) if arr.size > 1 else 0.0,
+        std_s=std,
         min_s=float(np.min(arr)),
         max_s=float(np.max(arr)),
+        q1_s=float(np.percentile(arr, 25)),
+        q3_s=float(np.percentile(arr, 75)),
+        cv_pct=100.0 * std / float(np.mean(arr)) if arr.size > 1 else None,
     )
+
+
+def bootstrap_speedup_ci(
+    seq_samples_s: list[float], mode_samples_s: list[float], n_boot: int = 4000, seed: int = 0
+) -> tuple[float, float] | None:
+    """95% percentile-bootstrap CI of median(seq) / median(mode); None with fewer than 3 samples per side."""
+    a = np.asarray(seq_samples_s, dtype=np.float64)
+    b = np.asarray(mode_samples_s, dtype=np.float64)
+    if a.size < 3 or b.size < 3:
+        return None
+    rng = np.random.default_rng(seed)
+    ratio = np.median(rng.choice(a, (n_boot, a.size)), axis=1) / np.median(rng.choice(b, (n_boot, b.size)), axis=1)
+    return float(np.percentile(ratio, 2.5)), float(np.percentile(ratio, 97.5))
 
 
 @dataclass
@@ -83,6 +103,10 @@ class BenchmarkRecord:
     checkpoint_sha256: str = ""
     notes: str = ""
     environment: dict[str, Any] = field(default_factory=dict)
+    speedup_ci95_low: float | None = None
+    speedup_ci95_high: float | None = None
+    baseline_cv_pct: float | None = None
+    model_type: str = "mlp"
 
 
 def save_benchmark_json_and_csv(records: list[BenchmarkRecord], out_dir: str | Path) -> dict[str, Path]:
@@ -102,6 +126,7 @@ def save_benchmark_json_and_csv(records: list[BenchmarkRecord], out_dir: str | P
         fieldnames = [
             "mode",
             "case_id",
+            "model_type",
             "n_points",
             "workers",
             "cpu_threads",
@@ -113,9 +138,14 @@ def save_benchmark_json_and_csv(records: list[BenchmarkRecord], out_dir: str | P
             "compute_median_s",
             "compute_mean_s",
             "compute_std_s",
+            "compute_cv_pct",
+            "n_warm_samples",
             "e2e_cold_s",
             "e2e_median_s",
             "speedup_compute_vs_seq",
+            "speedup_ci95_low",
+            "speedup_ci95_high",
+            "baseline_cv_pct",
             "speedup_e2e_vs_seq",
             "efficiency_compute_pct",
             "cpu_util_pct_mean",
@@ -141,6 +171,7 @@ def save_benchmark_json_and_csv(records: list[BenchmarkRecord], out_dir: str | P
                     {
                         "mode": r.mode,
                         "case_id": r.case_id,
+                        "model_type": r.model_type,
                         "n_points": r.n_points,
                         "workers": r.workers,
                         "cpu_threads": r.cpu_threads,
@@ -152,9 +183,14 @@ def save_benchmark_json_and_csv(records: list[BenchmarkRecord], out_dir: str | P
                         "compute_median_s": round(r.compute_timing.median_s, 6),
                         "compute_mean_s": round(r.compute_timing.mean_s, 6),
                         "compute_std_s": round(r.compute_timing.std_s, 6),
+                        "compute_cv_pct": r.compute_timing.cv_pct,
+                        "n_warm_samples": len(r.compute_timing.warm_samples_s),
                         "e2e_cold_s": round(r.e2e_timing.cold_s, 6),
                         "e2e_median_s": round(r.e2e_timing.median_s, 6),
                         "speedup_compute_vs_seq": r.speedup_compute_vs_seq,
+                        "speedup_ci95_low": r.speedup_ci95_low,
+                        "speedup_ci95_high": r.speedup_ci95_high,
+                        "baseline_cv_pct": r.baseline_cv_pct,
                         "speedup_e2e_vs_seq": r.speedup_e2e_vs_seq,
                         "efficiency_compute_pct": r.efficiency_compute_pct,
                         "cpu_util_pct_mean": r.cpu_util_pct_mean,

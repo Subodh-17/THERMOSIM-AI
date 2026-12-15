@@ -154,7 +154,28 @@
     "l_inf": 0.00048031216045144043,
     "max_energy_imbalance": 0.0001462249836482678,
     "final_energy_imbalance": 3.4449940257623214e-05,
+    "energy_convergence": {
+      "nt_levels": [
+        101,
+        201,
+        401
+      ],
+      "max_imbalance": [
+        0.0001462249836482678,
+        0.00016762217402039532,
+        0.00016784629775103203
+      ],
+      "rel_change_last_two": 0.0013352914758308217,
+      "rel_tol": 0.1,
+      "abs_tol": 0.001,
+      "converged": true,
+      "gated_value": 0.00016784629775103203,
+      "window_note": "Full interval t in [0, 1.0]s"
+    },
+    "energy_imbalance_fixed_scale_max": 2.740001829570904e-05,
+    "delta_u_vs_ref_max_rel": 0.0008257111383119393,
     "full_interval_max_energy_imbalance": 0.0001462249836482678,
+    "full_interval_note": "Informational only: max over the switched denominator is not convergent under refinement for step data (audit F-03, ADR-020).",
     "full_interval_final_energy_imbalance": 3.4449940257623214e-05,
     "post_step_max_energy_imbalance": null,
     "energy_window_note": "Full interval t in [0, 1.0]s",
@@ -202,7 +223,28 @@
     "l_inf": 8.470457792282104,
     "max_energy_imbalance": 0.006970259402181858,
     "final_energy_imbalance": 3.9521735123437265e-05,
+    "energy_convergence": {
+      "nt_levels": [
+        101,
+        201,
+        401
+      ],
+      "max_imbalance": [
+        0.006970259402181858,
+        0.006968791890486827,
+        0.00719181845401111
+      ],
+      "rel_change_last_two": 0.031011150371835924,
+      "rel_tol": 0.1,
+      "abs_tol": 0.001,
+      "converged": true,
+      "gated_value": 0.00719181845401111,
+      "window_note": "Full interval t in [0, 1000.0]s"
+    },
+    "energy_imbalance_fixed_scale_max": 0.0002488369107954111,
+    "delta_u_vs_ref_max_rel": 0.05923001923277454,
     "full_interval_max_energy_imbalance": 0.006970259402181858,
+    "full_interval_note": "Informational only: max over the switched denominator is not convergent under refinement for step data (audit F-03, ADR-020).",
     "full_interval_final_energy_imbalance": 3.9521735123437265e-05,
     "post_step_max_energy_imbalance": null,
     "energy_window_note": "Full interval t in [0, 1000.0]s",
@@ -253,7 +295,28 @@
     "l_inf": 0.09519367324486439,
     "max_energy_imbalance": 1.75093228854592e-05,
     "final_energy_imbalance": 8.552393308376444e-07,
+    "energy_convergence": {
+      "nt_levels": [
+        101,
+        201,
+        401
+      ],
+      "max_imbalance": [
+        1.75093228854592e-05,
+        1.7509526545468212e-05,
+        1.7509539226253897e-05
+      ],
+      "rel_change_last_two": 7.242215526799921e-07,
+      "rel_tol": 0.1,
+      "abs_tol": 0.001,
+      "converged": true,
+      "gated_value": 1.7509539226253897e-05,
+      "window_note": "Full interval t in [0, 2000.0]s"
+    },
+    "energy_imbalance_fixed_scale_max": 1.75093228854592e-05,
+    "delta_u_vs_ref_max_rel": null,
     "full_interval_max_energy_imbalance": 1.75093228854592e-05,
+    "full_interval_note": "Informational only: max over the switched denominator is not convergent under refinement for step data (audit F-03, ADR-020).",
     "full_interval_final_energy_imbalance": 8.552393308376444e-07,
     "post_step_max_energy_imbalance": null,
     "energy_window_note": "Full interval t in [0, 2000.0]s",
@@ -304,7 +367,28 @@
     "l_inf": 0.23430124409998143,
     "max_energy_imbalance": 0.0002802075099151766,
     "final_energy_imbalance": 1.7708836157731952e-05,
+    "energy_convergence": {
+      "nt_levels": [
+        101,
+        201,
+        401
+      ],
+      "max_imbalance": [
+        0.0002802075099151766,
+        0.0003574827992217383,
+        0.0003999256114223012
+      ],
+      "rel_change_last_two": 0.10612676704954883,
+      "rel_tol": 0.1,
+      "abs_tol": 0.001,
+      "converged": true,
+      "gated_value": 0.0003999256114223012,
+      "window_note": "Full interval t in [0, 1000.0]s"
+    },
+    "energy_imbalance_fixed_scale_max": 3.109636205589581e-05,
+    "delta_u_vs_ref_max_rel": 0.0010179607796927254,
     "full_interval_max_energy_imbalance": 0.0002802075099151766,
+    "full_interval_note": "Informational only: max over the switched denominator is not convergent under refinement for step data (audit F-03, ADR-020).",
     "full_interval_final_energy_imbalance": 1.7708836157731952e-05,
     "post_step_max_energy_imbalance": null,
     "energy_window_note": "Full interval t in [0, 1000.0]s",
@@ -341,58 +425,80 @@
   },
   "Case-2B": {
     "case_id": "Case-2B",
-    "lbfgs_mode": "always",
+    "model_type": "step_lifted",
+    "lbfgs_mode": "auto",
     "used_lbfgs": true,
     "device": "cuda",
-    "adam_elapsed_s": 327.7871,
-    "lbfgs_elapsed_s": 95.3933,
-    "total_elapsed_s": 423.1805,
-    "peak_cuda_memory_mb": 1101.983,
+    "adam_elapsed_s": 192.6802,
+    "lbfgs_elapsed_s": 59.5526,
+    "total_elapsed_s": 252.2328,
+    "peak_cuda_memory_mb": 1109.212,
     "reference_source": "2D Sparse Crank-Nicolson (splu)",
-    "mae": 0.05789027937218386,
-    "rmse": 0.207492690799959,
-    "relative_l2_abs": 0.0006434902706126516,
-    "relative_l2_delta_t": 0.008107944208025497,
-    "l_inf": 20.034885309934793,
-    "max_energy_imbalance": 0.012319977417382808,
-    "final_energy_imbalance": 0.001672994794806005,
-    "full_interval_max_energy_imbalance": 0.2418987813224671,
-    "full_interval_final_energy_imbalance": 0.02624925853656981,
-    "post_step_max_energy_imbalance": 0.012319977417382808,
+    "mae": 0.050188342880028325,
+    "rmse": 0.07811448989705617,
+    "relative_l2_abs": 0.00024225390325236385,
+    "relative_l2_delta_t": 0.0030523866815834262,
+    "l_inf": 2.0013429574357247,
+    "max_energy_imbalance": 0.0039835887272916355,
+    "final_energy_imbalance": 0.002444616608547808,
+    "energy_convergence": {
+      "nt_levels": [
+        101,
+        201,
+        401
+      ],
+      "max_imbalance": [
+        0.0039835887272916355,
+        0.004175405062981826,
+        0.00418786301267891
+      ],
+      "rel_change_last_two": 0.0029747748814532692,
+      "rel_tol": 0.1,
+      "abs_tol": 0.001,
+      "converged": true,
+      "gated_value": 0.00418786301267891,
+      "window_note": "Post-step window t >= 20.00s (odd Nt=393)"
+    },
+    "energy_imbalance_fixed_scale_max": 0.01159577755286856,
+    "delta_u_vs_ref_max_rel": 0.031068196865816793,
+    "full_interval_max_energy_imbalance": 0.4482362252398259,
+    "full_interval_note": "Informational only: max over the switched denominator is not convergent under refinement for step data (audit F-03, ADR-020).",
+    "full_interval_final_energy_imbalance": 0.08389808560364215,
+    "post_step_max_energy_imbalance": 0.0039835887272916355,
     "energy_window_note": "Post-step window t >= 20.00s (odd Nt=99)",
     "q_bdry_by_face_J": {
-      "left": 4729449.098043398,
-      "right": -456914.50151048985,
-      "bottom": 1746.9401753533928,
-      "top": 821.6953879055118
+      "left": 4763997.3320872,
+      "right": -461533.3795987422,
+      "bottom": -404.26225916176315,
+      "top": -812.9282285351163
     },
     "full_interval_q_bdry_by_face_J": {
-      "left": 5609867.652091297,
-      "right": -457209.2817743678,
-      "bottom": 1363.59820841588,
-      "top": 1903.894159773897
+      "left": 5324118.288839865,
+      "right": -461822.31259244663,
+      "bottom": -209.9783670983206,
+      "top": 254.85040318919158
     },
     "boundary_flux_rmse": {
-      "right": 36.69300385808463,
-      "bottom": 120.71463681913554,
-      "top": 36.0116947963908
+      "right": 43.40049647179208,
+      "bottom": 30.255762202604203,
+      "top": 36.18211284633373
     },
     "heldout_residuals": {
-      "total": 0.0645926623437628,
-      "pde": 0.06200169354755792,
-      "ic": 9.353715203334866e-05,
-      "bc": 0.00042465660720762704,
-      "bc_dir": 0.0002925481381240063,
-      "bc_neu": 0.00012983448225857658,
-      "bc_rob": 2.273986825044174e-06,
-      "pde_rms": 0.24900139266188437
+      "total": 0.00034698032828446525,
+      "pde": 0.00021716316128139995,
+      "ic": 8.570896771651034e-06,
+      "bc": 1.739253662896203e-05,
+      "bc_dir": 1.3406735272201226e-06,
+      "bc_neu": 1.2893021420202946e-05,
+      "bc_rob": 3.1588416815389616e-06,
+      "pde_rms": 0.0147364568767869
     },
     "temporal_rmse_start_mid_end": [
-      1.4525221698929676,
-      0.06076599556796706,
-      0.04653804564607615
+      0.292136719318082,
+      0.059028016521882797,
+      0.053129571141142654
     ],
-    "spatial_rmse_max": 2.265856729640683,
+    "spatial_rmse_max": 0.2484535892757251,
     "fields_npz": "fields.npz"
   }
 }

@@ -117,8 +117,18 @@ def sample_collocation_batch(
     n_bc_per_face: int,
     seed: int = 42,
     scaling: ScalingInfo | None = None,
+    t_power: float = 1.0,
 ) -> CollocationBatch:
-    """Generate deterministic dimensionless Sobol collocation batch for 1D or 2D ProblemSpec."""
+    """Generate deterministic dimensionless Sobol collocation batch for 1D or 2D ProblemSpec.
+
+    t_power > 1 grades interior and boundary times toward t~ = 0 (t~ = u**t_power); the IC is unaffected.
+    """
+    if t_power < 1.0:
+        raise ValueError(f"t_power must be >= 1, got {t_power}.")
+
+    def _grade_t(u: np.ndarray) -> np.ndarray:
+        return u if t_power == 1.0 else u**t_power
+
     sc = scaling or problem.compute_scaling()
     dim = problem.dimension
     k = problem.material.k
@@ -133,7 +143,7 @@ def sample_collocation_batch(
     if dim == 2:
         assert ly_tilde is not None
         z_int[:, 1] = u_int[:, 1] * ly_tilde
-    z_int[:, -1] = u_int[:, -1]  # tilde_t in (0, 1)
+    z_int[:, -1] = _grade_t(u_int[:, -1])  # tilde_t in (0, 1)
 
     coords_int_phys = z_int[:, :dim] * sc.L_ref
     t_int_phys = z_int[:, -1] * problem.t_max
@@ -169,7 +179,7 @@ def sample_collocation_batch(
 
         if dim == 1:
             z_f[:, 0] = 0.0 if face == "left" else lx_tilde
-            z_f[:, 1] = u_face[:, 0]
+            z_f[:, 1] = _grade_t(u_face[:, 0])
             n_f[:, 0] = -1.0 if face == "left" else 1.0
         else:
             assert ly_tilde is not None
@@ -181,7 +191,7 @@ def sample_collocation_batch(
                 z_f[:, 0] = u_face[:, 0] * lx_tilde
                 z_f[:, 1] = 0.0 if face == "bottom" else ly_tilde
                 n_f[:, 1] = -1.0 if face == "bottom" else 1.0
-            z_f[:, 2] = u_face[:, 1]
+            z_f[:, 2] = _grade_t(u_face[:, 1])
 
         coords_f_phys = z_f[:, :dim] * sc.L_ref
         t_f_phys = z_f[:, -1] * problem.t_max

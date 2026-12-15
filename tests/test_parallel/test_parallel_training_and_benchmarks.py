@@ -152,7 +152,7 @@ def test_canonical_fields_npz_provenance_and_energy_reporting(case_id: str) -> N
     """Verify exported fields.npz roundtrip, full/post-step energy persistence, and propagation plots."""
     case_dir = OUTPUTS_DIR / case_id
     if not (case_dir / "fields.npz").exists():
-        pytest.skip(f"Missing fields.npz at {case_dir}; run experiments/pinn/run_validation_suite.py --reeval-only")
+        pytest.fail(f"Versioned fields.npz missing at {case_dir}; evidence must be committed (audit F-02)")
 
     loaded = load_prediction_fields_npz(case_dir / "fields.npz")
     meta = loaded["metadata"]
@@ -165,9 +165,10 @@ def test_canonical_fields_npz_provenance_and_energy_reporting(case_id: str) -> N
     metrics = json.loads((case_dir / "metrics.json").read_text(encoding="utf-8"))
     assert metrics["full_interval_max_energy_imbalance"] is not None
     assert "q_bdry_by_face_J" in metrics and "full_interval_q_bdry_by_face_J" in metrics
+    conv = metrics["energy_convergence"]
+    assert conv["nt_levels"][-1] == 401 and conv["converged"], conv
     if case_id == "Case-2B":
-        assert metrics["post_step_max_energy_imbalance"] <= 0.015
-        assert metrics["full_interval_max_energy_imbalance"] > 0.15  # startup singularity preserved openly
+        assert conv["gated_value"] <= 0.015, conv
     assert (case_dir / "comparison.png").exists()
     assert (case_dir / "heat_propagation_profiles.png").exists()
 
@@ -208,3 +209,22 @@ def test_empty_shard_weighted_loss_no_nan_and_cli_happy_path(tmp_path: Path) -> 
     assert res["cpu_threads"] == 1
     assert len(res["checkpoint_sha256"]) == 64
     assert Path(res["theta_out_npy"]).exists()
+
+
+def test_time_graded_sampling_default_is_bit_identical_and_bootstrap_ci_brackets_ratio() -> None:
+    """t_power=1 must reproduce the original Sobol batch exactly; bootstrap CI must bracket the median ratio."""
+    from thermosim.parallel.results import bootstrap_speedup_ci
+
+    prob = get_canonical_case("Case-2B")
+    base = sample_collocation_batch(prob, 256, 32, 32, seed=7)
+    same = sample_collocation_batch(prob, 256, 32, 32, seed=7, t_power=1.0)
+    graded = sample_collocation_batch(prob, 256, 32, 32, seed=7, t_power=2.0)
+    assert torch.equal(base.z_interior, same.z_interior) and torch.equal(base.z_dir, same.z_dir)
+    assert torch.equal(base.z_ic, graded.z_ic)  # IC is never graded
+    assert (graded.z_interior[:, -1] < 0.1).float().mean() > 2.5 * (base.z_interior[:, -1] < 0.1).float().mean()
+    with pytest.raises(ValueError):
+        sample_collocation_batch(prob, 64, 16, 16, t_power=0.5)
+
+    ci = bootstrap_speedup_ci([10.0, 10.2, 9.9, 10.1, 10.0], [2.0, 2.05, 1.98, 2.02, 2.0])
+    assert ci is not None and ci[0] <= 5.0 <= ci[1] and ci[1] - ci[0] < 0.5
+    assert bootstrap_speedup_ci([1.0, 1.0], [1.0, 1.0, 1.0]) is None

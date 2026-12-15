@@ -11,8 +11,8 @@ from typing import Any
 import numpy as np
 import torch
 
-from thermosim.pinn.config import enforce_tf32_off
-from thermosim.pinn.model import HeatPINN
+from thermosim.pinn.config import PINNConfig, enforce_tf32_off
+from thermosim.pinn.model import PINNModel, StepLiftedHeatPINN, build_pinn_model, clone_pinn_model
 from .config import apply_process_cpu_affinity, detect_cpu_topology, get_process_cpu_affinity, restore_cpu_affinity
 from .telemetry import ResourceTelemetry, TelemetryMonitor
 
@@ -24,7 +24,7 @@ def _set_interop_single_thread() -> None:
         pass
 
 # Module-level worker state for Windows 'spawn' multiprocessing pool (never pickled per batch)
-_MP_WORKER_MODEL: HeatPINN | None = None
+_MP_WORKER_MODEL: PINNModel | None = None
 _MP_Z_SHARED: torch.Tensor | None = None
 _MP_OUT_SHARED: torch.Tensor | None = None
 _MP_CHUNK_SIZE: int = 65536
@@ -58,7 +58,7 @@ def verify_partition_coverage(ranges: list[tuple[int, int]], n_total: int) -> No
         raise AssertionError(f"Partition ends at {expected}, expected {n_total}.")
 
 
-def _eval_slice(model: HeatPINN, z_t: torch.Tensor, out_t: torch.Tensor, start: int, end: int, chunk: int) -> None:
+def _eval_slice(model: PINNModel, z_t: torch.Tensor, out_t: torch.Tensor, start: int, end: int, chunk: int) -> None:
     with torch.inference_mode():
         for s in range(start, end, chunk):
             e = min(s + chunk, end)
@@ -73,14 +73,21 @@ def _mp_worker_init(
     z_shared: torch.Tensor,
     out_shared: torch.Tensor,
     chunk_size: int,
+    step_params: dict[str, Any] | None = None,
 ) -> None:
     """Initialize spawned worker once with shared memory views and 1 intra-op thread."""
     global _MP_WORKER_MODEL, _MP_Z_SHARED, _MP_OUT_SHARED, _MP_CHUNK_SIZE
     torch.set_num_threads(1)
     _set_interop_single_thread()
     enforce_tf32_off()
-    m = HeatPINN(dimension=dimension, hidden_layers=hidden_layers, activation=activation).eval()
-    m.load_state_dict(state_dict)
+    model_type = "step_lifted" if step_params is not None else "mlp"
+    cfg = PINNConfig(
+        hidden_layers=hidden_layers,
+        activation=activation,
+        model_type=model_type,
+    )
+    m = build_pinn_model(dimension=dimension, cfg=cfg, step_params=step_params).eval()
+    m.load_state_dict(state_dict, strict=True)
     _MP_WORKER_MODEL = m
     _MP_Z_SHARED = z_shared
     _MP_OUT_SHARED = out_shared
@@ -114,7 +121,7 @@ class PredictionRunResult:
 
 
 def predict_seq_cpu(
-    model: HeatPINN,
+    model: PINNModel,
     z_grid: np.ndarray,
     chunk_size: int = 65536,
     telemetry_interval_s: float = 0.05,
@@ -126,13 +133,13 @@ def predict_seq_cpu(
     torch.set_num_threads(1)
     _set_interop_single_thread()
     topo = detect_cpu_topology()
-    pin_ids = [topo.p_core_physical_ids[0]] if topo.p_core_physical_ids else []
+    # Logical CPU 0 takes most OS interrupts on Windows; use the second P-core when there is one (audit F-07)
+    pin_ids = [topo.p_core_physical_ids[min(1, len(topo.p_core_physical_ids) - 1)]] if topo.p_core_physical_ids else []
     active_aff = apply_process_cpu_affinity(pin_ids) if pin_ids else saved_aff
     try:
         z_f32 = np.ascontiguousarray(z_grid, dtype=np.float32)
         n_pts = z_f32.shape[0]
-        cpu_model = HeatPINN(model.dimension, model.hidden_layers, model.activation_name).eval()
-        cpu_model.load_state_dict({k: v.detach().cpu().to(torch.float32) for k, v in model.state_dict().items()})
+        cpu_model = clone_pinn_model(model, dtype=torch.float32).eval()
 
         z_t = torch.from_numpy(z_f32)
         out_t = torch.empty((n_pts,), dtype=torch.float32)
@@ -162,7 +169,7 @@ def predict_seq_cpu(
 
 
 def predict_thread_cpu(
-    model: HeatPINN,
+    model: PINNModel,
     z_grid: np.ndarray,
     num_workers: int = 8,
     p_core_only: bool = True,
@@ -186,8 +193,7 @@ def predict_thread_cpu(
     try:
         z_f32 = np.ascontiguousarray(z_grid, dtype=np.float32)
         n_pts = z_f32.shape[0]
-        cpu_model = HeatPINN(model.dimension, model.hidden_layers, model.activation_name).eval()
-        cpu_model.load_state_dict({k: v.detach().cpu().to(torch.float32) for k, v in model.state_dict().items()})
+        cpu_model = clone_pinn_model(model, dtype=torch.float32).eval()
 
         z_t = torch.from_numpy(z_f32)
         out_t = torch.empty((n_pts,), dtype=torch.float32)
@@ -227,7 +233,7 @@ class MPPredictionPool:
 
     def __init__(
         self,
-        model: HeatPINN,
+        model: PINNModel,
         n_points: int,
         num_workers: int = 4,
         chunk_size: int = 65536,
@@ -237,7 +243,11 @@ class MPPredictionPool:
         self.num_workers = max(1, num_workers)
         self.z_shared = torch.empty((max(n_points, 1), model.d_in), dtype=torch.float32).share_memory_()
         self.out_shared = torch.empty((max(n_points, 1),), dtype=torch.float32).share_memory_()
-        cpu_state = {k: v.detach().cpu().to(torch.float32) for k, v in model.state_dict().items()}
+        cpu_state = {
+            k: (v.detach().cpu().to(torch.float32) if torch.is_floating_point(v) else v.detach().cpu())
+            for k, v in model.state_dict().items()
+        }
+        step_params = model.export_step_params() if isinstance(model, StepLiftedHeatPINN) else None
         ctx = mp.get_context("spawn")
         t0 = time.perf_counter()
         self._pool = ctx.Pool(
@@ -251,6 +261,7 @@ class MPPredictionPool:
                 self.z_shared,
                 self.out_shared,
                 chunk_size,
+                step_params,
             ),
         )
         try:
@@ -315,7 +326,7 @@ class MPPredictionPool:
 
 
 def predict_mp_cpu(
-    model: HeatPINN,
+    model: PINNModel,
     z_grid: np.ndarray,
     num_workers: int = 4,
     chunk_size: int = 65536,
@@ -331,7 +342,7 @@ def predict_mp_cpu(
 
 
 def predict_cuda_gpu(
-    model: HeatPINN,
+    model: PINNModel,
     z_grid: np.ndarray,
     batch_size: int = 524288,
     telemetry_interval_s: float = 0.05,
@@ -341,8 +352,7 @@ def predict_cuda_gpu(
         raise RuntimeError("CUDA requested for predict_cuda_gpu, but torch.cuda.is_available() is False.")
     enforce_tf32_off()
     dev = torch.device("cuda")
-    gpu_model = HeatPINN(model.dimension, model.hidden_layers, model.activation_name).eval()
-    gpu_model.load_state_dict({k: v.detach().cpu().to(torch.float32) for k, v in model.state_dict().items()})
+    gpu_model = clone_pinn_model(model, dtype=torch.float32).eval()
 
     z_f32 = np.ascontiguousarray(z_grid, dtype=np.float32)
     n_pts = z_f32.shape[0]

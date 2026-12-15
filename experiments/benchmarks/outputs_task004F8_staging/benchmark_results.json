@@ -1,0 +1,1451 @@
+[
+  {
+    "category": "prediction",
+    "mode": "seq_cpu",
+    "case_id": "Case-2B",
+    "grid_shape": [
+      100,
+      100,
+      100
+    ],
+    "n_points": 1000000,
+    "model_arch": [
+      3,
+      128,
+      128,
+      128,
+      128,
+      1
+    ],
+    "dtype": "float32",
+    "workers": 1,
+    "cpu_threads": 1,
+    "affinity_ids": [
+      2
+    ],
+    "workload_steps": 5,
+    "startup_elapsed_s": 0.0,
+    "model_load_elapsed_s": 0.00864729999739211,
+    "transfer_elapsed_s": 0.0,
+    "compute_timing": {
+      "cold_s": 2.3424288000023807,
+      "warm_samples_s": [
+        2.3337269999974524,
+        2.320213799997873,
+        2.309306600000127,
+        2.298355499995523,
+        2.29998070000147
+      ],
+      "median_s": 2.309306600000127,
+      "mean_s": 2.3123167199984893,
+      "std_s": 0.014806399274412506,
+      "min_s": 2.298355499995523,
+      "max_s": 2.3337269999974524,
+      "q1_s": 2.29998070000147,
+      "q3_s": 2.320213799997873,
+      "cv_pct": 0.6403274753132512
+    },
+    "e2e_timing": {
+      "cold_s": 2.3424288000023807,
+      "warm_samples_s": [
+        2.3337269999974524,
+        2.320213799997873,
+        2.309306600000127,
+        2.298355499995523,
+        2.29998070000147
+      ],
+      "median_s": 2.309306600000127,
+      "mean_s": 2.3123167199984893,
+      "std_s": 0.014806399274412506,
+      "min_s": 2.298355499995523,
+      "max_s": 2.3337269999974524,
+      "q1_s": 2.29998070000147,
+      "q3_s": 2.320213799997873,
+      "cv_pct": 0.6403274753132512
+    },
+    "speedup_compute_vs_seq": 1.0,
+    "speedup_e2e_vs_seq": 1.0,
+    "efficiency_compute_pct": null,
+    "cpu_util_pct_mean": 97.05913830542353,
+    "cpu_util_pct_max": 116.05408677615884,
+    "peak_ram_rss_mb": 701.03125,
+    "gpu_util_pct_mean": null,
+    "gpu_util_pct_max": null,
+    "peak_vram_allocated_mb": null,
+    "peak_vram_reserved_mb": null,
+    "unavailable_metrics": [
+      "gpu_util_pct",
+      "peak_vram_allocated_mb",
+      "peak_vram_reserved_mb"
+    ],
+    "max_theta_diff_vs_seq": 0.0,
+    "relative_l2_delta_t": 0.0030524467755104487,
+    "mae": 0.05018972984774325,
+    "rmse": 0.07811602777771974,
+    "l_inf": 2.0013412254872947,
+    "heldout_pde_mse": 0.00021716269839089364,
+    "heldout_ic_mse": 8.570884347136598e-06,
+    "heldout_bc_mse": 1.7392481822753325e-05,
+    "max_energy_imbalance": 0.003983682170597706,
+    "seed": 42,
+    "full_interval_max_energy_imbalance": 0.44823656842304294,
+    "energy_window_note": "Post-step window t >= 20.00s (odd Nt=99)",
+    "checkpoint_sha256": "67861bf81e55c8f69f6c2508d81eae6c2d40b36b0fe7b156ff33412c7a042cc5",
+    "notes": "Single-process P-core pinned baseline affinity=[2]",
+    "environment": {
+      "power_plan": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)",
+      "on_ac_power": true,
+      "battery_pct": 100.0,
+      "os": "Windows-10-10.0.26300-SP0",
+      "python": "3.11.0",
+      "torch": "2.14.0+cu130",
+      "cuda_available": true,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "physical_cores": 24,
+      "logical_cores": 32,
+      "p_core_physical_ids": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10,
+        12,
+        14
+      ]
+    },
+    "speedup_ci95_low": 0.9895358797334256,
+    "speedup_ci95_high": 1.0105747759943715,
+    "baseline_cv_pct": 0.6403274753132512
+  },
+  {
+    "category": "prediction",
+    "mode": "thread_cpu_w8_pcore",
+    "case_id": "Case-2B",
+    "grid_shape": [
+      100,
+      100,
+      100
+    ],
+    "n_points": 1000000,
+    "model_arch": [
+      3,
+      128,
+      128,
+      128,
+      128,
+      1
+    ],
+    "dtype": "float32",
+    "workers": 8,
+    "cpu_threads": 1,
+    "affinity_ids": [
+      0,
+      2,
+      4,
+      6,
+      8,
+      10,
+      12,
+      14
+    ],
+    "workload_steps": 5,
+    "startup_elapsed_s": 0.0,
+    "model_load_elapsed_s": 0.009112599997024518,
+    "transfer_elapsed_s": 0.0,
+    "compute_timing": {
+      "cold_s": 0.4320268000010401,
+      "warm_samples_s": [
+        0.42694879999908153,
+        0.49283139999897685,
+        0.36460300000180723,
+        0.40869880000536796,
+        0.3805299000014202
+      ],
+      "median_s": 0.40869880000536796,
+      "mean_s": 0.41472238000133077,
+      "std_s": 0.04991959987570705,
+      "min_s": 0.36460300000180723,
+      "max_s": 0.49283139999897685,
+      "q1_s": 0.3805299000014202,
+      "q3_s": 0.42694879999908153,
+      "cv_pct": 12.036871479071582
+    },
+    "e2e_timing": {
+      "cold_s": 0.4320268000010401,
+      "warm_samples_s": [
+        0.42694879999908153,
+        0.49283139999897685,
+        0.36460300000180723,
+        0.40869880000536796,
+        0.3805299000014202
+      ],
+      "median_s": 0.40869880000536796,
+      "mean_s": 0.41472238000133077,
+      "std_s": 0.04991959987570705,
+      "min_s": 0.36460300000180723,
+      "max_s": 0.49283139999897685,
+      "q1_s": 0.3805299000014202,
+      "q3_s": 0.42694879999908153,
+      "cv_pct": 12.036871479071582
+    },
+    "speedup_compute_vs_seq": 5.650387522473264,
+    "speedup_e2e_vs_seq": 5.650387522473264,
+    "efficiency_compute_pct": 70.6298440309158,
+    "cpu_util_pct_mean": 647.0040398437849,
+    "cpu_util_pct_max": 785.3514981993029,
+    "peak_ram_rss_mb": 1611.94140625,
+    "gpu_util_pct_mean": null,
+    "gpu_util_pct_max": null,
+    "peak_vram_allocated_mb": null,
+    "peak_vram_reserved_mb": null,
+    "unavailable_metrics": [
+      "gpu_util_pct",
+      "peak_vram_allocated_mb",
+      "peak_vram_reserved_mb"
+    ],
+    "max_theta_diff_vs_seq": 0.0,
+    "relative_l2_delta_t": 0.0030524467755104487,
+    "mae": 0.05018972984774325,
+    "rmse": 0.07811602777771974,
+    "l_inf": 2.0013412254872947,
+    "heldout_pde_mse": 0.00021716269839089364,
+    "heldout_ic_mse": 8.570884347136598e-06,
+    "heldout_bc_mse": 1.7392481822753325e-05,
+    "max_energy_imbalance": 0.003983682170597706,
+    "seed": 42,
+    "full_interval_max_energy_imbalance": 0.44823656842304294,
+    "energy_window_note": "Post-step window t >= 20.00s (odd Nt=99)",
+    "checkpoint_sha256": "67861bf81e55c8f69f6c2508d81eae6c2d40b36b0fe7b156ff33412c7a042cc5",
+    "notes": "P-core affinity=[0, 2, 4, 6, 8, 10, 12, 14]",
+    "environment": {
+      "power_plan": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)",
+      "on_ac_power": true,
+      "battery_pct": 100.0,
+      "os": "Windows-10-10.0.26300-SP0",
+      "python": "3.11.0",
+      "torch": "2.14.0+cu130",
+      "cuda_available": true,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "physical_cores": 24,
+      "logical_cores": 32,
+      "p_core_physical_ids": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10,
+        12,
+        14
+      ]
+    },
+    "speedup_ci95_low": 4.6857943710667005,
+    "speedup_ci95_high": 6.333756441907172,
+    "baseline_cv_pct": 0.6403274753132512
+  },
+  {
+    "category": "prediction",
+    "mode": "thread_cpu_w16",
+    "case_id": "Case-2B",
+    "grid_shape": [
+      100,
+      100,
+      100
+    ],
+    "n_points": 1000000,
+    "model_arch": [
+      3,
+      128,
+      128,
+      128,
+      128,
+      1
+    ],
+    "dtype": "float32",
+    "workers": 16,
+    "cpu_threads": 1,
+    "affinity_ids": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31
+    ],
+    "workload_steps": 5,
+    "startup_elapsed_s": 0.0,
+    "model_load_elapsed_s": 0.00939970000035828,
+    "transfer_elapsed_s": 0.0,
+    "compute_timing": {
+      "cold_s": 0.3256187000006321,
+      "warm_samples_s": [
+        0.3308326999976998,
+        0.31838710000010906,
+        0.3247140000021318,
+        0.3286514999999781,
+        0.3416380999988178
+      ],
+      "median_s": 0.3286514999999781,
+      "mean_s": 0.3288446799997473,
+      "std_s": 0.00857444799956127,
+      "min_s": 0.31838710000010906,
+      "max_s": 0.3416380999988178,
+      "q1_s": 0.3247140000021318,
+      "q3_s": 0.3308326999976998,
+      "cv_pct": 2.607446165639006
+    },
+    "e2e_timing": {
+      "cold_s": 0.3256187000006321,
+      "warm_samples_s": [
+        0.3308326999976998,
+        0.31838710000010906,
+        0.3247140000021318,
+        0.3286514999999781,
+        0.3416380999988178
+      ],
+      "median_s": 0.3286514999999781,
+      "mean_s": 0.3288446799997473,
+      "std_s": 0.00857444799956127,
+      "min_s": 0.31838710000010906,
+      "max_s": 0.3416380999988178,
+      "q1_s": 0.3247140000021318,
+      "q3_s": 0.3308326999976998,
+      "cv_pct": 2.607446165639006
+    },
+    "speedup_compute_vs_seq": 7.026612079970063,
+    "speedup_e2e_vs_seq": 7.026612079970063,
+    "efficiency_compute_pct": 43.91632549981289,
+    "cpu_util_pct_mean": 1059.4485980517125,
+    "cpu_util_pct_max": 1561.0124470091941,
+    "peak_ram_rss_mb": 1873.66015625,
+    "gpu_util_pct_mean": null,
+    "gpu_util_pct_max": null,
+    "peak_vram_allocated_mb": null,
+    "peak_vram_reserved_mb": null,
+    "unavailable_metrics": [
+      "gpu_util_pct",
+      "peak_vram_allocated_mb",
+      "peak_vram_reserved_mb"
+    ],
+    "max_theta_diff_vs_seq": 0.0,
+    "relative_l2_delta_t": 0.0030524467755104487,
+    "mae": 0.05018972984774325,
+    "rmse": 0.07811602777771974,
+    "l_inf": 2.0013412254872947,
+    "heldout_pde_mse": 0.00021716269839089364,
+    "heldout_ic_mse": 8.570884347136598e-06,
+    "heldout_bc_mse": 1.7392481822753325e-05,
+    "max_energy_imbalance": 0.003983682170597706,
+    "seed": 42,
+    "full_interval_max_energy_imbalance": 0.44823656842304294,
+    "energy_window_note": "Post-step window t >= 20.00s (odd Nt=99)",
+    "checkpoint_sha256": "67861bf81e55c8f69f6c2508d81eae6c2d40b36b0fe7b156ff33412c7a042cc5",
+    "notes": "Unpinned workers=16",
+    "environment": {
+      "power_plan": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)",
+      "on_ac_power": true,
+      "battery_pct": 100.0,
+      "os": "Windows-10-10.0.26300-SP0",
+      "python": "3.11.0",
+      "torch": "2.14.0+cu130",
+      "cuda_available": true,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "physical_cores": 24,
+      "logical_cores": 32,
+      "p_core_physical_ids": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10,
+        12,
+        14
+      ]
+    },
+    "speedup_ci95_low": 6.75951130745698,
+    "speedup_ci95_high": 7.253141223370345,
+    "baseline_cv_pct": 0.6403274753132512
+  },
+  {
+    "category": "prediction",
+    "mode": "mp_cpu_w4",
+    "case_id": "Case-2B",
+    "grid_shape": [
+      100,
+      100,
+      100
+    ],
+    "n_points": 1000000,
+    "model_arch": [
+      3,
+      128,
+      128,
+      128,
+      128,
+      1
+    ],
+    "dtype": "float32",
+    "workers": 4,
+    "cpu_threads": 1,
+    "affinity_ids": [],
+    "workload_steps": 5,
+    "startup_elapsed_s": 3.716395100003865,
+    "model_load_elapsed_s": 0.009064699996088166,
+    "transfer_elapsed_s": 0.0021646999957738444,
+    "compute_timing": {
+      "cold_s": 0.7025424000021303,
+      "warm_samples_s": [
+        0.6760400999992271,
+        0.6387534999958007,
+        0.6449271000019507,
+        0.6621215999984997,
+        0.6429963000045973
+      ],
+      "median_s": 0.6449271000019507,
+      "mean_s": 0.6529677200000151,
+      "std_s": 0.015670458471764594,
+      "min_s": 0.6387534999958007,
+      "max_s": 0.6760400999992271,
+      "q1_s": 0.6429963000045973,
+      "q3_s": 0.6621215999984997,
+      "cv_pct": 2.399882565674798
+    },
+    "e2e_timing": {
+      "cold_s": 4.421275000007881,
+      "warm_samples_s": [
+        0.6784675999952015,
+        0.641317199995683,
+        0.6472339000029024,
+        0.6644164000026649,
+        0.6451610000003711
+      ],
+      "median_s": 0.6472339000029024,
+      "mean_s": 0.6553192199993646,
+      "std_s": 0.01567820603274453,
+      "min_s": 0.641317199995683,
+      "max_s": 0.6784675999952015,
+      "q1_s": 0.6451610000003711,
+      "q3_s": 0.6644164000026649,
+      "cv_pct": 2.3924532585447027
+    },
+    "speedup_compute_vs_seq": 3.580725015266287,
+    "speedup_e2e_vs_seq": 3.567962988325815,
+    "efficiency_compute_pct": 89.51812538165717,
+    "cpu_util_pct_mean": 381.185540111427,
+    "cpu_util_pct_max": 411.5529836659018,
+    "peak_ram_rss_mb": 3316.6328125,
+    "gpu_util_pct_mean": null,
+    "gpu_util_pct_max": null,
+    "peak_vram_allocated_mb": null,
+    "peak_vram_reserved_mb": null,
+    "unavailable_metrics": [
+      "gpu_util_pct",
+      "peak_vram_allocated_mb",
+      "peak_vram_reserved_mb"
+    ],
+    "max_theta_diff_vs_seq": 0.0,
+    "relative_l2_delta_t": 0.0030524467755104487,
+    "mae": 0.05018972984774325,
+    "rmse": 0.07811602777771974,
+    "l_inf": 2.0013412254872947,
+    "heldout_pde_mse": 0.00021716269839089364,
+    "heldout_ic_mse": 8.570884347136598e-06,
+    "heldout_bc_mse": 1.7392481822753325e-05,
+    "max_energy_imbalance": 0.003983682170597706,
+    "seed": 42,
+    "full_interval_max_energy_imbalance": 0.44823656842304294,
+    "energy_window_note": "Post-step window t >= 20.00s (odd Nt=99)",
+    "checkpoint_sha256": "67861bf81e55c8f69f6c2508d81eae6c2d40b36b0fe7b156ff33412c7a042cc5",
+    "notes": "Unpinned workers=4",
+    "environment": {
+      "power_plan": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)",
+      "on_ac_power": true,
+      "battery_pct": 100.0,
+      "os": "Windows-10-10.0.26300-SP0",
+      "python": "3.11.0",
+      "torch": "2.14.0+cu130",
+      "cuda_available": true,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "physical_cores": 24,
+      "logical_cores": 32,
+      "p_core_physical_ids": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10,
+        12,
+        14
+      ]
+    },
+    "speedup_ci95_low": 3.415931392239554,
+    "speedup_ci95_high": 3.6294563436535587,
+    "baseline_cv_pct": 0.6403274753132512
+  },
+  {
+    "category": "prediction",
+    "mode": "mp_cpu_w8",
+    "case_id": "Case-2B",
+    "grid_shape": [
+      100,
+      100,
+      100
+    ],
+    "n_points": 1000000,
+    "model_arch": [
+      3,
+      128,
+      128,
+      128,
+      128,
+      1
+    ],
+    "dtype": "float32",
+    "workers": 8,
+    "cpu_threads": 1,
+    "affinity_ids": [],
+    "workload_steps": 5,
+    "startup_elapsed_s": 4.152731499998481,
+    "model_load_elapsed_s": 0.009256400000595022,
+    "transfer_elapsed_s": 0.0024442000067210756,
+    "compute_timing": {
+      "cold_s": 0.6852455999978702,
+      "warm_samples_s": [
+        0.4341959999946994,
+        0.4259085000012419,
+        0.43815510000422364,
+        0.42207990000315476,
+        0.3943527999945218
+      ],
+      "median_s": 0.4259085000012419,
+      "mean_s": 0.4229384599995683,
+      "std_s": 0.017211744250484554,
+      "min_s": 0.3943527999945218,
+      "max_s": 0.43815510000422364,
+      "q1_s": 0.42207990000315476,
+      "q3_s": 0.4341959999946994,
+      "cv_pct": 4.069562330770799
+    },
+    "e2e_timing": {
+      "cold_s": 4.84103529999993,
+      "warm_samples_s": [
+        0.43658110000251327,
+        0.4283322999981465,
+        0.44039600000542123,
+        0.42436910000105854,
+        0.39679700000124285
+      ],
+      "median_s": 0.4283322999981465,
+      "mean_s": 0.4252951000016765,
+      "std_s": 0.01715834156027618,
+      "min_s": 0.39679700000124285,
+      "max_s": 0.44039600000542123,
+      "q1_s": 0.42436910000105854,
+      "q3_s": 0.43658110000251327,
+      "cv_pct": 4.03445550165251
+    },
+    "speedup_compute_vs_seq": 5.422072111717408,
+    "speedup_e2e_vs_seq": 5.391390282755048,
+    "efficiency_compute_pct": 67.7759013964676,
+    "cpu_util_pct_mean": 744.3625141179685,
+    "cpu_util_pct_max": 857.469110067314,
+    "peak_ram_rss_mb": 5888.453125,
+    "gpu_util_pct_mean": null,
+    "gpu_util_pct_max": null,
+    "peak_vram_allocated_mb": null,
+    "peak_vram_reserved_mb": null,
+    "unavailable_metrics": [
+      "gpu_util_pct",
+      "peak_vram_allocated_mb",
+      "peak_vram_reserved_mb"
+    ],
+    "max_theta_diff_vs_seq": 0.0,
+    "relative_l2_delta_t": 0.0030524467755104487,
+    "mae": 0.05018972984774325,
+    "rmse": 0.07811602777771974,
+    "l_inf": 2.0013412254872947,
+    "heldout_pde_mse": 0.00021716269839089364,
+    "heldout_ic_mse": 8.570884347136598e-06,
+    "heldout_bc_mse": 1.7392481822753325e-05,
+    "max_energy_imbalance": 0.003983682170597706,
+    "seed": 42,
+    "full_interval_max_energy_imbalance": 0.44823656842304294,
+    "energy_window_note": "Post-step window t >= 20.00s (odd Nt=99)",
+    "checkpoint_sha256": "67861bf81e55c8f69f6c2508d81eae6c2d40b36b0fe7b156ff33412c7a042cc5",
+    "notes": "Unpinned workers=8",
+    "environment": {
+      "power_plan": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)",
+      "on_ac_power": true,
+      "battery_pct": 100.0,
+      "os": "Windows-10-10.0.26300-SP0",
+      "python": "3.11.0",
+      "torch": "2.14.0+cu130",
+      "cuda_available": true,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "physical_cores": 24,
+      "logical_cores": 32,
+      "p_core_physical_ids": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10,
+        12,
+        14
+      ]
+    },
+    "speedup_ci95_low": 5.2705231548779565,
+    "speedup_ci95_high": 5.855940670466159,
+    "baseline_cv_pct": 0.6403274753132512
+  },
+  {
+    "category": "prediction",
+    "mode": "cuda_gpu",
+    "case_id": "Case-2B",
+    "grid_shape": [
+      100,
+      100,
+      100
+    ],
+    "n_points": 1000000,
+    "model_arch": [
+      3,
+      128,
+      128,
+      128,
+      128,
+      1
+    ],
+    "dtype": "float32",
+    "workers": 1,
+    "cpu_threads": 1,
+    "affinity_ids": [],
+    "workload_steps": 5,
+    "startup_elapsed_s": 0.0,
+    "model_load_elapsed_s": 0.009634900001401547,
+    "transfer_elapsed_s": 0.0037054000058560632,
+    "compute_timing": {
+      "cold_s": 0.2219487999973353,
+      "warm_samples_s": [
+        0.027735499999835156,
+        0.027832899999339134,
+        0.02797629999986384,
+        0.028173400001833215,
+        0.028405699995346367
+      ],
+      "median_s": 0.02797629999986384,
+      "mean_s": 0.028024759999243542,
+      "std_s": 0.00026927639580996444,
+      "min_s": 0.027735499999835156,
+      "max_s": 0.028405699995346367,
+      "q1_s": 0.027832899999339134,
+      "q3_s": 0.028173400001833215,
+      "cv_pct": 0.9608517461602986
+    },
+    "e2e_timing": {
+      "cold_s": 0.2268915000022389,
+      "warm_samples_s": [
+        0.031163500003458466,
+        0.031231799999659415,
+        0.03154379999614321,
+        0.03157959999953164,
+        0.03211110000120243
+      ],
+      "median_s": 0.03154379999614321,
+      "mean_s": 0.031525959999999034,
+      "std_s": 0.0003753304180693944,
+      "min_s": 0.031163500003458466,
+      "max_s": 0.03211110000120243,
+      "q1_s": 0.031231799999659415,
+      "q3_s": 0.03157959999953164,
+      "cv_pct": 1.190543977310781
+    },
+    "speedup_compute_vs_seq": 82.54510424935987,
+    "speedup_e2e_vs_seq": 73.20952454309504,
+    "efficiency_compute_pct": null,
+    "cpu_util_pct_mean": 92.61655855944285,
+    "cpu_util_pct_max": 92.61655855944285,
+    "peak_ram_rss_mb": 1063.63671875,
+    "gpu_util_pct_mean": null,
+    "gpu_util_pct_max": null,
+    "peak_vram_allocated_mb": 568.00927734375,
+    "peak_vram_reserved_mb": 578.0,
+    "unavailable_metrics": [
+      "gpu_util_pct (run shorter than NVML averaging window)"
+    ],
+    "max_theta_diff_vs_seq": 1.0132789611816406e-06,
+    "relative_l2_delta_t": 0.0030524467755104487,
+    "mae": 0.05018972984774325,
+    "rmse": 0.07811602777771974,
+    "l_inf": 2.0013412254872947,
+    "heldout_pde_mse": 0.00021716269839089364,
+    "heldout_ic_mse": 8.570884347136598e-06,
+    "heldout_bc_mse": 1.7392481822753325e-05,
+    "max_energy_imbalance": 0.003983682170597706,
+    "seed": 42,
+    "full_interval_max_energy_imbalance": 0.44823656842304294,
+    "energy_window_note": "Post-step window t >= 20.00s (odd Nt=99)",
+    "checkpoint_sha256": "67861bf81e55c8f69f6c2508d81eae6c2d40b36b0fe7b156ff33412c7a042cc5",
+    "notes": "RTX 5070 batched inference (batch=524288, transfer_s=0.0037)",
+    "environment": {
+      "power_plan": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)",
+      "on_ac_power": true,
+      "battery_pct": 100.0,
+      "os": "Windows-10-10.0.26300-SP0",
+      "python": "3.11.0",
+      "torch": "2.14.0+cu130",
+      "cuda_available": true,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "physical_cores": 24,
+      "logical_cores": 32,
+      "p_core_physical_ids": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10,
+        12,
+        14
+      ]
+    },
+    "speedup_ci95_low": 81.29729597856962,
+    "speedup_ci95_high": 83.65501974046487,
+    "baseline_cv_pct": 0.6403274753132512
+  },
+  {
+    "category": "training",
+    "mode": "train_seq_cpu",
+    "case_id": "Case-2B",
+    "grid_shape": [
+      16384,
+      1024,
+      512
+    ],
+    "n_points": 19456,
+    "model_arch": [
+      3,
+      128,
+      128,
+      128,
+      128,
+      1
+    ],
+    "dtype": "float32",
+    "workers": 1,
+    "cpu_threads": 1,
+    "affinity_ids": [
+      2
+    ],
+    "workload_steps": 50,
+    "startup_elapsed_s": 0.0,
+    "model_load_elapsed_s": 0.0,
+    "transfer_elapsed_s": 0.0,
+    "compute_timing": {
+      "cold_s": 41.05263710000145,
+      "warm_samples_s": [
+        40.87940309999976,
+        40.88027780000266,
+        40.465301900003396,
+        40.75858619999781,
+        40.17392530000507
+      ],
+      "median_s": 40.75858619999781,
+      "mean_s": 40.63149886000174,
+      "std_s": 0.30679539497235564,
+      "min_s": 40.17392530000507,
+      "max_s": 40.88027780000266,
+      "q1_s": 40.465301900003396,
+      "q3_s": 40.87940309999976,
+      "cv_pct": 0.7550678748756907
+    },
+    "e2e_timing": {
+      "cold_s": 41.05263710000145,
+      "warm_samples_s": [
+        40.87940309999976,
+        40.88027780000266,
+        40.465301900003396,
+        40.75858619999781,
+        40.17392530000507
+      ],
+      "median_s": 40.75858619999781,
+      "mean_s": 40.63149886000174,
+      "std_s": 0.30679539497235564,
+      "min_s": 40.17392530000507,
+      "max_s": 40.88027780000266,
+      "q1_s": 40.465301900003396,
+      "q3_s": 40.87940309999976,
+      "cv_pct": 0.7550678748756907
+    },
+    "speedup_compute_vs_seq": 1.0,
+    "speedup_e2e_vs_seq": 1.0,
+    "efficiency_compute_pct": null,
+    "cpu_util_pct_mean": 98.51183662371697,
+    "cpu_util_pct_max": 121.22865728669224,
+    "peak_ram_rss_mb": 1293.8046875,
+    "gpu_util_pct_mean": null,
+    "gpu_util_pct_max": null,
+    "peak_vram_allocated_mb": null,
+    "peak_vram_reserved_mb": null,
+    "unavailable_metrics": [
+      "gpu_util_pct",
+      "peak_vram_allocated_mb",
+      "peak_vram_reserved_mb"
+    ],
+    "max_theta_diff_vs_seq": 0.0,
+    "relative_l2_delta_t": 0.21053835686731254,
+    "mae": 2.786652726947715,
+    "rmse": 5.387946569706255,
+    "l_inf": 79.06403988599777,
+    "heldout_pde_mse": 0.002841983223333955,
+    "heldout_ic_mse": 0.0381358340382576,
+    "heldout_bc_mse": 0.0015053984243422747,
+    "max_energy_imbalance": 0.1377724058606457,
+    "seed": 42,
+    "full_interval_max_energy_imbalance": 0.5216734138563324,
+    "energy_window_note": "Post-step window t >= 20.00s (odd Nt=99)",
+    "checkpoint_sha256": "5b2a777fd11c3daf3ddb270c7ea3ae7fec84bd33efd65a1f4eb16b28b897e87e",
+    "notes": "P-core pinned Adam cosine decay (float32, TF32 off); L-BFGS excluded for DDP parity. | 5 interleaved rounds x 1 warm run(s)",
+    "environment": {
+      "power_plan": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)",
+      "on_ac_power": true,
+      "battery_pct": 100.0,
+      "os": "Windows-10-10.0.26300-SP0",
+      "python": "3.11.0",
+      "torch": "2.14.0+cu130",
+      "cuda_available": true,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "physical_cores": 24,
+      "logical_cores": 32,
+      "p_core_physical_ids": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10,
+        12,
+        14
+      ],
+      "trials": [
+        {
+          "round": 0,
+          "warm_compute_s": [
+            40.87940309999976
+          ],
+          "gpu_temp_c_start": null,
+          "gpu_temp_c_max": null,
+          "gpu_sm_clock_mhz_mean": null,
+          "on_ac_power": true
+        },
+        {
+          "round": 1,
+          "warm_compute_s": [
+            40.88027780000266
+          ],
+          "gpu_temp_c_start": null,
+          "gpu_temp_c_max": null,
+          "gpu_sm_clock_mhz_mean": null,
+          "on_ac_power": true
+        },
+        {
+          "round": 2,
+          "warm_compute_s": [
+            40.465301900003396
+          ],
+          "gpu_temp_c_start": null,
+          "gpu_temp_c_max": null,
+          "gpu_sm_clock_mhz_mean": null,
+          "on_ac_power": true
+        },
+        {
+          "round": 3,
+          "warm_compute_s": [
+            40.75858619999781
+          ],
+          "gpu_temp_c_start": null,
+          "gpu_temp_c_max": null,
+          "gpu_sm_clock_mhz_mean": null,
+          "on_ac_power": true
+        },
+        {
+          "round": 4,
+          "warm_compute_s": [
+            40.17392530000507
+          ],
+          "gpu_temp_c_start": null,
+          "gpu_temp_c_max": null,
+          "gpu_sm_clock_mhz_mean": null,
+          "on_ac_power": true
+        }
+      ]
+    },
+    "speedup_ci95_low": 0.985655515696156,
+    "speedup_ci95_high": 1.0145532430706408,
+    "baseline_cv_pct": 0.7550678748756907
+  },
+  {
+    "category": "training",
+    "mode": "train_ddp_cpu_w4",
+    "case_id": "Case-2B",
+    "grid_shape": [
+      16384,
+      1024,
+      512
+    ],
+    "n_points": 19456,
+    "model_arch": [
+      3,
+      128,
+      128,
+      128,
+      128,
+      1
+    ],
+    "dtype": "float32",
+    "workers": 4,
+    "cpu_threads": 1,
+    "affinity_ids": [
+      0,
+      2,
+      4,
+      6
+    ],
+    "workload_steps": 50,
+    "startup_elapsed_s": 7.1759104000011575,
+    "model_load_elapsed_s": 0.0,
+    "transfer_elapsed_s": 0.0,
+    "compute_timing": {
+      "cold_s": 11.882645700003195,
+      "warm_samples_s": [
+        11.904433100004098,
+        11.80322029999661,
+        11.87672410000232,
+        11.836458200006746,
+        11.880975599997328
+      ],
+      "median_s": 11.87672410000232,
+      "mean_s": 11.86036226000142,
+      "std_s": 0.040222711898764016,
+      "min_s": 11.80322029999661,
+      "max_s": 11.904433100004098,
+      "q1_s": 11.836458200006746,
+      "q3_s": 11.880975599997328,
+      "cv_pct": 0.33913561000082976
+    },
+    "e2e_timing": {
+      "cold_s": 18.96829849999631,
+      "warm_samples_s": [
+        18.97270440000284,
+        18.85259290000249,
+        18.924210199998925,
+        18.869983199998387,
+        19.056885999998485
+      ],
+      "median_s": 18.924210199998925,
+      "mean_s": 18.935275340000224,
+      "std_s": 0.08278280907159793,
+      "min_s": 18.85259290000249,
+      "max_s": 19.056885999998485,
+      "q1_s": 18.869983199998387,
+      "q3_s": 18.97270440000284,
+      "cv_pct": 0.43718830376192963
+    },
+    "speedup_compute_vs_seq": 3.431803741234491,
+    "speedup_e2e_vs_seq": 2.1537800399194533,
+    "efficiency_compute_pct": 85.79509353086227,
+    "cpu_util_pct_mean": 345.0467908721186,
+    "cpu_util_pct_max": 420.2042259844012,
+    "peak_ram_rss_mb": 4203.65625,
+    "gpu_util_pct_mean": null,
+    "gpu_util_pct_max": null,
+    "peak_vram_allocated_mb": null,
+    "peak_vram_reserved_mb": null,
+    "unavailable_metrics": [
+      "gpu_util_pct",
+      "peak_vram_allocated_mb",
+      "peak_vram_reserved_mb"
+    ],
+    "max_theta_diff_vs_seq": 8.344650268554688e-07,
+    "relative_l2_delta_t": 0.2105383547483761,
+    "mae": 2.7866524253252054,
+    "rmse": 5.387946515479957,
+    "l_inf": 79.0640577673912,
+    "heldout_pde_mse": 0.002841982990503311,
+    "heldout_ic_mse": 0.0381358340382576,
+    "heldout_bc_mse": 0.001505398890003562,
+    "max_energy_imbalance": 0.13777256196602783,
+    "seed": 42,
+    "full_interval_max_energy_imbalance": 0.5216733520707196,
+    "energy_window_note": "Post-step window t >= 20.00s (odd Nt=99)",
+    "checkpoint_sha256": "1951bc24dd999e42fd9ba34cfa5b9c341b27631a3cd3dc53c85cab8713d84292",
+    "notes": "PyTorch DDP (Gloo backend) with sample-count loss weighting (world_size * N_local / N_global); L-BFGS excluded cleanly. | 5 interleaved rounds x 1 warm run(s)",
+    "environment": {
+      "power_plan": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)",
+      "on_ac_power": true,
+      "battery_pct": 100.0,
+      "os": "Windows-10-10.0.26300-SP0",
+      "python": "3.11.0",
+      "torch": "2.14.0+cu130",
+      "cuda_available": true,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "physical_cores": 24,
+      "logical_cores": 32,
+      "p_core_physical_ids": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10,
+        12,
+        14
+      ],
+      "trials": [
+        {
+          "round": 0,
+          "warm_compute_s": [
+            11.904433100004098
+          ],
+          "gpu_temp_c_start": null,
+          "gpu_temp_c_max": null,
+          "gpu_sm_clock_mhz_mean": null,
+          "on_ac_power": true
+        },
+        {
+          "round": 1,
+          "warm_compute_s": [
+            11.80322029999661
+          ],
+          "gpu_temp_c_start": null,
+          "gpu_temp_c_max": null,
+          "gpu_sm_clock_mhz_mean": null,
+          "on_ac_power": true
+        },
+        {
+          "round": 2,
+          "warm_compute_s": [
+            11.87672410000232
+          ],
+          "gpu_temp_c_start": null,
+          "gpu_temp_c_max": null,
+          "gpu_sm_clock_mhz_mean": null,
+          "on_ac_power": true
+        },
+        {
+          "round": 3,
+          "warm_compute_s": [
+            11.836458200006746
+          ],
+          "gpu_temp_c_start": null,
+          "gpu_temp_c_max": null,
+          "gpu_sm_clock_mhz_mean": null,
+          "on_ac_power": true
+        },
+        {
+          "round": 4,
+          "warm_compute_s": [
+            11.880975599997328
+          ],
+          "gpu_temp_c_start": null,
+          "gpu_temp_c_max": null,
+          "gpu_sm_clock_mhz_mean": null,
+          "on_ac_power": true
+        }
+      ]
+    },
+    "speedup_ci95_low": 3.38257628633448,
+    "speedup_ci95_high": 3.4537593179672075,
+    "baseline_cv_pct": 0.7550678748756907
+  },
+  {
+    "category": "training",
+    "mode": "train_ddp_cpu_w8",
+    "case_id": "Case-2B",
+    "grid_shape": [
+      16384,
+      1024,
+      512
+    ],
+    "n_points": 19456,
+    "model_arch": [
+      3,
+      128,
+      128,
+      128,
+      128,
+      1
+    ],
+    "dtype": "float32",
+    "workers": 8,
+    "cpu_threads": 1,
+    "affinity_ids": [
+      0,
+      2,
+      4,
+      6,
+      8,
+      10,
+      12,
+      14
+    ],
+    "workload_steps": 50,
+    "startup_elapsed_s": 8.847572600003332,
+    "model_load_elapsed_s": 0.0,
+    "transfer_elapsed_s": 0.0,
+    "compute_timing": {
+      "cold_s": 7.8501121000008425,
+      "warm_samples_s": [
+        8.094898099996499,
+        8.112359599996125,
+        7.853985300003842,
+        8.075439799999003,
+        7.806155799997214
+      ],
+      "median_s": 8.075439799999003,
+      "mean_s": 7.988567719998537,
+      "std_s": 0.14625651598959044,
+      "min_s": 7.806155799997214,
+      "max_s": 8.112359599996125,
+      "q1_s": 7.853985300003842,
+      "q3_s": 8.094898099996499,
+      "cv_pct": 1.830822759672584
+    },
+    "e2e_timing": {
+      "cold_s": 16.63792989999638,
+      "warm_samples_s": [
+        16.89721819999977,
+        16.883924499998102,
+        16.315257800000836,
+        16.80392099999881,
+        16.653728400000546
+      ],
+      "median_s": 16.80392099999881,
+      "mean_s": 16.710809979999613,
+      "std_s": 0.24140534244305759,
+      "min_s": 16.315257800000836,
+      "max_s": 16.89721819999977,
+      "q1_s": 16.653728400000546,
+      "q3_s": 16.883924499998102,
+      "cv_pct": 1.4446058732759475
+    },
+    "speedup_compute_vs_seq": 5.04722804075672,
+    "speedup_e2e_vs_seq": 2.4255402176670966,
+    "efficiency_compute_pct": 63.090350509459,
+    "cpu_util_pct_mean": 586.3312484817769,
+    "cpu_util_pct_max": 849.8490957319068,
+    "peak_ram_rss_mb": 7268.62890625,
+    "gpu_util_pct_mean": null,
+    "gpu_util_pct_max": null,
+    "peak_vram_allocated_mb": null,
+    "peak_vram_reserved_mb": null,
+    "unavailable_metrics": [
+      "gpu_util_pct",
+      "peak_vram_allocated_mb",
+      "peak_vram_reserved_mb"
+    ],
+    "max_theta_diff_vs_seq": 8.046627044677734e-07,
+    "relative_l2_delta_t": 0.21053835913307248,
+    "mae": 2.7866526198137858,
+    "rmse": 5.387946627689976,
+    "l_inf": 79.06403988599777,
+    "heldout_pde_mse": 0.0028419834561645985,
+    "heldout_ic_mse": 0.0381358377635479,
+    "heldout_bc_mse": 0.0015053979586809874,
+    "max_energy_imbalance": 0.1377726308126174,
+    "seed": 42,
+    "full_interval_max_energy_imbalance": 0.5216734509107195,
+    "energy_window_note": "Post-step window t >= 20.00s (odd Nt=99)",
+    "checkpoint_sha256": "468508108b196a74c4b146372c4c8e3c72365a81b60406e88255ab762060d260",
+    "notes": "PyTorch DDP (Gloo backend) with sample-count loss weighting (world_size * N_local / N_global); L-BFGS excluded cleanly. | 5 interleaved rounds x 1 warm run(s)",
+    "environment": {
+      "power_plan": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)",
+      "on_ac_power": true,
+      "battery_pct": 100.0,
+      "os": "Windows-10-10.0.26300-SP0",
+      "python": "3.11.0",
+      "torch": "2.14.0+cu130",
+      "cuda_available": true,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "physical_cores": 24,
+      "logical_cores": 32,
+      "p_core_physical_ids": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10,
+        12,
+        14
+      ],
+      "trials": [
+        {
+          "round": 0,
+          "warm_compute_s": [
+            8.094898099996499
+          ],
+          "gpu_temp_c_start": null,
+          "gpu_temp_c_max": null,
+          "gpu_sm_clock_mhz_mean": null,
+          "on_ac_power": true
+        },
+        {
+          "round": 1,
+          "warm_compute_s": [
+            8.112359599996125
+          ],
+          "gpu_temp_c_start": null,
+          "gpu_temp_c_max": null,
+          "gpu_sm_clock_mhz_mean": null,
+          "on_ac_power": true
+        },
+        {
+          "round": 2,
+          "warm_compute_s": [
+            7.853985300003842
+          ],
+          "gpu_temp_c_start": null,
+          "gpu_temp_c_max": null,
+          "gpu_sm_clock_mhz_mean": null,
+          "on_ac_power": true
+        },
+        {
+          "round": 3,
+          "warm_compute_s": [
+            8.075439799999003
+          ],
+          "gpu_temp_c_start": null,
+          "gpu_temp_c_max": null,
+          "gpu_sm_clock_mhz_mean": null,
+          "on_ac_power": true
+        },
+        {
+          "round": 4,
+          "warm_compute_s": [
+            7.806155799997214
+          ],
+          "gpu_temp_c_start": null,
+          "gpu_temp_c_max": null,
+          "gpu_sm_clock_mhz_mean": null,
+          "on_ac_power": true
+        }
+      ]
+    },
+    "speedup_ci95_low": 4.974828157348164,
+    "speedup_ci95_high": 5.221339061668787,
+    "baseline_cv_pct": 0.7550678748756907
+  },
+  {
+    "category": "training",
+    "mode": "train_cuda_gpu",
+    "case_id": "Case-2B",
+    "grid_shape": [
+      16384,
+      1024,
+      512
+    ],
+    "n_points": 19456,
+    "model_arch": [
+      3,
+      128,
+      128,
+      128,
+      128,
+      1
+    ],
+    "dtype": "float32",
+    "workers": 1,
+    "cpu_threads": 1,
+    "affinity_ids": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "workload_steps": 50,
+    "startup_elapsed_s": 0.005946799996308982,
+    "model_load_elapsed_s": 0.0,
+    "transfer_elapsed_s": 0.0,
+    "compute_timing": {
+      "cold_s": 2.4948202000014135,
+      "warm_samples_s": [
+        2.109809599998698,
+        2.1165225000004284,
+        2.112592199999199,
+        2.071478300000308,
+        2.0523496000023442
+      ],
+      "median_s": 2.109809599998698,
+      "mean_s": 2.0925504400001955,
+      "std_s": 0.028871928533932494,
+      "min_s": 2.0523496000023442,
+      "max_s": 2.1165225000004284,
+      "q1_s": 2.071478300000308,
+      "q3_s": 2.112592199999199,
+      "cv_pct": 1.3797482718710377
+    },
+    "e2e_timing": {
+      "cold_s": 4.262053899998136,
+      "warm_samples_s": [
+        2.1162705999959144,
+        2.122848300001351,
+        2.119391000000178,
+        2.0780973000000813,
+        2.058296399998653
+      ],
+      "median_s": 2.1162705999959144,
+      "mean_s": 2.0989807199992354,
+      "std_s": 0.029053880893714825,
+      "min_s": 2.058296399998653,
+      "max_s": 2.122848300001351,
+      "q1_s": 2.0780973000000813,
+      "q3_s": 2.119391000000178,
+      "cv_pct": 1.3841899840664287
+    },
+    "speedup_compute_vs_seq": 19.31860875029811,
+    "speedup_e2e_vs_seq": 19.25962880175933,
+    "efficiency_compute_pct": null,
+    "cpu_util_pct_mean": 97.38077657930067,
+    "cpu_util_pct_max": 104.31214734014274,
+    "peak_ram_rss_mb": 1597.890625,
+    "gpu_util_pct_mean": 34.111111111111114,
+    "gpu_util_pct_max": 42.0,
+    "peak_vram_allocated_mb": 566.00634765625,
+    "peak_vram_reserved_mb": 704.0,
+    "unavailable_metrics": [],
+    "max_theta_diff_vs_seq": 1.0728836059570312e-06,
+    "relative_l2_delta_t": 0.21053839232632923,
+    "mae": 2.786652709051235,
+    "rmse": 5.387947477147983,
+    "l_inf": 79.06406670808792,
+    "heldout_pde_mse": 0.002841983223333955,
+    "heldout_ic_mse": 0.038135841488838196,
+    "heldout_bc_mse": 0.0015054005198180676,
+    "max_energy_imbalance": 0.13777210019147404,
+    "seed": 42,
+    "full_interval_max_energy_imbalance": 0.5216733824901506,
+    "energy_window_note": "Post-step window t >= 20.00s (odd Nt=99)",
+    "checkpoint_sha256": "b9641a61e324738a8939c5dd977e8ffe7c0bb270a54c35cb7e9b9392a93e7f37",
+    "notes": "Single-GPU CUDA SIMT kernel parallelism (Adam float32, TF32 off); periodic finiteness check at log_interval. | 5 interleaved rounds x 1 warm run(s)",
+    "environment": {
+      "power_plan": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)",
+      "on_ac_power": true,
+      "battery_pct": 100.0,
+      "os": "Windows-10-10.0.26300-SP0",
+      "python": "3.11.0",
+      "torch": "2.14.0+cu130",
+      "cuda_available": true,
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "physical_cores": 24,
+      "logical_cores": 32,
+      "p_core_physical_ids": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10,
+        12,
+        14
+      ],
+      "trials": [
+        {
+          "round": 0,
+          "warm_compute_s": [
+            2.109809599998698
+          ],
+          "gpu_temp_c_start": 63.0,
+          "gpu_temp_c_max": 65.0,
+          "gpu_sm_clock_mhz_mean": 2661.25,
+          "on_ac_power": true
+        },
+        {
+          "round": 1,
+          "warm_compute_s": [
+            2.1165225000004284
+          ],
+          "gpu_temp_c_start": 65.0,
+          "gpu_temp_c_max": 65.0,
+          "gpu_sm_clock_mhz_mean": 2734.3214285714284,
+          "on_ac_power": true
+        },
+        {
+          "round": 2,
+          "warm_compute_s": [
+            2.112592199999199
+          ],
+          "gpu_temp_c_start": 62.0,
+          "gpu_temp_c_max": 64.0,
+          "gpu_sm_clock_mhz_mean": 2713.714285714286,
+          "on_ac_power": true
+        },
+        {
+          "round": 3,
+          "warm_compute_s": [
+            2.071478300000308
+          ],
+          "gpu_temp_c_start": 62.0,
+          "gpu_temp_c_max": 63.0,
+          "gpu_sm_clock_mhz_mean": 2635.5925925925926,
+          "on_ac_power": true
+        },
+        {
+          "round": 4,
+          "warm_compute_s": [
+            2.0523496000023442
+          ],
+          "gpu_temp_c_start": 62.0,
+          "gpu_temp_c_max": 65.0,
+          "gpu_sm_clock_mhz_mean": 2757.814814814815,
+          "on_ac_power": true
+        }
+      ]
+    },
+    "speedup_ci95_low": 19.041493270307356,
+    "speedup_ci95_high": 19.85947530574287,
+    "baseline_cv_pct": 0.7550678748756907
+  }
+]

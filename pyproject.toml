@@ -21,6 +21,17 @@ dependencies = [
 dev = [
     "pytest>=9.0,<10",
 ]
+backend = [
+    "fastapi>=0.141,<1",
+    "uvicorn>=0.52,<1",
+    "httpx>=0.28,<1",
+]
+e2e = [
+    "playwright>=1.63,<2",
+]
+all = [
+    "thermosim[dev,backend,e2e]",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]

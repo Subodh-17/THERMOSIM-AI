@@ -1,0 +1,131 @@
+{
+  "case": {
+    "case_id": "Case-1B",
+    "description": "1D Carbon Steel insulated rod cosine temperature redistribution (strict Delta U = 0)",
+    "governing_equation": "rho * cp * dT/dt = div(k * grad(T)) + q'''",
+    "dimension": 1,
+    "geometry": {
+      "Lx": 0.5,
+      "Ly": null,
+      "units": "m"
+    },
+    "t_max": 2000.0,
+    "coordinate_units": "m",
+    "time_units": "s",
+    "temperature_units": "K",
+    "material": {
+      "name": "Carbon Steel",
+      "k": 50.0,
+      "rho": 7850.0,
+      "cp": 460.0,
+      "source_citation": "Nominal carbon steel engineering properties (Rev 2 Math Spec Sec. 4.2)",
+      "units": {
+        "k": "W/(m*K)",
+        "rho": "kg/m^3",
+        "cp": "J/(kg*K)",
+        "alpha": "m^2/s"
+      }
+    },
+    "alpha": 1.3846579894765993e-05,
+    "initial_temperature": {
+      "description": "Spatially varying T_0 in [300, 400] K (1D Carbon Steel insulated rod cosine temperature redistribution (strict Delta U = 0))",
+      "units": "K",
+      "is_uniform": false,
+      "min": 300.0,
+      "max": 400.0,
+      "mean": 350.0,
+      "sample_probes": {
+        "x=0": 400.0,
+        "x=Lx/2": 350.0,
+        "x=Lx": 300.0
+      }
+    },
+    "boundary_conditions": {
+      "left": {
+        "kind": "neumann",
+        "value": 0.0,
+        "h": 0.0,
+        "t_inf": null,
+        "has_callable": false,
+        "units": {
+          "value": "W/m^2"
+        }
+      },
+      "right": {
+        "kind": "neumann",
+        "value": 0.0,
+        "h": 0.0,
+        "t_inf": null,
+        "has_callable": false,
+        "units": {
+          "value": "W/m^2"
+        }
+      }
+    },
+    "has_source": false,
+    "source_terms": {
+      "active": false,
+      "units": "W/m^3",
+      "max_abs_probe": 0.0
+    },
+    "units": "SI (m, s, K, W, kg, J)",
+    "scaling": {
+      "L_ref": 0.5,
+      "T_ref": 300.0,
+      "Delta_T_ref": 100.0,
+      "T_base": 300.0,
+      "Fo_max": 0.11077263915812795
+    },
+    "is_step_discontinuous": false,
+    "source_method": "Exact single-mode analytical solution + 1D Crank-Nicolson"
+  },
+  "pinn_config": {
+    "hidden_layers": [
+      64,
+      64,
+      64,
+      64
+    ],
+    "activation": "tanh",
+    "n_interior": 4096,
+    "n_ic": 256,
+    "n_bc_per_face": 256,
+    "w_pde": 1.0,
+    "w_ic": 5.0,
+    "w_bc": 5.0,
+    "adam_steps": 5000,
+    "lr": 0.001,
+    "eta_min": 1e-05,
+    "grad_clip_norm": 5.0,
+    "lbfgs_mode": "always",
+    "lbfgs_auto_l2_threshold": 0.01,
+    "lbfgs_max_iter": 500,
+    "seed": 42,
+    "device": "cuda",
+    "dtype": "float32",
+    "log_interval": 500
+  },
+  "used_lbfgs": true,
+  "final_model_dtype": "torch.float64",
+  "device": "cuda",
+  "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+  "allow_tf32": false,
+  "fp32_matmul_precision": "highest",
+  "python_version": "3.11.0",
+  "torch_version": "2.14.0+cu130",
+  "numpy_version": "2.4.6",
+  "adam_elapsed_s": 69.23037860000113,
+  "lbfgs_elapsed_s": 0.08330980000027921,
+  "total_elapsed_s": 69.31368840000141,
+  "peak_cuda_memory_mb": 143.76513671875,
+  "final_losses": {
+    "total": 1.005969619861802e-05,
+    "pde": 8.156823607260865e-06,
+    "ic": 1.3347433199237462e-07,
+    "bc": 2.4710018627905646e-07,
+    "bc_dir": 0.0,
+    "bc_neu": 2.4710018627905646e-07,
+    "bc_rob": 0.0,
+    "pde_rms": 0.002856015337364431
+  }
+}

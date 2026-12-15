@@ -2,19 +2,126 @@
 
 **WCE Hackathon 2027 — Problem Statement 3:** *AI-Based Prediction of Heat Transfer and Temperature Distribution*
 
-THERMOSIM AI is a Physics-Informed Neural Network (PINN) engineering workbench designed to predict transient heat conduction and temperature distribution across space and time, enforce material physics and energy conservation, accelerate computation via CPU/GPU parallelism, and visualize heat propagation against verified analytical and numerical reference solutions.
+THERMOSIM AI is a full-stack Physics-Informed Neural Network (PINN) engineering workbench designed to predict transient 1D/2D heat conduction and temperature distribution across space and time, enforce material physics and First-Law energy conservation, accelerate training and prediction via CPU/GPU parallelism, and visualize heat propagation against verified analytical and Crank–Nicolson reference solutions.
 
-> **Current Project Stage:** Phase 3.5 Independent Scientific & Reproducibility Audit (Physics core and analytical/Crank-Nicolson reference solvers verified; PINN implementation awaits Phase 4 approval).
+> **Project Status:** Final Hackathon Release Readiness Audited (`TASK 005D` complete — `HeatPINN` + production `StepLiftedHeatPINN`, FastAPI scientific backend, React 19 + Plotly interactive workbench, verified end-to-end across `79 passed` pytest tests and Playwright browser QA).
 
-## Quick Bootstrap (Python 3.11 + CUDA 13.0)
+---
+
+## Architecture Overview
+
+- **Scientific Core (`src/thermosim/physics/`, `src/thermosim/reference/`, `src/thermosim/pinn/`)**: Non-dimensionalized `HeatPINN` (`Case-0`, `Case-1A`, `Case-1B`, `Case-2A`) and analytical step-lifted `StepLiftedHeatPINN` (`Case-2B`), strict TF32-off policy (`allow_tf32=False`), closed-form analytical solutions (`Case-0..2A`), `float64` sparse Crank–Nicolson solver (`splu`, optional Rannacher startup smoothing), and composite Simpson First-Law energy conservation auditing.
+- **Parallel Computing Engine (`src/thermosim/parallel/`)**: Multi-threaded CPU (`thread_cpu` with P-core pinning & `torch.set_num_threads(1)`), shared-memory Windows `spawn` multiprocessing (`mp_cpu`), CUDA batched inference (`cuda_gpu`), and sample-weighted CPU Gloo DDP / CUDA training (`train_seq_cpu`, `train_ddp_cpu`, `train_cuda_gpu`) with out-of-process `psutil` + Win32 `nvml.dll` telemetry.
+- **FastAPI Scientific Backend (`src/thermosim/backend/`)**: Threaded async job execution (`SimulationManager`), lazy `CheckpointCache` across `(case_id, device)`, CUDA mutex serialization (`gpu_lock`), strict physical validation, resource guardrails (`<= 250,000` grid points, HTTP `429` queue cap, cooperative mid-training cancellation), and canonical vs custom validation provenance.
+- **React + TypeScript + Plotly Frontend (`frontend/`)**: Portal Overview across all 6 canonical configurations, locked-Canonical vs Custom Simulation Workspace, 2D Heatmaps, 3D Surfaces, 1D Space-Time Heatmaps, interactive timeline animation, spatial slice sliders, First-Law energy charts, PINN vs Reference comparison, and JSON/CSV export.
+
+---
+
+## Prerequisites & Environment Setup
+
+### 1. Python 3.11 Virtual Environment & Dependencies
+
+Requires **Python 3.11** (CUDA `torch 2.14.0+cu130` tested on Windows 11 with NVIDIA GeForce RTX 5070 Laptop GPU; falls back cleanly to CPU when CUDA is unavailable).
 
 ```powershell
-python -m venv .venv
+# Create and activate Python 3.11 environment
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+
+# Option A: Install pinned core dependencies + editable thermosim package
 .\.venv\Scripts\python.exe -m pip install -r requirements.lock.txt
-.\.venv\Scripts\python.exe -m pytest
-# On non-RTX-5070 / CPU-only hosts:
-.\.venv\Scripts\python.exe -m pytest -m "not hardware"
+
+# Option B: Install editable package with backend, test, and Playwright E2E extras
+.\.venv\Scripts\python.exe -m pip install -e ".[all]"
 ```
+
+*(Note: Playwright tests launch headless Microsoft Edge via `channel="msedge"` on Windows; on Linux/macOS or non-Edge machines install Chromium via `.\.venv\Scripts\python.exe -m playwright install chromium`.)*
+
+### 2. Frontend Dependencies (Node.js 20+ / npm)
+
+```powershell
+cd frontend
+npm install
+cd ..
+```
+
+---
+
+## Running the Full-Stack Application
+
+Start the FastAPI backend and React/Vite frontend in two terminals from the repository root (`F:\wce 2027 thermosim AI\`):
+
+### Terminal 1 — FastAPI Scientific Backend (Port `8000`)
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn thermosim.backend.app:app --host 127.0.0.1 --port 8000
+```
+
+Verify health & API docs:
+- Health: `http://127.0.0.1:8000/api/health`
+- System capability & resource bounds: `http://127.0.0.1:8000/api/system/info`
+- Swagger / OpenAPI docs: `http://127.0.0.1:8000/docs`
+
+### Terminal 2 — React + Vite Web Workbench (Port `5173`)
+
+```powershell
+cd frontend
+npm run dev -- --host 127.0.0.1 --port 5173
+```
+
+Open **`http://127.0.0.1:5173`** in a browser. The Vite server automatically proxies `/api/*` requests to `http://127.0.0.1:8000`.
+
+### Production Preview Build
+
+```powershell
+cd frontend
+npm run build
+npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
+```
+
+---
+
+## Environment Variables
+
+| Variable | Component | Default | Purpose |
+|---|---|---|---|
+| `THERMOSIM_CORS_ORIGINS` | Backend (`core.py`) | `http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000` | Comma-separated allowed CORS origins for browser requests. |
+| `VITE_API_PROXY_TARGET` | Frontend Vite (`vite.config.ts`) | `http://127.0.0.1:8000` | Proxy target for `/api` routes in `vite` dev and preview modes. |
+| `VITE_API_BASE_URL` | Frontend client (`client.ts`) | `""` (relative `/api`) | Optional explicit backend origin when serving static assets without Vite proxy. |
+
+---
+
+## Running Tests & Verification Suites
+
+```powershell
+# Full regression suite (physics, solvers, PINNs, parallel, backend API, full-stack, Playwright E2E)
+.\.venv\Scripts\python.exe -m pytest -v
+
+# Portable suite on machines without an RTX 5070 GPU
+.\.venv\Scripts\python.exe -m pytest -m "not hardware" -v
+
+# Frontend TypeScript check + production bundle
+cd frontend; npm run build; cd ..
+```
+
+---
+
+## Reproducing Scientific Validation & Parallel Benchmarks
+
+Canonical pretrained checkpoints and reference artifacts live under `experiments/pinn/outputs/Case-{0,1A,1B,2A,2B}/` (`Case-1C` is explicitly Reference-Only).
+
+```powershell
+# Re-verify canonical PINN checkpoints against reference solvers (evaluation only; preserves checkpoints)
+.\.venv\Scripts\python.exe experiments\pinn\run_validation_suite.py --reeval-only
+
+# Independent fine-grid Case-2B StepLiftedHeatPINN (67861bf81e55) verification against Nt=801 Crank-Nicolson
+.\.venv\Scripts\python.exe experiments\pinn\verify_case2b_c3_physics.py
+
+# Controlled subprocess-isolated parallel prediction & ADR-021 training benchmark suite
+.\.venv\Scripts\python.exe experiments\benchmarks\run_parallel_benchmarks.py --config experiments\benchmarks\benchmark_configs.json --output-dir experiments\benchmarks\outputs
+```
+
+*(Note: Training and GPU speedup benchmarks require an NVIDIA CUDA GPU for `cuda_gpu` / `train_cuda_gpu` modes and P-core pinning behavior documented in `reports/TASK_005D_PARALLEL_COMPUTING_AUDIT.md`.)*
 
 ---
 
@@ -23,16 +130,12 @@ python -m venv .venv
 | Document | Purpose |
 |---|---|
 | [WCE_Hackathon_2027_PS3.pdf](file:///F:/wce%202027%20thermosim%20AI/WCE_Hackathon_2027_PS3.pdf) | Original organizer problem statement (source of truth, unmodified) |
-| [TASK_001_INITIALIZATION_REPORT.md](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_001_INITIALIZATION_REPORT.md) | Master Phase 1 initialization report synthesizing all 11 required deliverables |
-| [PS3_REQUIREMENTS_TRACEABILITY.md](file:///F:/wce%202027%20thermosim%20AI/docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md) | Full requirement-by-requirement traceability matrix (MUST-HAVE vs GOOD-TO-HAVE) |
-| [ENVIRONMENT_AUDIT.md](file:///F:/wce%202027%20thermosim%20AI/reports/ENVIRONMENT_AUDIT.md) | Read-only verified hardware, CUDA, Python environment, and tool audit |
-| [RESEARCH_PLAN.md](file:///F:/wce%202027%20thermosim%20AI/research/RESEARCH_PLAN.md) | 15-topic mathematical & PINN research plan grounded in PDF Section 3.6 |
-| [MATHEMATICAL_RISK_REGISTER.md](file:///F:/wce%202027%20thermosim%20AI/research/MATHEMATICAL_RISK_REGISTER.md) | Numerical, physics, and parallel-parity risk register |
-| [TECHNOLOGY_ASSESSMENT.md](file:///F:/wce%202027%20thermosim%20AI/docs/architecture/TECHNOLOGY_ASSESSMENT.md) | Evaluation of 13 candidate technologies with recommendations & alternatives |
-| [SYSTEM_ARCHITECTURE.md](file:///F:/wce%202027%20thermosim%20AI/docs/architecture/SYSTEM_ARCHITECTURE.md) | Decoupled 13-layer system architecture proposal |
-| [AI_TOOL_COORDINATION.md](file:///F:/wce%202027%20thermosim%20AI/docs/architecture/AI_TOOL_COORDINATION.md) | Audited AI tool capabilities and role allocation / anti-collision rules |
-| [VALIDATION_PLAN.md](file:///F:/wce%202027%20thermosim%20AI/docs/validation/VALIDATION_PLAN.md) | Scientific error metrics, energy conservation checks, and benchmark protocol |
-| [PROJECT_CONTEXT.md](file:///F:/wce%202027%20thermosim%20AI/PROJECT_CONTEXT.md) | Core mission, invariants, and repository map |
-| [DECISIONS.md](file:///F:/wce%202027%20thermosim%20AI/DECISIONS.md) | Architecture Decision Records (ADRs) |
-| [PROGRESS.md](file:///F:/wce%202027%20thermosim%20AI/PROGRESS.md) | Milestone ledger |
-| [TASK_PROMPT.md](file:///F:/wce%202027%20thermosim%20AI/TASK_PROMPT.md) | Next-milestone charter (`TASK 002`) |
+| [PS3_REQUIREMENTS_TRACEABILITY.md](file:///F:/wce%202027%20thermosim%20AI/docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md) | Complete PS3 requirement traceability matrix |
+| [TASK_005D_PS3_REQUIREMENTS_AUDIT.md](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_005D_PS3_REQUIREMENTS_AUDIT.md) | Final line-by-line PS3 compliance audit (§§3.1–3.6) |
+| [TASK_005D_SCIENTIFIC_VALIDATION_REPORT.md](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_005D_SCIENTIFIC_VALIDATION_REPORT.md) | Independent 6-case scientific regression verification |
+| [TASK_005D_PARALLEL_COMPUTING_AUDIT.md](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_005D_PARALLEL_COMPUTING_AUDIT.md) | Parallel prediction, DDP/CUDA training & benchmark audit |
+| [TASK_005D_DEMO_RUNBOOK.md](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_005D_DEMO_RUNBOOK.md) | Step-by-step live hackathon demonstration runbook |
+| [TASK_005D_DEMO_SCRIPT.md](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_005D_DEMO_SCRIPT.md) | Judge-facing presentation walkthrough script |
+| [TASK_005D_FINAL_VERIFICATION.md](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_005D_FINAL_VERIFICATION.md) | Master release-readiness verdict & integrity ledger |
+| [DECISIONS.md](file:///F:/wce%202027%20thermosim%20AI/DECISIONS.md) | Architecture Decision Records (ADR-001 through ADR-026) |
+| [PROGRESS.md](file:///F:/wce%202027%20thermosim%20AI/PROGRESS.md) | Complete project milestone ledger |

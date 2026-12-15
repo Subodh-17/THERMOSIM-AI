@@ -20,6 +20,12 @@ outputs/
 *.h5
 *.hdf5
 
+# Canonical PINN & benchmark evidence is versioned (audit F-02); keep these after the rules above
+!experiments/pinn/outputs/
+!experiments/pinn/outputs/**
+!experiments/benchmarks/outputs/
+!experiments/benchmarks/outputs/**
+
 # Node / frontend (future Phase 5)
 node_modules/
 dist/

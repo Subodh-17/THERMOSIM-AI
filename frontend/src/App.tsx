@@ -36,8 +36,35 @@ export default function App() {
   const [bannerError, setBannerError] = useState<string | null>(null);
 
   const pollTimerRef = useRef<number | null>(null);
+  const pollGenRef = useRef<number>(0);
+  const activePollIdRef = useRef<string | null>(null);
+
+  const activeResultSimIdRef = useRef<string | null>(null);
+  const bootstrapGenRef = useRef<number>(0);
+  const loadGenRef = useRef<number>(0);
+  const activeLoadIdRef = useRef<string | null>(null);
+  const resultsAbortRef = useRef<AbortController | null>(null);
+  const compareGenRef = useRef<number>(0);
+  const compareRunIdRef = useRef<string | null>(null);
+  const compareAbortRef = useRef<AbortController | null>(null);
+
+  const isTerminalStatus = (st: SimulationStatusResponse["status"]): boolean =>
+    st === "completed" || st === "failed" || st === "cancelled";
+
+  const invalidateComparison = useCallback(() => {
+    compareGenRef.current += 1;
+    compareRunIdRef.current = null;
+    if (compareAbortRef.current) {
+      compareAbortRef.current.abort();
+      compareAbortRef.current = null;
+    }
+    setIsComparing(false);
+    setComparison(null);
+  }, []);
 
   const stopPolling = useCallback(() => {
+    pollGenRef.current += 1;
+    activePollIdRef.current = null;
     if (pollTimerRef.current !== null) {
       window.clearTimeout(pollTimerRef.current);
       pollTimerRef.current = null;
@@ -45,30 +72,41 @@ export default function App() {
   }, []);
 
   const loadBootstrap = useCallback(async () => {
+    const myBootGen = ++bootstrapGenRef.current;
     try {
       const [h, sys, caseList] = await Promise.all([
         apiClient.getHealth(),
         apiClient.getSystemInfo(),
         apiClient.listCases(),
       ]);
+      if (bootstrapGenRef.current !== myBootGen) return;
       setHealth(h);
       setSystemInfo(sys);
       setCases(caseList);
       setBannerError(null);
       if (selectedCaseId) {
         const detail = await apiClient.getCaseDetail(selectedCaseId);
-        setCaseDetail(detail);
+        if (bootstrapGenRef.current === myBootGen) {
+          setCaseDetail(detail);
+        }
       }
     } catch (err) {
+      if (bootstrapGenRef.current !== myBootGen) return;
       setHealth(null);
+      setCases([]);
+      setCaseDetail(null);
       setBannerError(err instanceof Error ? err.message : "Failed to connect to backend.");
     }
   }, [selectedCaseId]);
 
   useEffect(() => {
     void loadBootstrap();
-    return () => stopPolling();
-  }, [loadBootstrap, stopPolling]);
+    return () => {
+      stopPolling();
+      invalidateComparison();
+      resultsAbortRef.current?.abort();
+    };
+  }, [loadBootstrap, stopPolling, invalidateComparison]);
 
   useEffect(() => {
     let cancelled = false;
@@ -86,56 +124,126 @@ export default function App() {
     };
   }, [selectedCaseId]);
 
-  const loadSimulationOutput = useCallback(async (simId: string) => {
-    try {
-      const res = await apiClient.getSimulationResults(simId);
-      setResults(res);
-      setComparison(null);
-      setActiveTab("results");
-      setRecentRuns((prev) =>
-        prev.map((r) =>
-          r.simulation_id === simId
-            ? {
-                ...r,
-                status: "completed",
-                model_type: res.metadata.model_type,
-                compute_device: res.metadata.compute_device,
-                execution_time_s: res.execution_timing.total_elapsed_s,
-              }
-            : r,
-        ),
-      );
-    } catch (err) {
-      setBannerError(err instanceof Error ? err.message : "Failed to load simulation results.");
-    }
-  }, []);
+  const loadSimulationOutput = useCallback(
+    async (simId: string) => {
+      const myLoadGen = ++loadGenRef.current;
+      activeLoadIdRef.current = simId;
+      if (resultsAbortRef.current) {
+        resultsAbortRef.current.abort();
+      }
+      const controller = new AbortController();
+      resultsAbortRef.current = controller;
+      invalidateComparison();
+      try {
+        const res = await apiClient.getSimulationResults(simId, {
+          autoDownsample: true,
+          signal: controller.signal,
+        });
+        if (
+          loadGenRef.current !== myLoadGen ||
+          activeLoadIdRef.current !== simId ||
+          res.simulation_id !== simId
+        ) {
+          return;
+        }
+        activeResultSimIdRef.current = res.simulation_id;
+        invalidateComparison();
+        setResults(res);
+        setActiveTab("results");
+        const metaStatus = res.metadata.validation_assessment?.overall_status ?? "insufficient_evidence";
+        const metaLabel = res.metadata.validation_assessment?.overall_label ?? res.metadata.validation_disclaimer;
+        setRecentRuns((prev) =>
+          prev.map((r) =>
+            r.simulation_id === simId
+              ? {
+                  ...r,
+                  status: "completed",
+                  scientifically_validated: res.metadata.scientifically_validated,
+                  validation_status: metaStatus,
+                  validation_label: metaLabel,
+                  model_type: res.metadata.model_type,
+                  compute_device: res.metadata.compute_device,
+                  execution_time_s: res.execution_timing.total_elapsed_s,
+                }
+              : r,
+          ),
+        );
+      } catch (err) {
+        if (err instanceof ApiClientError && err.code === "request_aborted") {
+          return;
+        }
+        if (loadGenRef.current !== myLoadGen || activeLoadIdRef.current !== simId) {
+          return;
+        }
+        setBannerError(err instanceof Error ? err.message : "Failed to load simulation results.");
+      }
+    },
+    [invalidateComparison],
+  );
 
   const pollJobStatus = useCallback(
     (simId: string) => {
       stopPolling();
+      const myGen = pollGenRef.current;
+      activePollIdRef.current = simId;
       const tick = async () => {
+        if (pollGenRef.current !== myGen || activePollIdRef.current !== simId) {
+          return;
+        }
         try {
           const st = await apiClient.getSimulationStatus(simId);
+          if (pollGenRef.current !== myGen || activePollIdRef.current !== simId || st.simulation_id !== simId) {
+            return;
+          }
           setActiveJob(st);
           setRecentRuns((prev) =>
-            prev.map((r) =>
-              r.simulation_id === simId
-                ? { ...r, status: st.status, execution_time_s: st.execution_time_s }
-                : r,
-            ),
+            prev.map((r) => {
+              if (r.simulation_id !== simId) return r;
+              if (isTerminalStatus(r.status) && !isTerminalStatus(st.status)) {
+                return r;
+              }
+              return {
+                ...r,
+                status: st.status,
+                scientifically_validated: st.scientifically_validated,
+                validation_status: st.validation_status,
+                validation_label: st.validation_label,
+                execution_time_s: st.execution_time_s,
+              };
+            }),
           );
           if (st.status === "completed") {
+            stopPolling();
             await loadSimulationOutput(simId);
             void loadBootstrap();
             return;
           }
           if (st.status === "failed" || st.status === "cancelled") {
+            stopPolling();
             if (st.error) setBannerError(`${st.error.code}: ${st.error.message}`);
             void loadBootstrap();
             return;
           }
-          pollTimerRef.current = window.setTimeout(tick, 180);
+          if (pollGenRef.current === myGen && activePollIdRef.current === simId) {
+            pollTimerRef.current = window.setTimeout(tick, 180);
+          }
         } catch (err) {
+          if (pollGenRef.current !== myGen || activePollIdRef.current !== simId) {
+            return;
+          }
+          stopPolling();
+          setRecentRuns((prev) =>
+            prev.map((r) =>
+              r.simulation_id === simId && !isTerminalStatus(r.status)
+                ? {
+                    ...r,
+                    scientifically_validated: false,
+                    validation_status: "unknown",
+                    validation_label: "Status Unknown (Polling Interrupted)",
+                  }
+                : r,
+            ),
+          );
           setBannerError(err instanceof Error ? err.message : "Status polling failed.");
         }
       };
@@ -145,6 +253,8 @@ export default function App() {
   );
 
   const handleSubmitSimulation = async (payload: SimulationRunRequest) => {
+    stopPolling();
+    invalidateComparison();
     setIsSubmitting(true);
     setBannerError(null);
     try {
@@ -153,11 +263,13 @@ export default function App() {
       setRecentRuns((prev) => [
         {
           simulation_id: st.simulation_id,
-          case_id: payload.case_id ?? "custom",
+          case_id: payload.case_id ?? "custom-problem",
           execution_mode: payload.execution_mode,
           status: st.status,
           is_canonical: st.is_canonical,
           scientifically_validated: st.scientifically_validated,
+          validation_status: st.validation_status,
+          validation_label: st.validation_label,
           model_type: null,
           compute_device: payload.device,
           execution_time_s: st.execution_time_s,
@@ -186,7 +298,18 @@ export default function App() {
       const st = await apiClient.cancelSimulation(simId);
       setActiveJob(st);
       setRecentRuns((prev) =>
-        prev.map((r) => (r.simulation_id === simId ? { ...r, status: st.status } : r)),
+        prev.map((r) =>
+          r.simulation_id === simId
+            ? {
+                ...r,
+                status: st.status,
+                scientifically_validated: st.scientifically_validated,
+                validation_status: st.validation_status,
+                validation_label: st.validation_label,
+                execution_time_s: st.execution_time_s,
+              }
+            : r,
+        ),
       );
       if (st.status === "cancelled" || st.status === "completed" || st.status === "failed") {
         stopPolling();
@@ -201,22 +324,92 @@ export default function App() {
 
   const handleRunComparison = async (solver: ReferenceSolverChoice) => {
     if (!results) return;
+    const simId = results.simulation_id;
+    const myCompareGen = ++compareGenRef.current;
+    compareRunIdRef.current = simId;
+    if (compareAbortRef.current) {
+      compareAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    compareAbortRef.current = controller;
+
+    const isStaleCompare = (respSimId?: string): boolean =>
+      compareGenRef.current !== myCompareGen ||
+      compareRunIdRef.current !== simId ||
+      activeResultSimIdRef.current !== simId ||
+      (respSimId !== undefined && respSimId !== simId);
+
     setIsComparing(true);
     setBannerError(null);
     try {
-      const cmp = await apiClient.compareWithReference(results.simulation_id, {
-        reference_solver: solver,
-        include_fields: true,
+      const cmp = await apiClient.compareWithReference(
+        simId,
+        {
+          reference_solver: solver,
+          expected_simulation_id: simId,
+          include_fields: true,
+          t_stride: results.temperature_field.t_stride,
+          spatial_stride: results.temperature_field.spatial_stride,
+          auto_downsample: results.temperature_field.downsampled,
+        },
+        { signal: controller.signal },
+      );
+      if (isStaleCompare(cmp.simulation_id)) {
+        return;
+      }
+      setComparison((prev) => {
+        if (isStaleCompare(cmp.simulation_id)) return prev;
+        return cmp;
       });
-      setComparison(cmp);
+      if (cmp.job_validation_status && cmp.job_validation_label !== undefined) {
+        const storedStatus = cmp.job_validation_status;
+        const storedLabel = cmp.job_validation_label;
+        const storedSci = Boolean(cmp.job_scientifically_validated);
+        const storedAssess = cmp.job_validation_assessment ?? null;
+        setRecentRuns((prev) =>
+          isStaleCompare(cmp.simulation_id)
+            ? prev
+            : prev.map((r) =>
+                r.simulation_id === simId
+                  ? {
+                      ...r,
+                      scientifically_validated: storedSci,
+                      validation_status: storedStatus,
+                      validation_label: storedLabel,
+                    }
+                  : r,
+              ),
+        );
+        setResults((prev) =>
+          prev && prev.simulation_id === simId && !isStaleCompare(cmp.simulation_id)
+            ? {
+                ...prev,
+                metadata: {
+                  ...prev.metadata,
+                  scientifically_validated: storedSci,
+                  validation_disclaimer: storedLabel,
+                  validation_assessment: storedAssess ?? prev.metadata.validation_assessment,
+                },
+              }
+            : prev,
+        );
+      }
     } catch (err) {
+      if (err instanceof ApiClientError && err.code === "request_aborted") {
+        return;
+      }
+      if (isStaleCompare()) {
+        return;
+      }
       if (err instanceof ApiClientError) {
         setBannerError(`${err.code}: ${err.message}`);
       } else {
         setBannerError(err instanceof Error ? err.message : "Comparison failed.");
       }
     } finally {
-      setIsComparing(false);
+      if (compareGenRef.current === myCompareGen && compareRunIdRef.current === simId && activeResultSimIdRef.current === simId) {
+        setIsComparing(false);
+      }
     }
   };
 

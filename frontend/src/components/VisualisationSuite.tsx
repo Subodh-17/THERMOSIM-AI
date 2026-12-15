@@ -10,8 +10,11 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import type {
   CompareResponse,
+  OverallValidationStatusCode,
   ReferenceSolverChoice,
   SimulationResultsResponse,
+  ValidationAxisStatus,
+  ValidationAxisStatusCode,
 } from "../types/api";
 import { PlotlyChart } from "./PlotlyChart";
 
@@ -22,7 +25,126 @@ interface VisualisationSuiteProps {
   onRunComparison: (solver: ReferenceSolverChoice) => void;
 }
 
-type VizSubTab = "field" | "charts" | "compare" | "provenance";
+function axisBadgeStyle(status: ValidationAxisStatusCode): string {
+  switch (status) {
+    case "pass":
+      return "border-emerald-500/40 bg-emerald-500/10 text-emerald-300";
+    case "pass_with_limitations":
+    case "warning":
+    case "unvalidated":
+      return "border-amber-500/40 bg-amber-500/10 text-amber-300";
+    case "fail":
+    case "insufficient_evidence":
+      return "border-rose-500/40 bg-rose-500/10 text-rose-300";
+    case "not_run":
+    case "not_applicable":
+      return "border-slate-700 bg-slate-800/80 text-slate-300";
+    default: {
+      const _exhaustive: never = status;
+      void _exhaustive;
+      return "border-rose-500/40 bg-rose-500/10 text-rose-300";
+    }
+  }
+}
+
+function overallBadgeStyle(status?: OverallValidationStatusCode | "unknown"): string {
+  if (!status) {
+    return "border-rose-500/40 bg-rose-500/10 text-rose-300";
+  }
+  switch (status) {
+    case "pass":
+      return "border-emerald-500/40 bg-emerald-500/10 text-emerald-300";
+    case "reference_only":
+      return "border-cyan-500/40 bg-cyan-500/10 text-cyan-200";
+    case "fail":
+    case "insufficient_evidence":
+    case "unknown":
+      return "border-rose-500/40 bg-rose-500/10 text-rose-300";
+    case "pass_with_limitations":
+    case "unvalidated":
+      return "border-amber-500/40 bg-amber-500/10 text-amber-300";
+    case "pending":
+      return "border-slate-600 bg-slate-800 text-slate-300";
+    default: {
+      const _exhaustive: never = status;
+      void _exhaustive;
+      return "border-rose-500/40 bg-rose-500/10 text-rose-300";
+    }
+  }
+}
+
+function escapeCsvAttr(raw: string): string {
+  return raw.replace(/"/g, '""');
+}
+
+export function buildFrameCsvContent(
+  results: SimulationResultsResponse,
+  comparison: CompareResponse | null,
+  safeFrame: number,
+): { filename: string; content: string } {
+  const { metadata, coordinates, temperature_field } = results;
+  const is2D = metadata.geometry.Ly !== null && coordinates.y !== null;
+  const spaceU = coordinates.units.space;
+  const timeU = coordinates.units.time;
+  const tempU = coordinates.units.temperature;
+  const currentTime = coordinates.t[safeFrame] ?? 0;
+
+  const scopedComparison =
+    comparison && comparison.simulation_id === results.simulation_id ? comparison : null;
+  const storedAssessment = metadata.validation_assessment ?? null;
+  const ckptSha = metadata.checkpoint_identity?.checkpoint_sha256 ?? "none";
+  const valCode = storedAssessment?.overall_status ?? "insufficient_evidence";
+  const statusLabel = storedAssessment?.overall_label ?? metadata.validation_disclaimer;
+  const refLabel = scopedComparison?.reference_method ?? metadata.reference_solver ?? "none";
+  const refQualityKind =
+    (scopedComparison?.reference_config?.reference_kind as string | undefined) ??
+    metadata.reference_quality_kind ??
+    "none";
+
+  const origNx = metadata.resolution.nx;
+  const origNy = metadata.resolution.ny;
+  const origNt = metadata.resolution.nt;
+  const origShape =
+    temperature_field.original_shape ?? (is2D ? [origNt, origNx, origNy ?? origNx] : [origNt, origNx]);
+  const expShape = temperature_field.shape;
+  const origGrid = is2D ? `${origNx}x${origNy}x${origNt}` : `${origNx}x${origNt}`;
+  const expGrid = is2D
+    ? `${coordinates.x.length}x${coordinates.y?.length ?? 0}x${coordinates.t.length}`
+    : `${coordinates.x.length}x${coordinates.t.length}`;
+  const origTimeIdx = safeFrame * temperature_field.t_stride;
+  const farDroppedX = (origNx - 1) % temperature_field.spatial_stride !== 0;
+  const farDroppedY = is2D && origNy !== null ? (origNy - 1) % temperature_field.spatial_stride !== 0 : null;
+
+  const lines: string[] = [];
+  lines.push(
+    `# case_id=${metadata.case_id}, simulation_id=${results.simulation_id}, is_canonical=${String(metadata.is_canonical)}, execution_mode=${metadata.execution_mode}, model_type=${metadata.model_type ?? "reference"}, checkpoint_sha256=${ckptSha}, allow_tf32=${String(metadata.allow_tf32)}`,
+  );
+  lines.push(
+    `# validation_status=${valCode}, validation_label="${escapeCsvAttr(statusLabel)}", scientifically_validated=${String(metadata.scientifically_validated)}, reference_solver="${escapeCsvAttr(refLabel)}", reference_quality_kind=${refQualityKind}`,
+  );
+  lines.push(
+    `# downsampled=${String(temperature_field.downsampled)}, t_stride=${temperature_field.t_stride}, spatial_stride=${temperature_field.spatial_stride}, original_grid=${origGrid}, exported_grid=${expGrid}, original_shape=${origShape.join("x")}, exported_shape=${expShape.join("x")}, exported_frame_index=${safeFrame}, original_time_index=${origTimeIdx}, t=${currentTime} ${timeU}, far_boundary_dropped_x=${String(farDroppedX)}${farDroppedY !== null ? `, far_boundary_dropped_y=${String(farDroppedY)}` : ""}`,
+  );
+  if (!is2D) {
+    lines.push(`x_${spaceU},T_${tempU}`);
+    const row = (temperature_field.data as number[][])[safeFrame];
+    for (let i = 0; i < coordinates.x.length; i++) {
+      lines.push(`${coordinates.x[i]},${row[i]}`);
+    }
+  } else {
+    lines.push(`x_${spaceU},y_${spaceU},T_${tempU}`);
+    const mat = (temperature_field.data as number[][][])[safeFrame];
+    for (let ix = 0; ix < coordinates.x.length; ix++) {
+      for (let iy = 0; iy < (coordinates.y?.length ?? 0); iy++) {
+        lines.push(`${coordinates.x[ix]},${coordinates.y![iy]},${mat[ix][iy]}`);
+      }
+    }
+  }
+  return {
+    filename: `thermosim_${metadata.case_id}_frame_${safeFrame}.csv`,
+    content: lines.join("\n"),
+  };
+}
 
 function transpose2D(mat: number[][]): number[][] {
   const nx = mat.length;
@@ -48,6 +170,8 @@ function downloadBlob(filename: string, content: string, mime: string) {
   URL.revokeObjectURL(url);
 }
 
+type VizSubTab = "field" | "charts" | "compare" | "provenance";
+
 export function VisualisationSuite({
   results,
   comparison,
@@ -62,6 +186,7 @@ export function VisualisationSuite({
   const [compareSolver, setCompareSolver] = useState<ReferenceSolverChoice>("auto");
 
   const { coordinates, temperature_field, energy_metrics, execution_timing, metadata, prediction_provenance } = results;
+  const activeComparison = comparison && comparison.simulation_id === results.simulation_id ? comparison : null;
   const is2D = coordinates.y !== null;
   const nt = coordinates.t.length;
   const nx = coordinates.x.length;
@@ -283,12 +408,12 @@ export function VisualisationSuite({
   ]);
 
   const comparePlots = useMemo(() => {
-    if (!comparison || !comparison.reference_temperature_field || !comparison.abs_error_field) return null;
+    if (!activeComparison || !activeComparison.reference_temperature_field || !activeComparison.abs_error_field) return null;
     const tLabel = `t = ${currentTime.toFixed(2)} ${timeU}`;
     if (!is2D) {
       const prim = (temperature_field.data as number[][])[safeFrame];
-      const ref = (comparison.reference_temperature_field as number[][])[safeFrame];
-      const err = (comparison.abs_error_field as number[][])[safeFrame];
+      const ref = (activeComparison.reference_temperature_field as number[][])[safeFrame];
+      const err = (activeComparison.abs_error_field as number[][])[safeFrame];
       return {
         is2D: false as const,
         overlayData: [
@@ -313,8 +438,8 @@ export function VisualisationSuite({
     }
 
     const prim2d = transpose2D((temperature_field.data as number[][][])[safeFrame]);
-    const ref2d = transpose2D((comparison.reference_temperature_field as number[][][])[safeFrame]);
-    const err2d = transpose2D((comparison.abs_error_field as number[][][])[safeFrame]);
+    const ref2d = transpose2D((activeComparison.reference_temperature_field as number[][][])[safeFrame]);
+    const err2d = transpose2D((activeComparison.abs_error_field as number[][][])[safeFrame]);
     return {
       is2D: true as const,
       primData: [{ type: "heatmap", x: coordinates.x, y: coordinates.y, z: prim2d, colorscale: "Inferno", zmin: temperature_field.temperature_min, zmax: temperature_field.temperature_max, colorbar: { title: tempU } }],
@@ -327,40 +452,47 @@ export function VisualisationSuite({
         margin: { t: 38, r: 14, b: 42, l: 48 },
       }),
     };
-  }, [comparison, is2D, safeFrame, currentTime, coordinates, temperature_field, spaceU, timeU, tempU]);
+  }, [activeComparison, is2D, safeFrame, currentTime, coordinates, temperature_field, spaceU, timeU, tempU]);
+
+  const activeAssessment = metadata.validation_assessment ?? null;
+  const compareAssessment = activeComparison?.validation_assessment ?? null;
 
   const handleExportJson = () => {
+    const exportBundle = {
+      exported_at_utc: new Date().toISOString(),
+      provenance: {
+        simulation_id: results.simulation_id,
+        case_id: metadata.case_id,
+        is_canonical: metadata.is_canonical,
+        is_canonical_resolution: metadata.is_canonical_resolution ?? false,
+        execution_mode: metadata.execution_mode,
+        model_type: metadata.model_type,
+        checkpoint_identity: metadata.checkpoint_identity,
+        compute_device: metadata.compute_device,
+        allow_tf32: metadata.allow_tf32,
+        resolution: metadata.resolution,
+        material: metadata.material,
+        geometry: metadata.geometry,
+        initial_conditions: metadata.initial_conditions,
+        boundary_conditions: metadata.boundary_conditions,
+        metric_definitions: metadata.metric_definitions ?? {},
+        numerical_tolerances: metadata.numerical_tolerances ?? {},
+      },
+      validation_assessment: activeAssessment,
+      results,
+      comparison: activeComparison,
+      comparison_validation_assessment: compareAssessment,
+    };
     downloadBlob(
       `thermosim_${metadata.case_id}_${results.simulation_id}.json`,
-      JSON.stringify({ results, comparison }, null, 2),
+      JSON.stringify(exportBundle, null, 2),
       "application/json",
     );
   };
 
   const handleExportFrameCsv = () => {
-    const lines: string[] = [];
-    if (!is2D) {
-      lines.push(`# case_id=${metadata.case_id}, simulation_id=${results.simulation_id}, t=${currentTime} ${timeU}`);
-      lines.push(`x_${spaceU},T_${tempU}`);
-      const row = (temperature_field.data as number[][])[safeFrame];
-      for (let i = 0; i < coordinates.x.length; i++) {
-        lines.push(`${coordinates.x[i]},${row[i]}`);
-      }
-    } else {
-      lines.push(`# case_id=${metadata.case_id}, simulation_id=${results.simulation_id}, t=${currentTime} ${timeU}`);
-      lines.push(`x_${spaceU},y_${spaceU},T_${tempU}`);
-      const mat = (temperature_field.data as number[][][])[safeFrame];
-      for (let ix = 0; ix < coordinates.x.length; ix++) {
-        for (let iy = 0; iy < (coordinates.y?.length ?? 0); iy++) {
-          lines.push(`${coordinates.x[ix]},${coordinates.y![iy]},${mat[ix][iy]}`);
-        }
-      }
-    }
-    downloadBlob(
-      `thermosim_${metadata.case_id}_frame_${safeFrame}.csv`,
-      lines.join("\n"),
-      "text/csv",
-    );
+    const { filename, content } = buildFrameCsvContent(results, activeComparison, safeFrame);
+    downloadBlob(filename, content, "text/csv");
   };
 
   return (
@@ -374,21 +506,30 @@ export function VisualisationSuite({
               <span className="rounded border border-slate-700 bg-slate-800 px-2 py-0.5 text-[11px] text-slate-200">
                 {prediction_provenance.source_label}
               </span>
-              {metadata.scientifically_validated ? (
-                <span className="rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
-                  Canonical Validated
-                </span>
-              ) : (
-                <span className="rounded border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-300">
-                  Unvalidated Custom / On-Demand
-                </span>
-              )}
+              <span
+                data-testid="overall-validation-badge"
+                className={`rounded border px-2 py-0.5 text-[11px] font-medium ${overallBadgeStyle(
+                  activeAssessment?.overall_status ?? "insufficient_evidence",
+                )}`}
+              >
+                {activeAssessment?.overall_label ?? metadata.validation_disclaimer ?? "Insufficient Validation Evidence"}
+              </span>
             </div>
             <p className="mt-1 text-xs text-slate-400">
-              {metadata.validation_disclaimer} &bull; Sim ID:{" "}
+              {activeAssessment?.historical_vs_live_note ?? metadata.validation_disclaimer} &bull; Sim ID:{" "}
               <span className="mono-num text-slate-300">{results.simulation_id}</span> &bull; Device:{" "}
               <span className="mono-num text-slate-300">{metadata.compute_device}</span> &bull; Elapsed:{" "}
               <span className="mono-num text-slate-300">{execution_timing.total_elapsed_s.toFixed(3)} s</span>
+              {temperature_field.downsampled && temperature_field.original_shape && (
+                <>
+                  {" "}
+                  &bull;{" "}
+                  <span className="text-amber-300">
+                    Preview strides (t={temperature_field.t_stride}, x={temperature_field.spatial_stride}) of{" "}
+                    {temperature_field.original_shape.join("x")} full evaluation
+                  </span>
+                </>
+              )}
             </p>
           </div>
 
@@ -418,6 +559,41 @@ export function VisualisationSuite({
             ))}
           </div>
         </div>
+
+        {activeAssessment && (
+          <div data-testid="validation-assessment-panel" className="mt-3 border-t border-slate-800 pt-3">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
+              {(
+                [
+                  ["Model Validation", activeAssessment.model_validation],
+                  ["Initial Condition", activeAssessment.initial_condition_compliance],
+                  ["Boundary Condition", activeAssessment.boundary_condition_compliance],
+                  ["PDE Residual", activeAssessment.pde_residual_compliance],
+                  ["Energy Conservation", activeAssessment.energy_conservation_compliance],
+                  ["Ref Comparison", activeAssessment.reference_comparison_quality],
+                  ["Configuration", activeAssessment.configuration_validity],
+                  ["Execution", activeAssessment.execution_status],
+                ] as [string, ValidationAxisStatus][]
+              ).map(([title, axis]) => (
+                <div
+                  key={title}
+                  title={axis.summary}
+                  className={`rounded border px-2.5 py-1.5 text-[11px] ${axisBadgeStyle(axis.status)}`}
+                >
+                  <div className="text-[10px] opacity-80">{title}</div>
+                  <div className="truncate font-semibold">{axis.label}</div>
+                </div>
+              ))}
+            </div>
+            {activeAssessment.disclosed_limitations.length > 0 && (
+              <ul className="mt-2 list-disc space-y-0.5 pl-4 text-[11px] text-amber-200/90">
+                {activeAssessment.disclosed_limitations.map((lim) => (
+                  <li key={lim}>{lim}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Shared Time Propagation Bar (visible on Field, Charts, Compare) */}
@@ -789,7 +965,7 @@ export function VisualisationSuite({
             </div>
           </div>
 
-          {!comparison ? (
+          {!activeComparison ? (
             <div className="rounded-lg border border-dashed border-slate-700 bg-[#0b1220] px-4 py-10 text-center text-xs text-slate-400">
               Click <strong>Run Reference Comparison</strong> above to compute pointwise errors ($L_2$, RMSE, MAE,
               $L_\infty$), energy comparison, and side-by-side error heatmaps from the backend.
@@ -801,57 +977,128 @@ export function VisualisationSuite({
                 <div className="rounded border border-slate-800 bg-[#0f1726] p-3">
                   <div className="text-[11px] text-slate-400">Relative L2 (Delta T)</div>
                   <div className="mono-num mt-1 text-sm font-semibold text-cyan-300">
-                    {(comparison.metrics.relative_l2_delta_t * 100).toFixed(4)}%
+                    {(activeComparison.metrics.relative_l2_delta_t * 100).toFixed(4)}%
                   </div>
                 </div>
                 <div className="rounded border border-slate-800 bg-[#0f1726] p-3">
                   <div className="text-[11px] text-slate-400">RMSE</div>
                   <div className="mono-num mt-1 text-sm font-semibold text-slate-100">
-                    {comparison.metrics.rmse.toFixed(4)} {comparison.metrics.units}
+                    {activeComparison.metrics.rmse.toFixed(4)} {activeComparison.metrics.units}
                   </div>
                 </div>
                 <div className="rounded border border-slate-800 bg-[#0f1726] p-3">
                   <div className="text-[11px] text-slate-400">MAE</div>
                   <div className="mono-num mt-1 text-sm font-semibold text-slate-100">
-                    {comparison.metrics.mae.toFixed(4)} {comparison.metrics.units}
+                    {activeComparison.metrics.mae.toFixed(4)} {activeComparison.metrics.units}
                   </div>
                 </div>
                 <div className="rounded border border-slate-800 bg-[#0f1726] p-3">
                   <div className="text-[11px] text-slate-400">Max Abs Error L_inf</div>
                   <div className="mono-num mt-1 text-sm font-semibold text-amber-300">
-                    {comparison.metrics.l_inf.toFixed(3)} {comparison.metrics.units}
+                    {activeComparison.metrics.l_inf.toFixed(3)} {activeComparison.metrics.units}
                   </div>
                 </div>
                 <div className="rounded border border-slate-800 bg-[#0f1726] p-3">
                   <div className="text-[11px] text-slate-400">Energy Imbalance (Prim / Ref)</div>
                   <div className="mono-num mt-1 text-xs font-semibold text-emerald-300">
-                    {(comparison.energy_comparison.primary_max_imbalance * 100).toFixed(3)}% /{" "}
-                    {(comparison.energy_comparison.reference_max_imbalance * 100).toFixed(3)}%
+                    {(activeComparison.energy_comparison.primary_max_imbalance * 100).toFixed(3)}% /{" "}
+                    {(activeComparison.energy_comparison.reference_max_imbalance * 100).toFixed(3)}%
                   </div>
                 </div>
                 <div className="rounded border border-slate-800 bg-[#0f1726] p-3">
                   <div className="text-[11px] text-slate-400">Final Delta U Rel Diff</div>
                   <div className="mono-num mt-1 text-sm font-semibold text-slate-200">
-                    {comparison.energy_comparison.delta_u_rel_diff_at_final !== null
-                      ? `${(comparison.energy_comparison.delta_u_rel_diff_at_final * 100).toFixed(3)}%`
+                    {activeComparison.energy_comparison.delta_u_rel_diff_at_final !== null
+                      ? `${(activeComparison.energy_comparison.delta_u_rel_diff_at_final * 100).toFixed(3)}%`
                       : "N/A (Adiabatic ~0)"}
                   </div>
                 </div>
               </div>
 
               {/* Reference Source & Limitations */}
-              <div className="rounded-md border border-slate-800 bg-[#0b1220] p-3 text-xs text-slate-300">
+              <div className="rounded-md border border-slate-800 bg-[#0b1220] p-3 text-xs text-slate-300 space-y-2">
+                {compareAssessment && (
+                  <div
+                    data-testid="comparison-scope-assessment"
+                    className={`rounded border px-3 py-2 text-[11px] ${axisBadgeStyle(
+                      compareAssessment.reference_comparison_quality.status,
+                    )}`}
+                  >
+                    <span className="font-semibold">
+                      Comparison-Scope Assessment ({compareAssessment.reference_comparison_quality.label}):
+                    </span>{" "}
+                    {compareAssessment.reference_comparison_quality.summary}
+                  </div>
+                )}
                 <div>
-                  <span className="font-semibold text-cyan-300">Reference Method:</span> {comparison.reference_method}{" "}
+                  <span className="font-semibold text-cyan-300">
+                    {activeComparison.reference_config.reference_kind === "coarse_on_grid_cn" ||
+                    activeComparison.reference_config.reference_kind === "non_authoritative_high_nt_cn" ||
+                    activeComparison.reference_config.reference_kind === "unsupported_high_nt"
+                      ? "Non-Authoritative Comparison Reference:"
+                      : "Authoritative Comparison Reference:"}
+                  </span>{" "}
+                  {activeComparison.reference_method}{" "}
                   <span className="mono-num text-slate-400">
-                    (nx={comparison.reference_config.nx}
-                    {comparison.reference_config.ny ? `, ny=${comparison.reference_config.ny}` : ""}, nt=
-                    {comparison.reference_config.nt}, rannacher={String(comparison.reference_config.rannacher_startup)})
+                    (eval_grid={activeComparison.reference_config.nx}
+                    {activeComparison.reference_config.ny ? `x${activeComparison.reference_config.ny}` : ""}x
+                    {activeComparison.reference_config.nt}
+                    {activeComparison.reference_config.ref_solve_nt
+                      ? `, solve_grid=${activeComparison.reference_config.ref_solve_nx}x${
+                          activeComparison.reference_config.ref_solve_ny ? `${activeComparison.reference_config.ref_solve_ny}x` : ""
+                        }${activeComparison.reference_config.ref_solve_nt} dt=${activeComparison.reference_config.ref_solve_dt}s`
+                      : ""}
+                    , interp={activeComparison.reference_config.interpolation_method ?? "exact"}, rannacher=
+                    {String(activeComparison.reference_config.rannacher_startup)})
                   </span>
                 </div>
-                {comparison.limitations.length > 0 && (
-                  <ul className="mt-2 list-disc space-y-0.5 pl-4 text-amber-200/90">
-                    {comparison.limitations.map((lim) => (
+
+                {activeComparison.coarse_reference_comparison && (
+                  <div
+                    data-testid="coarse-vs-validated-panel"
+                    className="rounded border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200"
+                  >
+                    <span className="font-semibold">Coarse On-Grid Reference Comparison (Discretization Warning):</span>{" "}
+                    Solving CN strictly on {String(activeComparison.coarse_reference_comparison.reference_config.nx)}x
+                    {String(activeComparison.coarse_reference_comparison.reference_config.ny)}x
+                    {String(activeComparison.coarse_reference_comparison.reference_config.nt)} (dt=
+                    {Number(activeComparison.coarse_reference_comparison.reference_config.dt).toFixed(1)}s) gives Rel L2 ={" "}
+                    <span className="mono-num font-semibold">
+                      {(activeComparison.coarse_reference_comparison.metrics.relative_l2_delta_t * 100).toFixed(4)}%
+                    </span>{" "}
+                    (L_inf={activeComparison.coarse_reference_comparison.metrics.l_inf.toFixed(3)}{" "}
+                    {activeComparison.coarse_reference_comparison.metrics.units}) — differing by{" "}
+                    <span className="mono-num">
+                      {((activeComparison.coarse_reference_comparison.discretization_gap_rel_l2 ?? 0) * 100).toFixed(4)} pp
+                    </span>{" "}
+                    due to coarse CN temporal/spatial truncation error.
+                  </div>
+                )}
+
+                {activeComparison.canonical_validation_baseline && (
+                  <div
+                    data-testid="canonical-baseline-panel"
+                    className="rounded border border-slate-700 bg-[#080d17] px-3 py-2 text-[11px] text-slate-300"
+                  >
+                    <span className="font-semibold text-cyan-200">
+                      {activeComparison.canonical_validation_baseline.label}:
+                    </span>{" "}
+                    grid={activeComparison.canonical_validation_baseline.validated_grid}, Rel L2=
+                    {activeComparison.canonical_validation_baseline.relative_l2_delta_t !== null &&
+                    activeComparison.canonical_validation_baseline.relative_l2_delta_t !== undefined
+                      ? `${(activeComparison.canonical_validation_baseline.relative_l2_delta_t * 100).toFixed(4)}%`
+                      : "N/A"}
+                    , L_inf={activeComparison.canonical_validation_baseline.l_inf?.toFixed(3) ?? "N/A"} {tempU}, Nt=401 eps_E=
+                    {activeComparison.canonical_validation_baseline.converged_eps_e_nt401 !== null &&
+                    activeComparison.canonical_validation_baseline.converged_eps_e_nt401 !== undefined
+                      ? `${(activeComparison.canonical_validation_baseline.converged_eps_e_nt401 * 100).toFixed(3)}%`
+                      : "N/A"}
+                  </div>
+                )}
+
+                {activeComparison.limitations.length > 0 && (
+                  <ul className="list-disc space-y-0.5 pl-4 text-amber-200/90">
+                    {activeComparison.limitations.map((lim) => (
                       <li key={lim}>{lim}</li>
                     ))}
                   </ul>
@@ -1013,13 +1260,39 @@ export function VisualisationSuite({
                 </div>
                 <div className="flex justify-between gap-4 pb-1.5">
                   <dt className="text-slate-400">Validation Status</dt>
-                  <dd className={metadata.scientifically_validated ? "text-emerald-300" : "text-amber-300"}>
-                    {String(metadata.scientifically_validated)}
+                  <dd className={metadata.scientifically_validated ? "text-cyan-300" : "text-amber-300"}>
+                    {activeAssessment?.overall_label ?? String(metadata.scientifically_validated)}
                   </dd>
                 </div>
               </dl>
             </div>
           </div>
+
+          {(metadata.metric_definitions || metadata.numerical_tolerances) && (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              {metadata.metric_definitions && (
+                <div className="rounded-lg border border-slate-800 bg-[#0f1726] p-4">
+                  <h2 className="text-sm font-semibold text-slate-100">Evaluation Metric Definitions</h2>
+                  <dl className="mt-2.5 space-y-1.5 text-xs">
+                    {Object.entries(metadata.metric_definitions).map(([k, v]) => (
+                      <div key={k} className="border-b border-slate-800/70 pb-1">
+                        <dt className="mono-num text-cyan-300">{k}</dt>
+                        <dd className="text-slate-400">{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              )}
+              {metadata.numerical_tolerances && (
+                <div className="rounded-lg border border-slate-800 bg-[#0f1726] p-4">
+                  <h2 className="text-sm font-semibold text-slate-100">Canonical Acceptance Thresholds</h2>
+                  <pre className="mono-num mt-2.5 overflow-x-auto rounded bg-[#080d17] p-3 text-xs text-slate-200">
+                    {JSON.stringify(metadata.numerical_tolerances, null, 2)}
+                  </pre>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

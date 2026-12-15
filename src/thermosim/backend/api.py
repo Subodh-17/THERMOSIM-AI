@@ -93,9 +93,10 @@ async def get_simulation_results(
     simulation_id: str,
     t_stride: int = Query(default=1, ge=1, le=50, description="Temporal downsampling stride"),
     spatial_stride: int = Query(default=1, ge=1, le=20, description="Spatial downsampling stride"),
+    auto_downsample: bool = Query(default=False, description="Automatically pick strides to fit max_response_points"),
     manager: SimulationManager = Depends(get_manager),
 ) -> SimulationResultsResponse:
-    return await asyncio.to_thread(manager.get_results, simulation_id, t_stride, spatial_stride)
+    return await asyncio.to_thread(manager.get_results, simulation_id, t_stride, spatial_stride, auto_downsample)
 
 
 @router.post("/simulations/{simulation_id}/compare", response_model=CompareResponse, summary="Compare completed simulation against analytical or Crank-Nicolson reference")

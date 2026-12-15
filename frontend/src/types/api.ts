@@ -25,8 +25,56 @@ export interface HealthResponse {
   cuda_available: boolean;
 }
 
+export type ValidationAxisStatusCode =
+  | "pass"
+  | "pass_with_limitations"
+  | "fail"
+  | "warning"
+  | "unvalidated"
+  | "insufficient_evidence"
+  | "not_run"
+  | "not_applicable";
+
+export type OverallValidationStatusCode =
+  | "pass"
+  | "pass_with_limitations"
+  | "fail"
+  | "insufficient_evidence"
+  | "pending"
+  | "reference_only"
+  | "unvalidated";
+
+export type RecentRunValidationStatus = OverallValidationStatusCode | "unknown";
+
+export interface ValidationAxisStatus {
+  status: ValidationAxisStatusCode;
+  label: string;
+  summary: string;
+  evidence_scope: "current_run" | "historical_canonical" | "hybrid" | "none";
+  measured_value?: number | null;
+  threshold?: number | null;
+  units?: string | null;
+}
+
+export interface ValidationAssessment {
+  overall_status: OverallValidationStatusCode;
+  overall_label: string;
+  is_canonical_resolution: boolean;
+  historical_vs_live_note: string;
+  disclosed_limitations: string[];
+  model_validation: ValidationAxisStatus;
+  initial_condition_compliance: ValidationAxisStatus;
+  boundary_condition_compliance: ValidationAxisStatus;
+  pde_residual_compliance: ValidationAxisStatus;
+  energy_conservation_compliance: ValidationAxisStatus;
+  reference_comparison_quality: ValidationAxisStatus;
+  configuration_validity: ValidationAxisStatus;
+  execution_status: ValidationAxisStatus;
+}
+
 export interface ResourceLimitsInfo {
   max_total_grid_points: number;
+  max_canonical_2d_grid_points?: number;
   max_spatial_dim: number;
   max_time_steps: number;
   max_response_points: number;
@@ -34,6 +82,8 @@ export interface ResourceLimitsInfo {
   max_queued_jobs: number;
   max_train_adam_steps: number;
   max_train_collocation_points: number;
+  max_estimated_ram_mb?: number;
+  max_estimated_vram_mb?: number;
   job_timeout_s: number;
 }
 
@@ -66,6 +116,8 @@ export interface CaseSummaryResponse {
   model_type: string | null;
   supported_execution_modes: string[];
   scientifically_validated: boolean;
+  validated_resolution?: { nx: number; ny: number | null; nt: number; total_points: number } | null;
+  validation_summary_status?: string | null;
 }
 
 export interface MaterialManifest {
@@ -126,6 +178,8 @@ export interface CaseDetailResponse {
   canonical_metrics: Record<string, unknown> | null;
   supported_execution_modes: string[];
   scientifically_validated: boolean;
+  validated_resolution?: { nx: number; ny: number | null; nt: number; total_points: number } | null;
+  validation_assessment?: ValidationAssessment | null;
 }
 
 export interface MaterialInput {
@@ -197,6 +251,8 @@ export interface SimulationStatusResponse {
   error: ErrorDetail | null;
   is_canonical: boolean;
   scientifically_validated: boolean;
+  validation_status: OverallValidationStatusCode;
+  validation_label: string;
 }
 
 export interface SimulationMetadataResponse {
@@ -205,6 +261,9 @@ export interface SimulationMetadataResponse {
   is_canonical: boolean;
   scientifically_validated: boolean;
   validation_disclaimer: string;
+  is_canonical_resolution?: boolean;
+  validated_resolution?: { nx: number; ny: number | null; nt: number; total_points: number } | null;
+  estimated_memory_mb?: Record<string, number> | null;
   governing_equation: string;
   material: MaterialManifest;
   geometry: { Lx: number; Ly: number | null; units: string };
@@ -224,6 +283,10 @@ export interface SimulationMetadataResponse {
   compute_device: string;
   allow_tf32: boolean;
   reference_solver: string | null;
+  reference_quality_kind?: string | null;
+  metric_definitions?: Record<string, string>;
+  numerical_tolerances?: Record<string, unknown>;
+  validation_assessment?: ValidationAssessment | null;
 }
 
 export interface SimulationResultsResponse {
@@ -239,6 +302,7 @@ export interface SimulationResultsResponse {
   temperature_field: {
     data: number[][] | number[][][];
     shape: number[];
+    original_shape?: number[] | null;
     t_stride: number;
     spatial_stride: number;
     downsampled: boolean;
@@ -270,7 +334,38 @@ export interface SimulationResultsResponse {
 
 export interface CompareRequest {
   reference_solver: ReferenceSolverChoice;
+  expected_simulation_id?: string | null;
   include_fields: boolean;
+  t_stride?: number;
+  spatial_stride?: number;
+  auto_downsample?: boolean;
+}
+
+export interface CoarseReferenceComparison {
+  label: string;
+  reference_method: string;
+  reference_config: Record<string, unknown>;
+  metrics: {
+    relative_l2_delta_t: number;
+    relative_l2_abs: number;
+    mae: number;
+    rmse: number;
+    l_inf: number;
+    units: string;
+  };
+  discretization_gap_rel_l2?: number | null;
+}
+
+export interface CanonicalValidationBaseline {
+  label: string;
+  source: string;
+  checkpoint_sha256?: string | null;
+  validated_grid: string;
+  relative_l2_delta_t?: number | null;
+  l_inf?: number | null;
+  converged_eps_e_nt401?: number | null;
+  heldout_pde_residual?: number | null;
+  delta_u_vs_ref_max_rel?: number | null;
 }
 
 export interface CompareResponse {
@@ -284,7 +379,14 @@ export interface CompareResponse {
     dx: number;
     dy: number | null;
     dt: number;
+    ref_solve_nx?: number;
+    ref_solve_ny?: number | null;
+    ref_solve_nt?: number;
+    ref_solve_dt?: number;
     rannacher_startup: boolean;
+    interpolated_to_request_grid?: boolean;
+    interpolation_method?: string;
+    reference_kind?: string;
   };
   metrics: {
     relative_l2_delta_t: number;
@@ -305,6 +407,16 @@ export interface CompareResponse {
   l_inf_vs_time: number[];
   reference_temperature_field: number[][] | number[][][] | null;
   abs_error_field: number[][] | number[][][] | null;
+  fields_downsampled?: boolean;
+  fields_shape?: number[] | null;
+  coarse_reference_comparison?: CoarseReferenceComparison | null;
+  canonical_validation_baseline?: CanonicalValidationBaseline | null;
+  provenance?: Record<string, unknown>;
+  validation_assessment?: ValidationAssessment | null;
+  job_validation_status?: OverallValidationStatusCode;
+  job_validation_label?: string;
+  job_scientifically_validated?: boolean;
+  job_validation_assessment?: ValidationAssessment | null;
   limitations: string[];
 }
 
@@ -315,6 +427,8 @@ export interface RecentRunSummary {
   status: SimulationStatus;
   is_canonical: boolean;
   scientifically_validated: boolean;
+  validation_status: RecentRunValidationStatus;
+  validation_label: string;
   model_type: string | null;
   compute_device: string;
   execution_time_s: number | null;

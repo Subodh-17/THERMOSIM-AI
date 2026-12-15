@@ -13,6 +13,7 @@ from typing import Any
 import uuid
 
 import numpy as np
+from scipy.interpolate import RegularGridInterpolator
 import torch
 
 from thermosim.parallel import (
@@ -34,8 +35,10 @@ from thermosim.physics import (
 from thermosim.pinn import (
     PINNConfig,
     PINNModel,
+    compute_pinn_losses,
     enforce_tf32_off,
     resolve_step_lift_params,
+    sample_collocation_batch,
     train_pinn,
 )
 from thermosim.pinn.evaluate import (
@@ -45,11 +48,13 @@ from thermosim.pinn.evaluate import (
     _validation_axes,
 )
 from thermosim.reference import evaluate_analytical, solve_reference
-from .core import BackendRuntime, BackendSettings
+from .core import BackendRuntime, BackendSettings, CANONICAL_VALIDATED_RESOLUTIONS, estimate_job_memory_mb
 from .schemas import (
     BoundaryConditionInput,
+    CanonicalValidationBaseline,
     CaseDetailResponse,
     CaseSummaryResponse,
+    CoarseReferenceComparison,
     CompareRequest,
     CompareResponse,
     CoordinatesPayload,
@@ -68,6 +73,14 @@ from .schemas import (
     SimulationStatusResponse,
     SystemInfoResponse,
     TemperatureFieldPayload,
+)
+from .validation import (
+    AUTHORITATIVE_REFERENCE_KINDS,
+    CANONICAL_THRESHOLDS,
+    METRIC_DEFINITIONS,
+    build_validation_assessment,
+    compute_auto_strides,
+    is_validated_resolution,
 )
 
 
@@ -90,13 +103,12 @@ def _utc_now_iso() -> str:
 class _ResolvedProblem:
     problem: ProblemSpec
     is_canonical: bool
-    scientifically_validated: bool
-    validation_disclaimer: str
     nx: int
     ny: int | None
     nt: int
     exec_mode: str
     target_device: str
+    estimated_memory_mb: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass
@@ -104,7 +116,9 @@ class _SimulationJob:
     simulation_id: str
     created_at_utc: str
     is_canonical: bool
-    scientifically_validated: bool
+    scientifically_validated: bool = False
+    validation_status: str = "pending"
+    validation_label: str = "Pending Execution Completion"
     status: str = "queued"
     stage: str = "queued"
     started_at_utc: str | None = None
@@ -126,6 +140,13 @@ class _SimulationJob:
     max_energy_imbalance: float | None = None
     delta_u_final_J: float | None = None
     e_scale_J: float | None = None
+    live_ic_l_inf: float | None = None
+    live_pde_residual: float | None = None
+    live_bc_residual: float | None = None
+    canonical_metrics_ref: dict[str, Any] | None = None
+    evidence_error_ref: str | None = None
+    reference_quality_kind: str | None = None
+    exec_mode_resolved: str = "pinn_pretrained"
     timing_payload: ExecutionTimingPayload | None = None
     provenance_payload: PredictionProvenancePayload | None = None
 
@@ -174,18 +195,109 @@ class SimulationManager:
         self.settings: BackendSettings = runtime.settings
         self._jobs_lock = threading.Lock()
         self._jobs: dict[str, _SimulationJob] = {}
-        self._canonical_metrics_cache: dict[str, dict[str, Any]] = {}
+        self._evidence_lock = threading.Lock()
+        # Content-addressed cache keyed on ((len, sha256) of metrics, (len, sha256) of eval_manifest)
+        self._canonical_metrics_cache: dict[
+            str,
+            tuple[tuple[tuple[int, str], tuple[int, str] | None], dict[str, Any] | None, str | None, str | None],
+        ] = {}
+        self._validated_2b_lock = threading.Lock()
+        self._validated_2b_ref_cache: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None = None
+        self._high_nt_2b_ref_cache: dict[int, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = {}
 
-    def _read_canonical_metrics(self, case_id: str) -> dict[str, Any] | None:
-        if case_id in self._canonical_metrics_cache:
-            return self._canonical_metrics_cache[case_id]
-        mpath = self.settings.outputs_dir / case_id / "metrics.json"
-        if not mpath.is_file():
-            return None
+    def _read_canonical_evidence(
+        self,
+        case_id: str,
+        expected_ckpt_sha: str | None = None,
+    ) -> tuple[dict[str, Any] | None, str | None]:
+        """Load canonical metrics.json + verify eval_manifest.json and model.pt SHA-256 content identity."""
         import json
 
-        data = json.loads(mpath.read_text(encoding="utf-8"))
-        self._canonical_metrics_cache[case_id] = data
+        cdir = self.settings.outputs_dir / case_id
+        mpath = cdir / "metrics.json"
+        epath = cdir / "eval_manifest.json"
+        ptpath = cdir / "model.pt"
+
+        if not mpath.is_file():
+            with self._evidence_lock:
+                self._canonical_metrics_cache.pop(case_id, None)
+            return None, "metrics_missing"
+
+        try:
+            m_bytes = mpath.read_bytes()
+        except OSError:
+            with self._evidence_lock:
+                self._canonical_metrics_cache.pop(case_id, None)
+            return None, "corrupt_json"
+        m_digest = (len(m_bytes), hashlib.sha256(m_bytes).hexdigest())
+
+        e_bytes: bytes | None = None
+        e_digest: tuple[int, str] | None = None
+        if epath.is_file():
+            try:
+                e_bytes = epath.read_bytes()
+                e_digest = (len(e_bytes), hashlib.sha256(e_bytes).hexdigest())
+            except OSError:
+                e_bytes = None
+                e_digest = (-1, "")
+
+        actual_sha: str | None = None
+        if expected_ckpt_sha is None and ptpath.is_file():
+            try:
+                actual_sha = hashlib.sha256(ptpath.read_bytes()).hexdigest()
+            except OSError:
+                actual_sha = None
+        elif expected_ckpt_sha is not None and not ptpath.is_file():
+            actual_sha = None
+
+        content_key = (m_digest, e_digest)
+        with self._evidence_lock:
+            cached = self._canonical_metrics_cache.get(case_id)
+            if cached is not None and cached[0] == content_key:
+                _ck, data, eval_sha, parse_err = cached
+            else:
+                parse_err = None
+                data = None
+                eval_sha = None
+                try:
+                    raw_m = json.loads(m_bytes.decode("utf-8"))
+                    if not isinstance(raw_m, dict):
+                        parse_err = "invalid_metrics_schema"
+                    else:
+                        data = raw_m
+                except (UnicodeDecodeError, json.JSONDecodeError):
+                    parse_err = "corrupt_json"
+
+                if parse_err is None:
+                    if not epath.is_file():
+                        parse_err = "eval_manifest_missing"
+                    elif e_bytes is None:
+                        parse_err = "corrupt_json"
+                    else:
+                        try:
+                            raw_e = json.loads(e_bytes.decode("utf-8"))
+                            if not isinstance(raw_e, dict):
+                                parse_err = "invalid_metrics_schema"
+                            else:
+                                sh = raw_e.get("checkpoint_sha256")
+                                eval_sha = sh if isinstance(sh, str) else None
+                        except (UnicodeDecodeError, json.JSONDecodeError):
+                            parse_err = "corrupt_json"
+
+                self._canonical_metrics_cache[case_id] = (content_key, data, eval_sha, parse_err)
+
+        if parse_err is not None:
+            return data, parse_err
+
+        ckpt_sha = expected_ckpt_sha or actual_sha
+        if ckpt_sha is None:
+            return data, "checkpoint_missing"
+        if eval_sha is None or ckpt_sha != eval_sha:
+            return data, "checkpoint_hash_mismatch"
+        return data, None
+
+    def _read_canonical_metrics(self, case_id: str) -> dict[str, Any] | None:
+        data, _err = self._read_canonical_evidence(case_id)
         return data
 
     def _case_checkpoint_info(self, case_id: str) -> tuple[bool, str | None, str | None, dict[str, Any] | None]:
@@ -196,11 +308,18 @@ class SimulationManager:
             return False, None, None, None
         import json
 
-        manifest = json.loads(man_p.read_text(encoding="utf-8"))
-        pinn_cfg = manifest.get("pinn_config") or {}
-        mtype = str(pinn_cfg.get("model_type", "mlp"))
-        sha = hashlib.sha256(pt_p.read_bytes()).hexdigest()
-        return True, mtype, sha, pinn_cfg
+        try:
+            manifest = json.loads(man_p.read_text(encoding="utf-8"))
+            if not isinstance(manifest, dict):
+                return False, None, None, None
+            pinn_cfg = manifest.get("pinn_config")
+            if not isinstance(pinn_cfg, dict):
+                pinn_cfg = {}
+            mtype = str(pinn_cfg.get("model_type", "mlp"))
+            sha = hashlib.sha256(pt_p.read_bytes()).hexdigest()
+            return True, mtype, sha, pinn_cfg
+        except (OSError, json.JSONDecodeError, ValueError):
+            return False, None, None, None
 
     def health(self) -> HealthResponse:
         with self._jobs_lock:
@@ -237,6 +356,7 @@ class SimulationManager:
             allow_tf32=False,
             resource_limits=ResourceLimitsInfo(
                 max_total_grid_points=self.settings.max_total_grid_points,
+                max_canonical_2d_grid_points=self.settings.max_canonical_2d_grid_points,
                 max_spatial_dim=self.settings.max_spatial_dim,
                 max_time_steps=self.settings.max_time_steps,
                 max_response_points=self.settings.max_response_points,
@@ -244,6 +364,8 @@ class SimulationManager:
                 max_queued_jobs=self.settings.max_queued_jobs,
                 max_train_adam_steps=self.settings.max_train_adam_steps,
                 max_train_collocation_points=self.settings.max_train_collocation_points,
+                max_estimated_ram_mb=self.settings.max_estimated_ram_mb,
+                max_estimated_vram_mb=self.settings.max_estimated_vram_mb,
                 job_timeout_s=self.settings.job_timeout_s,
             ),
         )
@@ -252,8 +374,33 @@ class SimulationManager:
         summaries: list[CaseSummaryResponse] = []
         for cid in list_canonical_cases():
             prob = get_canonical_case(cid)
-            has_ckpt, mtype, _sha, _cfg = self._case_checkpoint_info(cid)
+            has_ckpt, mtype, sha, _cfg = self._case_checkpoint_info(cid)
+            gates = CANONICAL_THRESHOLDS.get(cid, {})
+            is_ref_only = bool(gates.get("reference_only", False))
             modes = ["pinn_pretrained", "pinn_train", "reference"] if has_ckpt else ["pinn_train", "reference"]
+            val_res = CANONICAL_VALIDATED_RESOLUTIONS.get(cid)
+            if is_ref_only:
+                metrics, ev_err = None, None
+                assess_mode = "reference"
+            elif not has_ckpt:
+                metrics, ev_err = None, "checkpoint_missing"
+                assess_mode = "pinn_pretrained"
+            else:
+                metrics, ev_err = self._read_canonical_evidence(cid, expected_ckpt_sha=sha)
+                assess_mode = "pinn_pretrained"
+            temp_u = "dimensionless" if prob.units.startswith("Dimensionless") else "K"
+            assess, sci_ok = build_validation_assessment(
+                case_id=cid,
+                is_canonical=True,
+                exec_mode=assess_mode,
+                execution_status="not_started",
+                nx=int(val_res["nx"]) if val_res and val_res["nx"] else 101,
+                ny=int(val_res["ny"]) if val_res and val_res["ny"] else None,
+                nt=int(val_res["nt"]) if val_res and val_res["nt"] else 101,
+                temp_unit=temp_u,
+                canonical_metrics=metrics,
+                evidence_error=ev_err,
+            )
             summaries.append(
                 CaseSummaryResponse(
                     case_id=prob.case_id,
@@ -267,7 +414,9 @@ class SimulationManager:
                     checkpoint_available=has_ckpt,
                     model_type=mtype,
                     supported_execution_modes=modes,
-                    scientifically_validated=has_ckpt,
+                    scientifically_validated=bool(has_ckpt and not is_ref_only and sci_ok),
+                    validated_resolution=val_res,
+                    validation_summary_status=assess.overall_status,
                 )
             )
         return summaries
@@ -278,8 +427,32 @@ class SimulationManager:
         except KeyError as exc:
             raise BackendError(404, "case_not_found", str(exc)) from exc
         has_ckpt, mtype, sha, pinn_cfg = self._case_checkpoint_info(case_id)
-        metrics = self._read_canonical_metrics(case_id)
+        gates = CANONICAL_THRESHOLDS.get(case_id, {})
+        is_ref_only = bool(gates.get("reference_only", False))
         modes = ["pinn_pretrained", "pinn_train", "reference"] if has_ckpt else ["pinn_train", "reference"]
+        val_res = CANONICAL_VALIDATED_RESOLUTIONS.get(case_id)
+        if is_ref_only:
+            metrics, ev_err = None, None
+            assess_mode = "reference"
+        elif not has_ckpt:
+            metrics, ev_err = None, "checkpoint_missing"
+            assess_mode = "pinn_pretrained"
+        else:
+            metrics, ev_err = self._read_canonical_evidence(case_id, expected_ckpt_sha=sha)
+            assess_mode = "pinn_pretrained"
+        temp_u = "dimensionless" if prob.units.startswith("Dimensionless") else "K"
+        assess, sci_ok = build_validation_assessment(
+            case_id=case_id,
+            is_canonical=True,
+            exec_mode=assess_mode,
+            execution_status="not_started",
+            nx=int(val_res["nx"]) if val_res and val_res["nx"] else 101,
+            ny=int(val_res["ny"]) if val_res and val_res["ny"] else None,
+            nt=int(val_res["nt"]) if val_res and val_res["nt"] else 101,
+            temp_unit=temp_u,
+            canonical_metrics=metrics,
+            evidence_error=ev_err,
+        )
         return CaseDetailResponse(
             case_id=prob.case_id,
             manifest=prob.case_manifest(),
@@ -289,7 +462,9 @@ class SimulationManager:
             pinn_config=pinn_cfg,
             canonical_metrics=metrics,
             supported_execution_modes=modes,
-            scientifically_validated=has_ckpt,
+            scientifically_validated=bool(has_ckpt and not is_ref_only and sci_ok),
+            validated_resolution=val_res,
+            validation_assessment=assess,
         )
 
     def _resolve_problem_and_validate(self, req: SimulationRunRequest) -> _ResolvedProblem:
@@ -417,6 +592,8 @@ class SimulationManager:
             ny = req.ny if req.ny is not None else 51
         nt = req.nt
 
+        exec_mode = "pinn_pretrained" if req.execution_mode == "pinn" else req.execution_mode
+
         if nx > self.settings.max_spatial_dim or (ny is not None and ny > self.settings.max_spatial_dim):
             raise BackendError(
                 422,
@@ -430,14 +607,34 @@ class SimulationManager:
                 f"Temporal step count exceeds max_time_steps={self.settings.max_time_steps}.",
             )
         total_pts = nt * nx * (ny if ny is not None else 1)
-        if total_pts > self.settings.max_total_grid_points:
-            raise BackendError(
-                422,
-                "resource_limit_exceeded",
-                f"Requested grid ({total_pts:,} points) exceeds max_total_grid_points={self.settings.max_total_grid_points:,}.",
+        canonical_2d_admissible = (
+            is_canonical
+            and dim == 2
+            and exec_mode in ("pinn_pretrained", "reference")
+            and self.settings.max_total_grid_points >= 250_000
+            and nx <= 101
+            and (ny is not None and ny <= 101)
+            and nt <= 101
+            and total_pts <= self.settings.max_canonical_2d_grid_points
+        )
+        effective_grid_cap = (
+            self.settings.max_canonical_2d_grid_points if canonical_2d_admissible else self.settings.max_total_grid_points
+        )
+        if total_pts > effective_grid_cap:
+            msg = (
+                f"Requested grid ({total_pts:,} points) exceeds canonical validated limit={effective_grid_cap:,}."
+                if canonical_2d_admissible
+                else (
+                    f"Requested grid ({total_pts:,} points) exceeds general/custom limit="
+                    f"{self.settings.max_total_grid_points:,} points"
+                    + (
+                        " (canonical 2D validated grid 101x101x101 is permitted only for unmodified Case-2A/2B in pinn_pretrained/reference mode)."
+                        if dim == 2
+                        else "."
+                    )
+                )
             )
-
-        exec_mode = "pinn_pretrained" if req.execution_mode == "pinn" else req.execution_mode
+            raise BackendError(422, "resource_limit_exceeded", msg)
 
         if req.device == "cuda" and not torch.cuda.is_available():
             raise BackendError(422, "cuda_unavailable", "CUDA device requested, but CUDA is not available.")
@@ -468,6 +665,7 @@ class SimulationManager:
                     f"No canonical PINN checkpoint exists for '{prob.case_id}'; use execution_mode='reference' or 'pinn_train'.",
                 )
 
+        n_coll_total = 0
         if exec_mode == "pinn_train":
             topts = req.training_options
             if topts is not None:
@@ -477,18 +675,39 @@ class SimulationManager:
                         "resource_limit_exceeded",
                         f"adam_steps={topts.adam_steps} exceeds max_train_adam_steps={self.settings.max_train_adam_steps}.",
                     )
-                total_coll = topts.n_interior + topts.n_ic + (2 if dim == 1 else 4) * topts.n_bc_per_face
-                if total_coll > self.settings.max_train_collocation_points:
+                n_coll_total = topts.n_interior + topts.n_ic + (2 if dim == 1 else 4) * topts.n_bc_per_face
+                if n_coll_total > self.settings.max_train_collocation_points:
                     raise BackendError(
                         422,
                         "resource_limit_exceeded",
-                        f"Collocation points ({total_coll}) exceed max_train_collocation_points={self.settings.max_train_collocation_points}.",
+                        f"Collocation points ({n_coll_total}) exceed max_train_collocation_points={self.settings.max_train_collocation_points}.",
                     )
                 if topts.model_type == "step_lifted":
                     try:
                         resolve_step_lift_params(prob)
                     except ValueError as exc:
                         raise BackendError(422, "step_lifted_inapplicable", str(exc)) from exc
+
+        mem_est = estimate_job_memory_mb(
+            nx=nx,
+            ny=ny,
+            nt=nt,
+            exec_mode=exec_mode,
+            target_device=target_device,
+            n_collocation_total=n_coll_total,
+        )
+        if mem_est["estimated_ram_mb"] > self.settings.max_estimated_ram_mb:
+            raise BackendError(
+                422,
+                "memory_budget_exceeded",
+                f"Estimated host RAM ({mem_est['estimated_ram_mb']:.1f} MB) exceeds max_estimated_ram_mb={self.settings.max_estimated_ram_mb:.1f} MB.",
+            )
+        if mem_est["estimated_vram_mb"] > self.settings.max_estimated_vram_mb:
+            raise BackendError(
+                422,
+                "memory_budget_exceeded",
+                f"Estimated CUDA VRAM ({mem_est['estimated_vram_mb']:.1f} MB) exceeds max_estimated_vram_mb={self.settings.max_estimated_vram_mb:.1f} MB.",
+            )
 
         if exec_mode == "reference" and req.reference_solver == "analytical":
             if not is_canonical or prob.case_id not in ("Case-0", "Case-1A", "Case-1B", "Case-1C", "Case-2A"):
@@ -498,26 +717,15 @@ class SimulationManager:
                     "Analytical solver is only available for unmodified Case-0, Case-1A, Case-1B, Case-1C, Case-2A; use 'crank_nicolson' or 'auto'.",
                 )
 
-        validated = bool(is_canonical and exec_mode in ("pinn_pretrained", "reference"))
-        disclaimer = (
-            "Executed using canonical specification."
-            if is_canonical and exec_mode == "pinn_pretrained"
-            else (
-                "Reference numerical/analytical solution for canonical specification."
-                if is_canonical and exec_mode == "reference"
-                else "Custom/on-demand run: NOT scientifically validated against canonical benchmark gates."
-            )
-        )
         return _ResolvedProblem(
             problem=prob,
             is_canonical=is_canonical,
-            scientifically_validated=validated,
-            validation_disclaimer=disclaimer,
             nx=nx,
             ny=ny,
             nt=nt,
             exec_mode=exec_mode,
             target_device=target_device,
+            estimated_memory_mb=mem_est,
         )
 
     def _evict_finished_if_needed_locked(self) -> None:
@@ -538,7 +746,9 @@ class SimulationManager:
             simulation_id=sim_id,
             created_at_utc=_utc_now_iso(),
             is_canonical=resolved.is_canonical,
-            scientifically_validated=resolved.scientifically_validated,
+            scientifically_validated=False,
+            validation_status="pending",
+            validation_label="Pending Execution Completion",
         )
 
         with self._jobs_lock:
@@ -651,6 +861,9 @@ class SimulationManager:
             else:  # reference solver
                 job.stage = "solving_reference"
                 T_field, ref_solver_name = self._solve_reference_grid(prob, x, y, t, req.reference_solver)
+                ref_quality_kind = self._classify_reference_quality(
+                    prob, x, y, t, ref_solver_name, is_canonical=res.is_canonical
+                )
                 source_label = f"Reference Solver ({ref_solver_name})"
 
             t_solve_s = time.perf_counter() - t_solve0
@@ -685,13 +898,83 @@ class SimulationManager:
             t_energy_s = time.perf_counter() - t_e0
             total_s = time.perf_counter() - t_start
 
+            # Live initial-condition L_inf check against exact prob.eval_ic
+            if y is None:
+                T0_exact = prob.eval_ic(x)
+            else:
+                X_ic, Y_ic = np.meshgrid(x, y, indexing="ij")
+                T0_exact = prob.eval_ic(X_ic, Y_ic)
+            live_ic_l_inf = float(np.max(np.abs(T_field[0] - T0_exact)))
+
+            # Live held-out PDE/BC diagnostic for on-demand trained PINN
+            live_pde_res: float | None = None
+            live_bc_res: float | None = None
+            if res.exec_mode == "pinn_train" and model is not None:
+                dev_m = next(model.parameters()).device
+                dtp_m = next(model.parameters()).dtype
+                hold_cfg = PINNConfig.for_problem(
+                    prob,
+                    model_type=model_type or "mlp",
+                    n_interior=256,
+                    n_ic=64,
+                    n_bc_per_face=64,
+                )
+                hold_batch = sample_collocation_batch(
+                    prob,
+                    n_interior=256,
+                    n_ic=64,
+                    n_bc_per_face=64,
+                    seed=10042,
+                    scaling=sc,
+                    t_power=hold_cfg.t_sample_power,
+                ).to(device=dev_m, dtype=dtp_m)
+                if dev_m.type == "cuda":
+                    with self.runtime.gpu_lock:
+                        _tot, comps = compute_pinn_losses(model, hold_batch, sc.Fo_max, hold_cfg)
+                else:
+                    _tot, comps = compute_pinn_losses(model, hold_batch, sc.Fo_max, hold_cfg)
+                live_pde_res = float(comps["pde"].detach().cpu())
+                live_bc_res = float(comps["bc"].detach().cpu())
+
             cm = prob.case_manifest()
+            is_dimless = cm["material"]["units"]["k"] == "dimensionless"
+            temp_u = "dimensionless" if is_dimless else "K"
+            actual_ckpt_sha = ckpt_identity.get("checkpoint_sha256") if ckpt_identity else None
+            if res.is_canonical and res.exec_mode == "pinn_pretrained":
+                canon_metrics, ev_err = self._read_canonical_evidence(
+                    prob.case_id, expected_ckpt_sha=actual_ckpt_sha
+                )
+            else:
+                canon_metrics, ev_err = (None, None)
+            val_res = CANONICAL_VALIDATED_RESOLUTIONS.get(prob.case_id)
+            run_ref_kind = ref_quality_kind if res.exec_mode == "reference" else None
+            assessment, validated_flag = build_validation_assessment(
+                case_id=prob.case_id,
+                is_canonical=res.is_canonical,
+                exec_mode=res.exec_mode,
+                execution_status="completed",
+                nx=int(x.shape[0]),
+                ny=int(y.shape[0]) if y is not None else None,
+                nt=int(t.shape[0]),
+                temp_unit=temp_u,
+                canonical_metrics=canon_metrics,
+                live_ic_l_inf=live_ic_l_inf,
+                live_eps_e=float(eb.max_imbalance),
+                live_pde_residual=live_pde_res,
+                live_bc_residual=live_bc_res,
+                evidence_error=ev_err,
+                reference_quality_kind=run_ref_kind,
+            )
+
             meta = SimulationMetadataResponse(
                 simulation_id=job.simulation_id,
                 case_id=prob.case_id,
                 is_canonical=res.is_canonical,
-                scientifically_validated=res.scientifically_validated,
-                validation_disclaimer=res.validation_disclaimer,
+                scientifically_validated=validated_flag,
+                validation_disclaimer=assessment.overall_label,
+                is_canonical_resolution=assessment.is_canonical_resolution,
+                validated_resolution=val_res,
+                estimated_memory_mb=res.estimated_memory_mb,
                 governing_equation=cm["governing_equation"],
                 material=cm["material"],
                 geometry=cm["geometry"],
@@ -710,6 +993,10 @@ class SimulationManager:
                 compute_device=res.target_device,
                 allow_tf32=False,
                 reference_solver=ref_solver_name,
+                reference_quality_kind=run_ref_kind,
+                metric_definitions=METRIC_DEFINITIONS,
+                numerical_tolerances=CANONICAL_THRESHOLDS.get(prob.case_id, {}),
+                validation_assessment=assessment,
             )
 
             energy_payload = EnergyMetricsPayload(
@@ -724,49 +1011,77 @@ class SimulationManager:
                 boundary_flux_mismatch=flux_mismatch,
             )
 
-            job.problem = prob
-            job.metadata = meta
-            job.x = x
-            job.y = y
-            job.t = t
-            job.T_field = T_field
-            job.energy_payload = energy_payload
-            job.max_energy_imbalance = float(eb.max_imbalance)
-            job.delta_u_final_J = float(full_eb.delta_U[-1])
-            job.e_scale_J = float(full_eb.E_scale)
-            job.timing_payload = ExecutionTimingPayload(
+            timing_payload = ExecutionTimingPayload(
                 total_elapsed_s=round(total_s, 6),
                 inference_or_solve_elapsed_s=round(t_solve_s, 6),
                 energy_audit_elapsed_s=round(t_energy_s, 6),
                 model_load_elapsed_s=round(t_load_s, 6),
             )
-            job.provenance_payload = PredictionProvenancePayload(
+            prov_payload = PredictionProvenancePayload(
                 is_prediction=is_prediction,
                 source_label=source_label,
             )
-            job.execution_time_s = round(total_s, 6)
-            job.completed_at_utc = _utc_now_iso()
-            job.stage = "completed"
-            job.status = "completed"
+
+            # Atomic commit under _jobs_lock with late-cancel guard (B5, B6)
+            with self._jobs_lock:
+                self._check_abort(job, t_start)
+                job.problem = prob
+                job.metadata = meta
+                job.scientifically_validated = validated_flag
+                job.validation_status = assessment.overall_status
+                job.validation_label = assessment.overall_label
+                job.x = x
+                job.y = y
+                job.t = t
+                job.T_field = T_field
+                job.energy_payload = energy_payload
+                job.max_energy_imbalance = float(eb.max_imbalance)
+                job.delta_u_final_J = float(full_eb.delta_U[-1])
+                job.e_scale_J = float(full_eb.E_scale)
+                job.live_ic_l_inf = live_ic_l_inf
+                job.live_pde_residual = live_pde_res
+                job.live_bc_residual = live_bc_res
+                job.canonical_metrics_ref = canon_metrics
+                job.evidence_error_ref = ev_err
+                job.reference_quality_kind = run_ref_kind
+                job.exec_mode_resolved = res.exec_mode
+                job.timing_payload = timing_payload
+                job.provenance_payload = prov_payload
+                job.execution_time_s = round(total_s, 6)
+                job.completed_at_utc = _utc_now_iso()
+                job.stage = "completed"
+                job.status = "completed"
 
         except InterruptedError as exc:
-            job.status = "cancelled"
-            job.stage = "cancelled"
-            job.completed_at_utc = _utc_now_iso()
-            job.execution_time_s = round(time.perf_counter() - t_start, 6)
-            job.error = ErrorDetail(code="simulation_cancelled", message=str(exc))
+            with self._jobs_lock:
+                job.status = "cancelled"
+                job.stage = "cancelled"
+                job.scientifically_validated = False
+                job.validation_status = "fail"
+                job.validation_label = "Not Validated (Execution Cancelled)"
+                job.completed_at_utc = _utc_now_iso()
+                job.execution_time_s = round(time.perf_counter() - t_start, 6)
+                job.error = ErrorDetail(code="simulation_cancelled", message=str(exc))
         except TimeoutError as exc:
-            job.status = "failed"
-            job.stage = "timeout"
-            job.completed_at_utc = _utc_now_iso()
-            job.execution_time_s = round(time.perf_counter() - t_start, 6)
-            job.error = ErrorDetail(code="simulation_timeout", message=str(exc))
+            with self._jobs_lock:
+                job.status = "failed"
+                job.stage = "timeout"
+                job.scientifically_validated = False
+                job.validation_status = "fail"
+                job.validation_label = "Not Validated (Execution Failed)"
+                job.completed_at_utc = _utc_now_iso()
+                job.execution_time_s = round(time.perf_counter() - t_start, 6)
+                job.error = ErrorDetail(code="simulation_timeout", message=str(exc))
         except Exception as exc:
-            job.status = "failed"
-            job.stage = "failed"
-            job.completed_at_utc = _utc_now_iso()
-            job.execution_time_s = round(time.perf_counter() - t_start, 6)
-            job.error = ErrorDetail(code="execution_failed", message=f"{type(exc).__name__}: {exc}")
+            with self._jobs_lock:
+                job.status = "failed"
+                job.stage = "failed"
+                job.scientifically_validated = False
+                job.validation_status = "fail"
+                job.validation_label = "Not Validated (Execution Failed)"
+                job.completed_at_utc = _utc_now_iso()
+                job.execution_time_s = round(time.perf_counter() - t_start, 6)
+                job.error = ErrorDetail(code="execution_failed", message=f"{type(exc).__name__}: {exc}")
         finally:
             job.done_event.set()
 
@@ -809,6 +1124,24 @@ class SimulationManager:
             raise ValueError(f"Unsupported parallel_backend '{parallel_backend}'.")
         return sc.T_ref + sc.Delta_T_ref * run.theta.astype(np.float64).reshape(shape)
 
+    def _classify_reference_quality(
+        self,
+        prob: ProblemSpec,
+        x: np.ndarray,
+        y: np.ndarray | None,
+        t: np.ndarray,
+        ref_method: str,
+        *,
+        is_canonical: bool,
+    ) -> str:
+        if "analytical" in ref_method.lower():
+            return "analytical_exact"
+        nx, nt = int(x.shape[0]), int(t.shape[0])
+        ny = int(y.shape[0]) if y is not None else None
+        if is_canonical and prob.case_id == "Case-2B" and nx == 101 and ny == 101 and nt in (101, 201):
+            return "validated_benchmark_exact"
+        return "coarse_on_grid_cn"
+
     def _solve_reference_grid(
         self,
         prob: ProblemSpec,
@@ -847,122 +1180,338 @@ class SimulationManager:
         return job
 
     def get_status(self, sim_id: str) -> SimulationStatusResponse:
-        job = self._get_job(sim_id)
-        return SimulationStatusResponse(
-            simulation_id=job.simulation_id,
-            status=job.status,  # type: ignore[arg-type]
-            stage=job.stage,
-            created_at_utc=job.created_at_utc,
-            started_at_utc=job.started_at_utc,
-            completed_at_utc=job.completed_at_utc,
-            execution_time_s=job.execution_time_s,
-            error=job.error,
-            is_canonical=job.is_canonical,
-            scientifically_validated=job.scientifically_validated,
-        )
+        with self._jobs_lock:
+            job = self._jobs.get(sim_id)
+            if job is None:
+                raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{sim_id}'.")
+            st = job.status
+            # Read-time lifecycle derivation (B5): incomplete/failed jobs are NEVER validated
+            if st in ("queued", "running"):
+                sci_val = False
+                val_status = "pending"
+                val_label = "Pending Execution Completion"
+            elif st == "cancelled":
+                sci_val = False
+                val_status = "fail"
+                val_label = "Not Validated (Execution Cancelled)"
+            elif st == "failed":
+                sci_val = False
+                val_status = "fail"
+                val_label = "Not Validated (Execution Failed)"
+            else:
+                sci_val = bool(job.scientifically_validated)
+                val_status = job.validation_status
+                val_label = job.validation_label
+            return SimulationStatusResponse(
+                simulation_id=job.simulation_id,
+                status=st,  # type: ignore[arg-type]
+                stage=job.stage,
+                created_at_utc=job.created_at_utc,
+                started_at_utc=job.started_at_utc,
+                completed_at_utc=job.completed_at_utc,
+                execution_time_s=job.execution_time_s,
+                error=job.error,
+                is_canonical=job.is_canonical,
+                scientifically_validated=sci_val,
+                validation_status=val_status,  # type: ignore[arg-type]
+                validation_label=val_label,
+            )
 
     def cancel_simulation(self, sim_id: str) -> SimulationStatusResponse:
-        job = self._get_job(sim_id)
-        job.cancel_event.set()
-        if job.status == "queued" and job.future is not None and job.future.cancel():
-            job.status = "cancelled"
-            job.stage = "cancelled"
-            job.completed_at_utc = _utc_now_iso()
-            job.error = ErrorDetail(code="simulation_cancelled", message="Cancelled before execution.")
-            job.done_event.set()
+        with self._jobs_lock:
+            job = self._jobs.get(sim_id)
+            if job is None:
+                raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{sim_id}'.")
+            job.cancel_event.set()
+            if job.status == "queued" and job.future is not None and job.future.cancel():
+                job.status = "cancelled"
+                job.stage = "cancelled"
+                job.scientifically_validated = False
+                job.validation_status = "fail"
+                job.validation_label = "Not Validated (Execution Cancelled)"
+                job.completed_at_utc = _utc_now_iso()
+                job.error = ErrorDetail(code="simulation_cancelled", message="Cancelled before execution.")
+                job.done_event.set()
         return self.get_status(sim_id)
 
     def get_metadata(self, sim_id: str) -> SimulationMetadataResponse:
-        job = self._get_job(sim_id)
-        if job.status != "completed" or job.metadata is None:
-            raise BackendError(
-                409,
-                "simulation_not_ready",
-                f"Simulation '{sim_id}' has status '{job.status}'; metadata requires 'completed'.",
-            )
-        return job.metadata
+        with self._jobs_lock:
+            job = self._jobs.get(sim_id)
+            if job is None:
+                raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{sim_id}'.")
+            if job.status != "completed" or job.metadata is None:
+                raise BackendError(
+                    409,
+                    "simulation_not_ready",
+                    f"Simulation '{sim_id}' has status '{job.status}'; metadata requires 'completed'.",
+                )
+            return job.metadata
 
     def get_results(
         self,
         sim_id: str,
         t_stride: int = 1,
         spatial_stride: int = 1,
+        auto_downsample: bool = False,
     ) -> SimulationResultsResponse:
         if t_stride < 1 or spatial_stride < 1:
             raise BackendError(422, "invalid_stride", "t_stride and spatial_stride must be >= 1.")
-        job = self._get_job(sim_id)
-        if job.status != "completed" or job.T_field is None or job.metadata is None:
-            raise BackendError(
-                409,
-                "simulation_not_ready",
-                f"Simulation '{sim_id}' has status '{job.status}'; results require 'completed'.",
-            )
-        assert job.x is not None and job.t is not None and job.energy_payload is not None
-        assert job.timing_payload is not None and job.provenance_payload is not None
+        with self._jobs_lock:
+            job = self._jobs.get(sim_id)
+            if job is None:
+                raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{sim_id}'.")
+            if job.status != "completed" or job.T_field is None or job.metadata is None:
+                raise BackendError(
+                    409,
+                    "simulation_not_ready",
+                    f"Simulation '{sim_id}' has status '{job.status}'; results require 'completed'.",
+                )
+            assert job.x is not None and job.t is not None and job.energy_payload is not None
+            assert job.timing_payload is not None and job.provenance_payload is not None
+            snap_meta = job.metadata
+            snap_x, snap_y, snap_t, snap_T = job.x, job.y, job.t, job.T_field
+            snap_energy = job.energy_payload
+            snap_timing = job.timing_payload
+            snap_prov = job.provenance_payload
 
-        t_sl = job.t[::t_stride]
-        x_sl = job.x[::spatial_stride]
-        if job.y is None:
-            T_sl = job.T_field[::t_stride, ::spatial_stride]
+        if auto_downsample and t_stride == 1 and spatial_stride == 1 and snap_T.size > self.settings.max_response_points:
+            t_stride, spatial_stride = compute_auto_strides(
+                int(snap_x.shape[0]),
+                int(snap_y.shape[0]) if snap_y is not None else None,
+                int(snap_t.shape[0]),
+                self.settings.max_response_points,
+            )
+
+        t_sl = snap_t[::t_stride]
+        x_sl = snap_x[::spatial_stride]
+        if snap_y is None:
+            T_sl = snap_T[::t_stride, ::spatial_stride]
             y_list = None
         else:
-            y_sl = job.y[::spatial_stride]
-            T_sl = job.T_field[::t_stride, ::spatial_stride, ::spatial_stride]
+            y_sl = snap_y[::spatial_stride]
+            T_sl = snap_T[::t_stride, ::spatial_stride, ::spatial_stride]
             y_list = [float(v) for v in y_sl]
 
         if T_sl.size > self.settings.max_response_points:
             raise BackendError(
                 422,
                 "response_size_exceeded",
-                f"Result array ({T_sl.size:,} points) exceeds max_response_points={self.settings.max_response_points:,}; pass t_stride or spatial_stride.",
+                f"Result array ({T_sl.size:,} points) exceeds max_response_points={self.settings.max_response_points:,}; pass t_stride or spatial_stride (or auto_downsample=true).",
             )
 
-        is_dimless = job.metadata.material["units"]["k"] == "dimensionless"
+        is_dimless = snap_meta.material["units"]["k"] == "dimensionless"
         temp_u = "dimensionless" if is_dimless else "K"
         return SimulationResultsResponse(
-            simulation_id=job.simulation_id,
+            simulation_id=sim_id,
             status="completed",
-            metadata=job.metadata,
+            metadata=snap_meta,
             coordinates=CoordinatesPayload(
                 x=[float(v) for v in x_sl],
                 y=y_list,
                 t=[float(v) for v in t_sl],
                 units={
-                    "space": job.metadata.geometry["units"],
-                    "time": job.metadata.time_interval["units"],
+                    "space": snap_meta.geometry["units"],
+                    "time": snap_meta.time_interval["units"],
                     "temperature": temp_u,
                 },
             ),
             temperature_field=TemperatureFieldPayload(
                 data=T_sl.tolist(),
                 shape=list(T_sl.shape),
+                original_shape=list(snap_T.shape),
                 t_stride=t_stride,
                 spatial_stride=spatial_stride,
                 downsampled=(t_stride > 1 or spatial_stride > 1),
                 temperature_min=float(np.min(T_sl)),
                 temperature_max=float(np.max(T_sl)),
             ),
-            energy_metrics=job.energy_payload,
-            execution_timing=job.timing_payload,
-            prediction_provenance=job.provenance_payload,
+            energy_metrics=snap_energy,
+            execution_timing=snap_timing,
+            prediction_provenance=snap_prov,
         )
 
+    def _resolve_validated_case2b_reference(
+        self,
+        job: _SimulationJob,
+        prob: ProblemSpec,
+        x: np.ndarray,
+        y: np.ndarray,
+        t: np.ndarray,
+    ) -> tuple[np.ndarray, str, dict[str, Any]]:
+        """Evaluate authoritative Case-2B Crank-Nicolson (101x101, full nt_cn=201, dt=5.0 s) onto (t, x, y).
+
+        For nt > 201 (t[1] < 5.0 s), linear temporal upsampling across the t=0 left-wall step
+        introduces up to 25 K error; therefore solve high-Nt CN directly on (101, 101, nt) and
+        classify it strictly as non-authoritative ('non_authoritative_high_nt_cn').
+        """
+        del job  # Reference cache is shared read-only across SimulationManager (F-L4)
+
+        def _aligned_step(sub: np.ndarray, full: np.ndarray) -> int | None:
+            if sub.shape[0] < 2 or (full.shape[0] - 1) % (sub.shape[0] - 1) != 0:
+                return None
+            step = (full.shape[0] - 1) // (sub.shape[0] - 1)
+            return step if np.allclose(sub, full[::step], atol=1e-9, rtol=1e-9) else None
+
+        req_nt = int(t.shape[0])
+        if req_nt > 201:
+            if req_nt > self.settings.max_time_steps:
+                raise BackendError(
+                    422,
+                    "unsupported_high_nt",
+                    f"Case-2B comparison at nt={req_nt} exceeds max_time_steps={self.settings.max_time_steps} and cannot be reliably interpolated across t=0 wall step.",
+                )
+            with self._validated_2b_lock:
+                cached_hi = self._high_nt_2b_ref_cache.get(req_nt)
+            if cached_hi is None:
+                sol_hi = solve_reference(prob, nx=101, ny=101, nt=req_nt)
+                sol_hi.T.setflags(write=False)
+                with self._validated_2b_lock:
+                    if req_nt not in self._high_nt_2b_ref_cache:
+                        if len(self._high_nt_2b_ref_cache) >= 2:
+                            oldest_nt = next(iter(self._high_nt_2b_ref_cache))
+                            del self._high_nt_2b_ref_cache[oldest_nt]
+                        self._high_nt_2b_ref_cache[req_nt] = (sol_hi.x, sol_hi.y, sol_hi.t, sol_hi.T)
+                    cached_hi = self._high_nt_2b_ref_cache[req_nt]
+            x_h, y_h, t_h, T_h = cached_hi
+            if not np.allclose(t, t_h, atol=1e-9, rtol=1e-9):
+                raise BackendError(
+                    422,
+                    "unsupported_high_nt",
+                    "Requested temporal coordinates do not match uniform high-Nt Crank-Nicolson grid.",
+                )
+            xs = _aligned_step(x, x_h)
+            ys = _aligned_step(y, y_h)
+            if xs is not None and ys is not None:
+                T_out = T_h[:, ::xs, ::ys]
+                interpolated = not (xs == 1 and ys == 1)
+                interp_method = "exact_time_high_nt_cn" if not interpolated else "exact_time_spatial_subgrid_high_nt_cn"
+            else:
+                rgi_xy = RegularGridInterpolator((x_h, y_h), np.moveaxis(T_h, 0, -1), method="linear", bounds_error=True)
+                Xg2, Yg2 = np.meshgrid(x, y, indexing="ij")
+                pts2 = np.column_stack([Xg2.reshape(-1), Yg2.reshape(-1)])
+                T_out = np.moveaxis(rgi_xy(pts2).reshape((x.shape[0], y.shape[0], req_nt)), -1, 0)
+                interpolated = True
+                interp_method = "exact_time_spatial_linear_high_nt_cn"
+
+            ref_cfg_hi: dict[str, Any] = {
+                "nx": int(x.shape[0]),
+                "ny": int(y.shape[0]),
+                "nt": req_nt,
+                "dx": float(x[1] - x[0]),
+                "dy": float(y[1] - y[0]),
+                "dt": float(t[1] - t[0]),
+                "ref_solve_nx": 101,
+                "ref_solve_ny": 101,
+                "ref_solve_nt": req_nt,
+                "ref_solve_dt": float(t_h[1] - t_h[0]),
+                "rannacher_startup": True,
+                "interpolated_to_request_grid": interpolated,
+                "interpolation_method": interp_method,
+                "reference_kind": "non_authoritative_high_nt_cn",
+            }
+            return (
+                T_out,
+                f"2D Sparse Crank-Nicolson (splu, Non-Authoritative High-Nt 101x101x{req_nt})",
+                ref_cfg_hi,
+            )
+
+        with self._validated_2b_lock:
+            if self._validated_2b_ref_cache is None:
+                sol = solve_reference(prob, nx=101, ny=101, nt=201)
+                sol.T.setflags(write=False)
+                self._validated_2b_ref_cache = (sol.x, sol.y, sol.t, sol.T)
+            x_v, y_v, t_v, T_v = self._validated_2b_ref_cache
+
+        ts = _aligned_step(t, t_v)
+        xs = _aligned_step(x, x_v)
+        ys = _aligned_step(y, y_v)
+        if ts is not None and xs is not None and ys is not None:
+            T_out = T_v[::ts, ::xs, ::ys]
+            is_exact_canonical_101 = (
+                x.shape[0] == 101 and y.shape[0] == 101 and t.shape[0] == 101 and ts == 2 and xs == 1 and ys == 1
+            )
+            if is_exact_canonical_101 or (ts == 1 and xs == 1 and ys == 1):
+                interpolated = False
+                interp_method = "exact_identity"
+                q_kind = "validated_benchmark_exact"
+            else:
+                interpolated = True
+                interp_method = "exact_aligned_subgrid"
+                q_kind = "validated_benchmark_subgrid"
+        else:
+            # Verify no interior post-step point t[1] falls strictly before t_v[1]=5.0s across wall discontinuity
+            if float(t[1]) < float(t_v[1]) - 1e-9:
+                raise BackendError(
+                    422,
+                    "unsupported_high_nt",
+                    "Requested temporal grid samples inside the t=(0, 5.0)s wall-step startup interval.",
+                )
+            rgi = RegularGridInterpolator((t_v, x_v, y_v), T_v, method="linear", bounds_error=True)
+            Tg, Xg, Yg = np.meshgrid(t, x, y, indexing="ij")
+            pts = np.column_stack([Tg.reshape(-1), Xg.reshape(-1), Yg.reshape(-1)])
+            T_out = rgi(pts).reshape((t.shape[0], x.shape[0], y.shape[0]))
+            interpolated = True
+            interp_method = "RegularGridInterpolator(linear)"
+            q_kind = "validated_benchmark_interpolated"
+
+        ref_cfg: dict[str, Any] = {
+            "nx": int(x.shape[0]),
+            "ny": int(y.shape[0]),
+            "nt": int(t.shape[0]),
+            "dx": float(x[1] - x[0]),
+            "dy": float(y[1] - y[0]),
+            "dt": float(t[1] - t[0]),
+            "ref_solve_nx": 101,
+            "ref_solve_ny": 101,
+            "ref_solve_nt": 201,
+            "ref_solve_dt": 5.0,
+            "rannacher_startup": True,
+            "interpolated_to_request_grid": interpolated,
+            "interpolation_method": interp_method,
+            "reference_kind": q_kind,
+        }
+        return T_out, "2D Sparse Crank-Nicolson (splu, Validated 101x101x201 Methodology)", ref_cfg
+
     def compare_with_reference(self, sim_id: str, req: CompareRequest) -> CompareResponse:
-        job = self._get_job(sim_id)
-        if job.status != "completed" or job.T_field is None or job.problem is None:
+        if req.expected_simulation_id is not None and req.expected_simulation_id != sim_id:
             raise BackendError(
                 409,
-                "simulation_not_ready",
-                f"Simulation '{sim_id}' has status '{job.status}'; comparison requires 'completed'.",
+                "simulation_id_mismatch",
+                f"Comparison payload simulation_id '{req.expected_simulation_id}' does not match path '{sim_id}'.",
             )
-        assert job.x is not None and job.t is not None and job.metadata is not None
-        assert job.max_energy_imbalance is not None and job.delta_u_final_J is not None and job.e_scale_J is not None
-        assert job.provenance_payload is not None
+        with self._jobs_lock:
+            job = self._jobs.get(sim_id)
+            if job is None:
+                raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{sim_id}'.")
+            if job.status != "completed" or job.T_field is None or job.problem is None:
+                raise BackendError(
+                    409,
+                    "simulation_not_ready",
+                    f"Simulation '{sim_id}' has status '{job.status}'; comparison requires 'completed'.",
+                )
+            assert job.x is not None and job.t is not None and job.metadata is not None
+            assert job.max_energy_imbalance is not None and job.delta_u_final_J is not None and job.e_scale_J is not None
+            assert job.provenance_payload is not None
+            prob = job.problem
+            x, y, t = job.x, job.y, job.t
+            T_field = job.T_field
+            snap_meta = job.metadata
+            snap_is_canonical = job.is_canonical
+            snap_max_imb = job.max_energy_imbalance
+            snap_du_final = job.delta_u_final_J
+            snap_escale = job.e_scale_J
+            snap_canon_ref = job.canonical_metrics_ref
+            snap_ev_err = job.evidence_error_ref
+            snap_exec_mode = job.exec_mode_resolved
+            snap_ref_quality_kind = job.reference_quality_kind
+            snap_live_ic = job.live_ic_l_inf
+            snap_live_pde = job.live_pde_residual
+            snap_live_bc = job.live_bc_residual
+            snap_prov = job.provenance_payload
+            snap_status = job.status
 
-        prob = job.problem
-        x, y, t = job.x, job.y, job.t
         if req.reference_solver == "analytical" and (
-            not job.is_canonical or prob.case_id not in ("Case-0", "Case-1A", "Case-1B", "Case-1C", "Case-2A")
+            not snap_is_canonical or prob.case_id not in ("Case-0", "Case-1A", "Case-1B", "Case-1C", "Case-2A")
         ):
             raise BackendError(
                 422,
@@ -970,45 +1519,260 @@ class SimulationManager:
                 "Analytical reference comparison is unavailable for this configuration; use 'crank_nicolson' or 'auto'.",
             )
 
-        T_ref, ref_method = self._solve_reference_grid(prob, x, y, t, req.reference_solver)
+        is_dimless = snap_meta.material["units"]["k"] == "dimensionless"
+        temp_u = "dimensionless" if is_dimless else "K"
         sc = prob.compute_scaling()
-        metrics = compute_error_metrics(job.T_field, T_ref, t_base=sc.T_base)
+        coarse_cmp: CoarseReferenceComparison | None = None
+
+        if prob.case_id == "Case-2B" and snap_is_canonical and req.reference_solver in ("auto", "crank_nicolson"):
+            assert y is not None
+            T_ref, ref_method, ref_cfg = self._resolve_validated_case2b_reference(job, prob, x, y, t)
+            ref_quality_kind = str(ref_cfg["reference_kind"])
+            metrics = compute_error_metrics(T_field, T_ref, t_base=sc.T_base)
+            # If requested grid is coarser than validated (101x101x101), also report on-grid CN separately
+            if x.shape[0] != 101 or y.shape[0] != 101 or t.shape[0] != 101:
+                T_coarse, c_method = self._solve_reference_grid(prob, x, y, t, req.reference_solver)
+                c_metrics = compute_error_metrics(T_field, T_coarse, t_base=sc.T_base)
+                coarse_cmp = CoarseReferenceComparison(
+                    label="Coarse On-Grid Crank-Nicolson (includes coarse CN discretization error — not the validated benchmark)",
+                    reference_method=c_method,
+                    reference_config={
+                        "nx": int(x.shape[0]),
+                        "ny": int(y.shape[0]),
+                        "nt": int(t.shape[0]),
+                        "dt": float(t[1] - t[0]),
+                        "rannacher_startup": True,
+                    },
+                    metrics=ReferenceComparisonMetrics(
+                        relative_l2_delta_t=float(c_metrics.relative_l2_delta_t),
+                        relative_l2_abs=float(c_metrics.relative_l2_abs),
+                        mae=float(c_metrics.mae),
+                        rmse=float(c_metrics.rmse),
+                        l_inf=float(c_metrics.l_inf),
+                        units=temp_u,
+                    ),
+                    discretization_gap_rel_l2=float(c_metrics.relative_l2_delta_t - metrics.relative_l2_delta_t),
+                )
+        else:
+            T_ref, ref_method = self._solve_reference_grid(prob, x, y, t, req.reference_solver)
+            ref_quality_kind = self._classify_reference_quality(
+                prob, x, y, t, ref_method, is_canonical=snap_is_canonical
+            )
+            metrics = compute_error_metrics(T_field, T_ref, t_base=sc.T_base)
+            ref_cfg = {
+                "nx": int(x.shape[0]),
+                "ny": int(y.shape[0]) if y is not None else None,
+                "nt": int(t.shape[0]),
+                "dx": float(x[1] - x[0]),
+                "dy": float(y[1] - y[0]) if y is not None else None,
+                "dt": float(t[1] - t[0]),
+                "ref_solve_nx": int(x.shape[0]),
+                "ref_solve_ny": int(y.shape[0]) if y is not None else None,
+                "ref_solve_nt": int(t.shape[0]),
+                "ref_solve_dt": float(t[1] - t[0]),
+                "rannacher_startup": bool(prob.is_step_discontinuous and "Crank-Nicolson" in ref_method),
+                "interpolated_to_request_grid": False,
+                "interpolation_method": "exact_on_grid",
+                "reference_kind": ref_quality_kind,
+            }
 
         ref_full_eb = audit_energy_conservation(prob, x, t, T_ref, y=y)
         start_idx, _win_note = _energy_window_start(prob, t)
         ref_eb = audit_energy_conservation(prob, x, t[start_idx:], T_ref[start_idx:], y=y) if start_idx > 0 else ref_full_eb
 
         du_ref_final = float(ref_full_eb.delta_U[-1])
-        if abs(du_ref_final) > 1e-9 * job.e_scale_J:
-            du_rel_diff: float | None = abs(job.delta_u_final_J - du_ref_final) / abs(du_ref_final)
+        if abs(du_ref_final) > 1e-9 * snap_escale:
+            du_rel_diff: float | None = abs(snap_du_final - du_ref_final) / abs(du_ref_final)
         else:
             du_rel_diff = None  # Inapplicable when reference net Delta U ~ 0 (e.g. Case-1B adiabatic)
+        pinn_full_eb = audit_energy_conservation(prob, x, t, T_field, y=y)
+        du_mask = np.abs(ref_full_eb.delta_U) > 0.01 * ref_full_eb.E_scale
+        du_max_rel_diff: float | None = (
+            float(np.max(np.abs(pinn_full_eb.delta_U[du_mask] - ref_full_eb.delta_U[du_mask]) / np.abs(ref_full_eb.delta_U[du_mask])))
+            if du_mask.any()
+            else None
+        )
 
         limitations: list[str] = []
-        if not job.is_canonical:
+        if not snap_is_canonical:
             limitations.append("Custom configuration: reference comparison measures numerical parity on the selected grid only; canonical acceptance gates do not apply.")
         if prob.is_step_discontinuous:
             limitations.append("Step-discontinuous boundary data: energy imbalance comparison uses post-step window t > 0 to exclude t^{-1/2} startup singularity quadrature artifact (ADR-020).")
-        if not job.provenance_payload.is_prediction:
+        if ref_cfg.get("interpolated_to_request_grid"):
+            limitations.append(
+                f"Validated 101x101x201 Crank-Nicolson reference was mapped onto request grid {x.shape[0]}x{y.shape[0]}x{t.shape[0]} via {ref_cfg['interpolation_method']}; see coarse_reference_comparison for on-grid CN sensitivity."
+            )
+        if ref_quality_kind == "coarse_on_grid_cn":
+            limitations.append(
+                f"Coarse/on-grid Crank-Nicolson reference ({x.shape[0]}x{f'{y.shape[0]}x' if y is not None else ''}{t.shape[0]}, dt={float(t[1] - t[0]):.2f}s) includes discretization error and is NOT the validated canonical benchmark."
+            )
+        elif ref_quality_kind in ("non_authoritative_high_nt_cn", "unsupported_high_nt"):
+            limitations.append(
+                f"High-Nt comparison ({x.shape[0]}x{f'{y.shape[0]}x' if y is not None else ''}{t.shape[0]}, dt={float(t[1] - t[0]):.2f}s) exceeds canonical 101x101x201 (dt=5.0s) validated methodology; solved CN directly at requested nt to avoid up to 25 K wall-step temporal interpolation error, and verdict is non-authoritative."
+            )
+        if not snap_prov.is_prediction:
             limitations.append("Primary simulation itself was produced by a reference solver rather than a neural network prediction.")
         if du_rel_diff is None:
             limitations.append("delta_u_rel_diff_at_final is null because net stored-energy change of the reference is ~0 (adiabatic redistribution).")
 
-        is_dimless = job.metadata.material["units"]["k"] == "dimensionless"
-        temp_u = "dimensionless" if is_dimless else "K"
-        abs_err = np.abs(job.T_field - T_ref)
-        ref_cfg = {
-            "nx": int(x.shape[0]),
-            "ny": int(y.shape[0]) if y is not None else None,
-            "nt": int(t.shape[0]),
-            "dx": float(x[1] - x[0]),
-            "dy": float(y[1] - y[0]) if y is not None else None,
-            "dt": float(t[1] - t[0]),
-            "rannacher_startup": bool(prob.is_step_discontinuous and "Crank-Nicolson" in ref_method),
+        # Historical canonical baseline artifact (distinct from live comparison!)
+        canon_baseline: CanonicalValidationBaseline | None = None
+        if snap_is_canonical and isinstance(snap_canon_ref, dict):
+            cm_ref = snap_canon_ref
+            val_grid_spec = CANONICAL_VALIDATED_RESOLUTIONS.get(prob.case_id)
+            if val_grid_spec:
+                ny_val = val_grid_spec["ny"]
+                ny_part = f"{ny_val}x" if ny_val else ""
+                grid_lbl = f"{val_grid_spec['nx']}x{ny_part}{val_grid_spec['nt']}" + (
+                    " (CN nt=201)" if prob.case_id == "Case-2B" else ""
+                )
+            else:
+                grid_lbl = "canonical"
+            canon_baseline = CanonicalValidationBaseline(
+                label=f"Historical Canonical Artifact ({prob.case_id}/metrics.json)",
+                source=str(cm_ref.get("reference_source", "metrics.json")),
+                checkpoint_sha256=(snap_meta.checkpoint_identity or {}).get("checkpoint_sha256"),
+                validated_grid=grid_lbl,
+                relative_l2_delta_t=float(cm_ref["relative_l2_delta_t"]) if isinstance(cm_ref.get("relative_l2_delta_t"), (int, float)) and not isinstance(cm_ref.get("relative_l2_delta_t"), bool) else None,
+                l_inf=float(cm_ref["l_inf"]) if isinstance(cm_ref.get("l_inf"), (int, float)) and not isinstance(cm_ref.get("l_inf"), bool) else None,
+                converged_eps_e_nt401=(
+                    float(cm_ref["energy_convergence"]["gated_value"])
+                    if isinstance(cm_ref.get("energy_convergence"), dict)
+                    and isinstance(cm_ref["energy_convergence"].get("gated_value"), (int, float))
+                    and not isinstance(cm_ref["energy_convergence"].get("gated_value"), bool)
+                    else None
+                ),
+                heldout_pde_residual=(
+                    float(cm_ref["heldout_residuals"]["pde"])
+                    if isinstance(cm_ref.get("heldout_residuals"), dict)
+                    and isinstance(cm_ref["heldout_residuals"].get("pde"), (int, float))
+                    and not isinstance(cm_ref["heldout_residuals"].get("pde"), bool)
+                    else None
+                ),
+                delta_u_vs_ref_max_rel=(
+                    float(cm_ref["delta_u_vs_ref_max_rel"])
+                    if isinstance(cm_ref.get("delta_u_vs_ref_max_rel"), (int, float))
+                    and not isinstance(cm_ref.get("delta_u_vs_ref_max_rel"), bool)
+                    else None
+                ),
+            )
+
+        primary_ref_kind = snap_ref_quality_kind if snap_exec_mode == "reference" else ref_quality_kind
+        updated_assess, compare_sci_ok = build_validation_assessment(
+            case_id=prob.case_id,
+            is_canonical=snap_is_canonical,
+            exec_mode=snap_exec_mode,
+            execution_status=snap_status,
+            nx=int(x.shape[0]),
+            ny=int(y.shape[0]) if y is not None else None,
+            nt=int(t.shape[0]),
+            temp_unit=temp_u,
+            canonical_metrics=snap_canon_ref,
+            live_ic_l_inf=snap_live_ic,
+            live_eps_e=snap_max_imb,
+            live_pde_residual=snap_live_pde,
+            live_bc_residual=snap_live_bc,
+            live_compare_rel_l2=float(metrics.relative_l2_delta_t),
+            live_compare_is_coarse=(ref_quality_kind == "coarse_on_grid_cn"),
+            live_du_rel_diff=du_max_rel_diff,
+            evidence_error=snap_ev_err,
+            reference_quality_kind=primary_ref_kind,
+            comparison_reference_quality_kind=ref_quality_kind,
+        )
+
+        # Atomic monotonic write-back (B4, Blocker 1/2/3/5)
+        is_authoritative_ref = ref_quality_kind in AUTHORITATIVE_REFERENCE_KINDS
+        with self._jobs_lock:
+            if job.status == "completed" and job.metadata is not None:
+                if job.validation_status == "fail":
+                    pass  # Sticky fail from ANY source cannot be upgraded by /compare
+                elif is_authoritative_ref:
+                    target_status = updated_assess.overall_status
+                    target_label = updated_assess.overall_label
+                    target_sci_ok = compare_sci_ok
+                    # Never allow comparison write-back to erase primary coarse-grid label/caveat (F-M1)
+                    if snap_exec_mode == "reference" and job.reference_quality_kind == "coarse_on_grid_cn":
+                        target_label = job.validation_label
+                        target_sci_ok = False
+                    if target_status != "fail":
+                        if job.validation_status == "insufficient_evidence":
+                            target_status = "insufficient_evidence"
+                            target_label = job.validation_label
+                            target_sci_ok = False
+                        elif job.validation_status == "pass_with_limitations" and target_status == "pass":
+                            target_status = "pass_with_limitations"
+                            target_label = job.validation_label
+                            target_sci_ok = True
+                    new_assess = updated_assess.model_copy(
+                        update={
+                            "overall_status": target_status,
+                            "overall_label": target_label,
+                        }
+                    )
+                    job.validation_status = target_status
+                    job.validation_label = target_label
+                    job.scientifically_validated = target_sci_ok
+                    job.metadata = job.metadata.model_copy(
+                        update={
+                            "scientifically_validated": target_sci_ok,
+                            "validation_disclaimer": target_label,
+                            "validation_assessment": new_assess,
+                        }
+                    )
+                # Non-authoritative / coarse CN / high-Nt comparisons never overwrite stored job verdict
+            stored_val_status = job.validation_status
+            stored_val_label = job.validation_label
+            stored_sci_ok = bool(job.scientifically_validated)
+            meta_for_prov = job.metadata or snap_meta
+            stored_val_assess = meta_for_prov.validation_assessment
+
+        abs_err = np.abs(T_field - T_ref)
+        ref_out: list[Any] | None = None
+        err_out: list[Any] | None = None
+        fields_ds = False
+        fields_shape: list[int] | None = None
+        if req.include_fields:
+            ts, ss = req.t_stride, req.spatial_stride
+            if req.auto_downsample and ts == 1 and ss == 1 and T_ref.size > self.settings.max_response_points:
+                ts, ss = compute_auto_strides(
+                    int(x.shape[0]), int(y.shape[0]) if y is not None else None, int(t.shape[0]), self.settings.max_response_points
+                )
+            T_ref_sl = T_ref[::ts, ::ss] if y is None else T_ref[::ts, ::ss, ::ss]
+            err_sl = abs_err[::ts, ::ss] if y is None else abs_err[::ts, ::ss, ::ss]
+            if T_ref_sl.size > self.settings.max_response_points:
+                raise BackendError(
+                    422,
+                    "response_size_exceeded",
+                    f"Comparison field array ({T_ref_sl.size:,} points) exceeds max_response_points={self.settings.max_response_points:,}; pass strides or auto_downsample=true.",
+                )
+            ref_out = T_ref_sl.tolist()
+            err_out = err_sl.tolist()
+            fields_ds = ts > 1 or ss > 1
+            fields_shape = list(T_ref_sl.shape)
+
+        provenance_block: dict[str, Any] = {
+            "case_id": meta_for_prov.case_id,
+            "is_canonical": meta_for_prov.is_canonical,
+            "is_canonical_resolution": meta_for_prov.is_canonical_resolution,
+            "execution_mode": meta_for_prov.execution_mode,
+            "model_type": meta_for_prov.model_type,
+            "checkpoint_identity": meta_for_prov.checkpoint_identity,
+            "reference_solver": ref_method,
+            "reference_quality_kind": ref_quality_kind,
+            "reference_config": ref_cfg,
+            "resolution": meta_for_prov.resolution,
+            "material": meta_for_prov.material,
+            "geometry": meta_for_prov.geometry,
+            "initial_conditions": meta_for_prov.initial_conditions,
+            "boundary_conditions": meta_for_prov.boundary_conditions,
+            "metric_definitions": meta_for_prov.metric_definitions,
+            "numerical_tolerances": meta_for_prov.numerical_tolerances,
+            "allow_tf32": meta_for_prov.allow_tf32,
         }
+
         return CompareResponse(
             simulation_id=sim_id,
-            primary_source=job.provenance_payload.source_label,
+            primary_source=snap_prov.source_label,
             reference_method=ref_method,
             reference_config=ref_cfg,
             metrics=ReferenceComparisonMetrics(
@@ -1020,15 +1784,25 @@ class SimulationManager:
                 units=temp_u,
             ),
             energy_comparison=EnergyComparisonPayload(
-                primary_max_imbalance=job.max_energy_imbalance,
+                primary_max_imbalance=snap_max_imb,
                 reference_max_imbalance=float(ref_eb.max_imbalance),
-                delta_u_final_primary_J=job.delta_u_final_J,
+                delta_u_final_primary_J=snap_du_final,
                 delta_u_final_reference_J=du_ref_final,
                 delta_u_rel_diff_at_final=du_rel_diff,
             ),
             rmse_vs_time=[float(v) for v in metrics.rmse_vs_time],
             l_inf_vs_time=[float(v) for v in metrics.l_inf_vs_time],
-            reference_temperature_field=T_ref.tolist() if req.include_fields else None,
-            abs_error_field=abs_err.tolist() if req.include_fields else None,
+            reference_temperature_field=ref_out,
+            abs_error_field=err_out,
+            fields_downsampled=fields_ds,
+            fields_shape=fields_shape,
+            coarse_reference_comparison=coarse_cmp,
+            canonical_validation_baseline=canon_baseline,
+            provenance=provenance_block,
+            validation_assessment=updated_assess,
+            job_validation_status=stored_val_status,  # type: ignore[arg-type]
+            job_validation_label=stored_val_label,
+            job_scientifically_validated=stored_sci_ok,
+            job_validation_assessment=stored_val_assess,
             limitations=limitations,
         )

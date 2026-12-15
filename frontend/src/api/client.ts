@@ -41,6 +41,9 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
       },
     });
   } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new ApiClientError(0, "request_aborted", "Request aborted.");
+    }
     throw new ApiClientError(
       0,
       "network_unreachable",
@@ -114,21 +117,28 @@ export const apiClient = {
 
   getSimulationResults(
     simulationId: string,
-    opts?: { tStride?: number; spatialStride?: number },
+    opts?: { tStride?: number; spatialStride?: number; autoDownsample?: boolean; signal?: AbortSignal },
   ): Promise<SimulationResultsResponse> {
     const params = new URLSearchParams();
     if (opts?.tStride && opts.tStride > 1) params.set("t_stride", String(opts.tStride));
     if (opts?.spatialStride && opts.spatialStride > 1) params.set("spatial_stride", String(opts.spatialStride));
+    if (opts?.autoDownsample) params.set("auto_downsample", "true");
     const q = params.toString();
     return requestJson<SimulationResultsResponse>(
       `/api/simulations/${encodeURIComponent(simulationId)}/results${q ? `?${q}` : ""}`,
+      opts?.signal ? { signal: opts.signal } : undefined,
     );
   },
 
-  compareWithReference(simulationId: string, payload: CompareRequest): Promise<CompareResponse> {
+  compareWithReference(
+    simulationId: string,
+    payload: CompareRequest,
+    opts?: { signal?: AbortSignal },
+  ): Promise<CompareResponse> {
     return requestJson<CompareResponse>(`/api/simulations/${encodeURIComponent(simulationId)}/compare`, {
       method: "POST",
       body: JSON.stringify(payload),
+      signal: opts?.signal,
     });
   },
 };

@@ -137,6 +137,8 @@ def test_frontend_real_backend_e2e_and_visual_qa() -> None:
             browser_metrics["overview_load_s"] = round(time.perf_counter() - t_nav0, 3)
             for cid in ("Case-0", "Case-1A", "Case-1B", "Case-1C", "Case-2A", "Case-2B"):
                 page.get_by_role("heading", name=cid, exact=True).wait_for(timeout=5000)
+            page.get_by_text("StepLiftedHeatPINN (Caveats)", exact=True).wait_for(timeout=5000)
+            page.get_by_text("HeatPINN (Caveats)", exact=True).wait_for(timeout=5000)
             page.screenshot(path=str(shot_dir / "01_overview_desktop.png"), full_page=True)
 
             # 2. Accessibility / Keyboard focus check on main nav tabs
@@ -160,7 +162,11 @@ def test_frontend_real_backend_e2e_and_visual_qa() -> None:
             t_run0 = time.perf_counter()
             page.get_by_role("button", name="Run Simulation").click()
             page.get_by_test_id("primary-temperature-plot").wait_for(timeout=30000)
-            page.get_by_text("Canonical Validated").wait_for(timeout=5000)
+            badge = page.get_by_test_id("overall-validation-badge")
+            badge.wait_for(timeout=5000)
+            assert "Canonical Gates Passed (With Disclosed Limitations)" in badge.inner_text()
+            assert page.get_by_text("Canonical Validated", exact=True).count() == 0
+            page.get_by_test_id("validation-assessment-panel").wait_for(timeout=5000)
             page.locator('[data-testid="primary-temperature-plot"] .plot-container').wait_for(timeout=5000)
             browser_metrics["case2b_e2e_render_s"] = round(time.perf_counter() - t_run0, 3)
             page.screenshot(path=str(shot_dir / "03_results_heatmap_case2b_desktop.png"), full_page=True)
@@ -192,6 +198,8 @@ def test_frontend_real_backend_e2e_and_visual_qa() -> None:
             page.get_by_role("button", name="Run Reference Comparison").click()
             page.get_by_test_id("compare-error-heatmap").wait_for(timeout=30000)
             page.get_by_text("Relative L2 (Delta T)").wait_for(timeout=5000)
+            page.get_by_test_id("coarse-vs-validated-panel").wait_for(timeout=5000)
+            page.get_by_test_id("canonical-baseline-panel").wait_for(timeout=5000)
             browser_metrics["case2b_compare_render_s"] = round(time.perf_counter() - t_cmp0, 3)
             page.screenshot(path=str(shot_dir / "05_pinn_vs_reference_desktop.png"), full_page=True)
 
@@ -199,6 +207,26 @@ def test_frontend_real_backend_e2e_and_visual_qa() -> None:
             page.get_by_role("tab", name="Metadata & Export").click()
             page.get_by_text("step_lifted").wait_for(timeout=5000)
             page.get_by_text("67861bf81e55").wait_for(timeout=5000)
+            page.get_by_text("Evaluation Metric Definitions").wait_for(timeout=5000)
+            with page.expect_download() as dl_info:
+                page.get_by_role("button", name="Export Full JSON").click()
+            dl_path = dl_info.value.path()
+            import json as _json
+            with open(dl_path, encoding="utf-8") as _fh:
+                exported = _json.load(_fh)
+            assert exported["provenance"]["checkpoint_identity"]["checkpoint_sha256"].startswith("67861bf81e55")
+            assert exported["validation_assessment"]["overall_status"] == "pass_with_limitations"
+            assert exported["comparison"]["coarse_reference_comparison"] is not None
+            with page.expect_download() as csv_dl_info:
+                page.locator("button", has_text="Export Frame").click()
+            csv_text = open(csv_dl_info.value.path(), encoding="utf-8").read()
+            csv_lines = [ln for ln in csv_text.splitlines() if ln.strip()]
+            assert "is_canonical=true" in csv_lines[0]
+            assert "validation_status=pass_with_limitations" in csv_lines[1]
+            assert "downsampled=false, t_stride=1, spatial_stride=1, original_grid=51x51x21, exported_grid=51x51x21" in csv_lines[2]
+            assert "far_boundary_dropped_x=false, far_boundary_dropped_y=false" in csv_lines[2]
+            assert csv_lines[3] == "x_m,y_m,T_K"
+            assert len(csv_lines) == 4 + 51 * 51
 
             # 9. Workflow D: Custom Copper + Gaussian + Reference simulation -> Unvalidated results
             page.get_by_role("button", name="Simulation Workspace").click()
@@ -220,7 +248,7 @@ def test_frontend_real_backend_e2e_and_visual_qa() -> None:
             page.get_by_role("button", name="Run Simulation").click()
             page.get_by_test_id("primary-temperature-plot").wait_for(timeout=30000)
             page.get_by_text("Unvalidated Custom / On-Demand").wait_for(timeout=5000)
-            page.get_by_text("Reference Solver").wait_for(timeout=5000)
+            page.get_by_text("Reference Solver (2D Sparse Crank-Nicolson (splu))").wait_for(timeout=5000)
             browser_metrics["custom_copper_render_s"] = round(time.perf_counter() - t_cust0, 3)
             page.screenshot(path=str(shot_dir / "07_custom_results_desktop.png"), full_page=True)
 
@@ -244,6 +272,11 @@ def test_frontend_real_backend_e2e_and_visual_qa() -> None:
                 raise
             assert "cancelled" in term_badge.inner_text().lower()
             page.screenshot(path=str(shot_dir / "08_cancelled_job_desktop.png"), full_page=True)
+            page.get_by_role("button", name="Overview").click()
+            page.get_by_text("Validated (Caveats)").wait_for(timeout=5000)
+            page.get_by_text("Custom / Unvalidated").wait_for(timeout=5000)
+            page.get_by_text("Cancelled (Not Validated)").wait_for(timeout=5000)
+            assert page.get_by_text("Canonical Validated", exact=True).count() == 0
 
             # 11. Responsive Tablet (768x1024) & Mobile (390x844) layout checks (zero horizontal overflow)
             page.set_viewport_size({"width": 768, "height": 1024})

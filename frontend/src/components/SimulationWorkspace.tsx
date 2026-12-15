@@ -180,6 +180,7 @@ export function SimulationWorkspace({
   const hUnit = isDimless ? "dimensionless" : "W/(m^2*K)";
 
   const maxPts = systemInfo?.resource_limits.max_total_grid_points ?? 250_000;
+  const maxCanon2D = systemInfo?.resource_limits.max_canonical_2d_grid_points ?? 1_030_301;
   const maxSpatial = systemInfo?.resource_limits.max_spatial_dim ?? 401;
   const maxTime = systemInfo?.resource_limits.max_time_steps ?? 401;
   const maxAdam = systemInfo?.resource_limits.max_train_adam_steps ?? 2000;
@@ -191,6 +192,16 @@ export function SimulationWorkspace({
     Number.isFinite(nxVal) && Number.isFinite(ntVal) && (dim === 1 || Number.isFinite(nyVal))
       ? ntVal * nxVal * (dim === 2 ? nyVal : 1)
       : NaN;
+
+  const canonical2DAdmissible =
+    !customMode &&
+    dim === 2 &&
+    (executionMode === "pinn_pretrained" || executionMode === "pinn" || executionMode === "reference") &&
+    nxVal <= 101 &&
+    nyVal <= 101 &&
+    ntVal <= 101 &&
+    maxPts >= 250_000;
+  const effectiveBudgetPts = canonical2DAdmissible ? maxCanon2D : maxPts;
 
   const alphaComputed = useMemo(() => {
     const k = Number(kStr);
@@ -211,8 +222,10 @@ export function SimulationWorkspace({
     if (!Number.isInteger(ntVal) || ntVal < 3 || ntVal % 2 === 0 || ntVal > maxTime) {
       errs.push(`nt must be an odd integer in [3, ${maxTime}].`);
     }
-    if (Number.isFinite(totalGridPts) && totalGridPts > maxPts) {
-      errs.push(`Total grid points (${totalGridPts.toLocaleString()}) exceeds limit (${maxPts.toLocaleString()}).`);
+    if (Number.isFinite(totalGridPts) && totalGridPts > effectiveBudgetPts) {
+      errs.push(
+        `Total grid points (${totalGridPts.toLocaleString()}) exceeds ${canonical2DAdmissible ? "canonical 2D" : "custom/general"} limit (${effectiveBudgetPts.toLocaleString()}).`,
+      );
     }
 
     if (customMode) {
@@ -263,6 +276,8 @@ export function SimulationWorkspace({
     maxSpatial,
     maxTime,
     totalGridPts,
+    effectiveBudgetPts,
+    canonical2DAdmissible,
     maxPts,
     customMode,
     executionMode,
@@ -628,7 +643,25 @@ export function SimulationWorkspace({
           <div className="border-t border-slate-800 pt-3">
             <div className="mb-2 flex items-center justify-between text-xs text-slate-300">
               <span>Discretization &amp; Time Horizon</span>
-              <ParamTooltip text="Odd grid sizes >= 3 are required by composite Simpson First-Law energy quadrature." />
+              <div className="flex items-center gap-2">
+                {!customMode && caseDetail?.validated_resolution && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const vr = caseDetail.validated_resolution!;
+                      setNxStr(String(vr.nx));
+                      if (vr.ny !== null) setNyStr(String(vr.ny));
+                      setNtStr(String(vr.nt));
+                    }}
+                    className="rounded border border-cyan-500/40 bg-cyan-500/10 px-2 py-0.5 text-[10px] font-medium text-cyan-200 hover:bg-cyan-500/20"
+                  >
+                    Use Validated Grid ({caseDetail.validated_resolution.nx}
+                    {caseDetail.validated_resolution.ny ? `x${caseDetail.validated_resolution.ny}` : ""}x
+                    {caseDetail.validated_resolution.nt})
+                  </button>
+                )}
+                <ParamTooltip text="Odd grid sizes >= 3 are required by composite Simpson First-Law energy quadrature." />
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -695,10 +728,13 @@ export function SimulationWorkspace({
             </div>
             <div className="mono-num mt-2 text-[11px] text-slate-400">
               Evaluation budget:{" "}
-              <span className={totalGridPts > maxPts ? "text-rose-400" : "text-cyan-300"}>
+              <span className={totalGridPts > effectiveBudgetPts ? "text-rose-400" : "text-cyan-300"}>
                 {Number.isFinite(totalGridPts) ? totalGridPts.toLocaleString() : "—"}
               </span>{" "}
-              / {maxPts.toLocaleString()} pts
+              / {effectiveBudgetPts.toLocaleString()} pts
+              {canonical2DAdmissible && totalGridPts > maxPts && (
+                <span className="ml-1.5 text-cyan-300">(canonical 2D validated grid allowance)</span>
+              )}
             </div>
           </div>
         </section>

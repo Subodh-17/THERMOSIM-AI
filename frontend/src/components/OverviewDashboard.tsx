@@ -1,5 +1,155 @@
-import { ArrowRight, CheckCircle2, Cpu, Database, FlaskConical, PlayCircle, Server, ShieldCheck } from "lucide-react";
-import type { CaseSummaryResponse, HealthResponse, RecentRunSummary, SystemInfoResponse } from "../types/api";
+import { ArrowRight, CheckCircle2, Cpu, Database, FlaskConical, PlayCircle, Server, ShieldAlert, ShieldCheck } from "lucide-react";
+import type {
+  CaseSummaryResponse,
+  HealthResponse,
+  OverallValidationStatusCode,
+  RecentRunSummary,
+  SystemInfoResponse,
+} from "../types/api";
+
+function catalogBadgeMeta(c: CaseSummaryResponse): {
+  className: string;
+  title: string;
+  label: string;
+  kind: "ref" | "alert" | "ok";
+} {
+  const arch = c.model_type === "step_lifted" ? "StepLiftedHeatPINN" : c.model_type ? "HeatPINN" : "PINN";
+  switch (c.validation_summary_status) {
+    case "reference_only":
+      return {
+        className: "border-cyan-500/30 bg-cyan-500/10 text-cyan-200",
+        title: "Reference-only canonical case (no canonical PINN checkpoint)",
+        label: "Reference Only",
+        kind: "ref",
+      };
+    case "pass":
+      if (c.checkpoint_available && c.scientifically_validated) {
+        return {
+          className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+          title: "All canonical gates and diagnostics pass",
+          label: arch,
+          kind: "ok",
+        };
+      }
+      return {
+        className: "border-rose-500/40 bg-rose-500/10 text-rose-300",
+        title: "Checkpoint or validation evidence missing",
+        label: "Insufficient Evidence",
+        kind: "alert",
+      };
+    case "pass_with_limitations":
+      return {
+        className: "border-amber-500/40 bg-amber-500/10 text-amber-300",
+        title: "Canonical gates pass with disclosed diagnostic limitations",
+        label: `${arch} (Caveats)`,
+        kind: "alert",
+      };
+    case "fail":
+      return {
+        className: "border-rose-500/40 bg-rose-500/10 text-rose-300",
+        title: "One or more canonical gates failed",
+        label: c.checkpoint_available ? `${arch} (Failed)` : "Validation Failed",
+        kind: "alert",
+      };
+    case "insufficient_evidence":
+      return {
+        className: "border-rose-500/40 bg-rose-500/10 text-rose-300",
+        title: "Canonical metrics or checkpoint hash verification missing/incomplete",
+        label: "Insufficient Evidence",
+        kind: "alert",
+      };
+    default:
+      return {
+        className: "border-slate-500/40 bg-slate-500/10 text-slate-300",
+        title: "Validation status unavailable or unvalidated",
+        label: "Unvalidated / Unknown",
+        kind: "alert",
+      };
+  }
+}
+
+export function recentRunBadgeMeta(run: RecentRunSummary): { className: string; label: string } {
+  if (run.validation_status === "unknown") {
+    return {
+      className: "border-rose-500/40 bg-rose-500/10 text-rose-300",
+      label: "Status Unknown",
+    };
+  }
+  if (run.status === "queued" || run.status === "running") {
+    return {
+      className: "border-slate-500/40 bg-slate-500/10 text-slate-300",
+      label: "Pending Validation",
+    };
+  }
+  if (run.status === "cancelled") {
+    return {
+      className: "border-rose-500/40 bg-rose-500/10 text-rose-300",
+      label: "Cancelled (Not Validated)",
+    };
+  }
+  if (run.status === "failed") {
+    return {
+      className: "border-rose-500/40 bg-rose-500/10 text-rose-300",
+      label: "Failed (Not Validated)",
+    };
+  }
+  const st: OverallValidationStatusCode = run.validation_status;
+  switch (st) {
+    case "pass":
+      if (run.status === "completed" && run.scientifically_validated) {
+        return {
+          className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+          label: "Canonical Validated",
+        };
+      }
+      return {
+        className: "border-rose-500/40 bg-rose-500/10 text-rose-300",
+        label: "Insufficient Evidence",
+      };
+    case "pass_with_limitations":
+      return {
+        className: "border-amber-500/40 bg-amber-500/10 text-amber-300",
+        label: "Validated (Caveats)",
+      };
+    case "reference_only": {
+      const isCoarse = run.validation_label.toLowerCase().includes("coarse");
+      return {
+        className: isCoarse
+          ? "border-amber-500/40 bg-amber-500/10 text-amber-200"
+          : "border-cyan-500/40 bg-cyan-500/10 text-cyan-200",
+        label: isCoarse ? "Reference (Coarse Grid)" : "Reference Solver",
+      };
+    }
+    case "fail":
+      return {
+        className: "border-rose-500/40 bg-rose-500/10 text-rose-300",
+        label: "Validation Failed",
+      };
+    case "insufficient_evidence":
+      return {
+        className: "border-rose-500/40 bg-rose-500/10 text-rose-300",
+        label: "Insufficient Evidence",
+      };
+    case "unvalidated":
+      return {
+        className: "border-amber-500/30 bg-amber-500/10 text-amber-300",
+        label: "Custom / Unvalidated",
+      };
+    case "pending":
+      return {
+        className: "border-slate-500/40 bg-slate-500/10 text-slate-300",
+        label: "Pending Validation",
+      };
+    default: {
+      const _exhaustive: never = st;
+      void _exhaustive;
+      return {
+        className: "border-rose-500/40 bg-rose-500/10 text-rose-300",
+        label: "Status Unknown",
+      };
+    }
+  }
+}
 
 interface OverviewDashboardProps {
   health: HealthResponse | null;
@@ -147,17 +297,24 @@ export function OverviewDashboard({
                       {c.dimension}D
                     </span>
                   </div>
-                  {c.checkpoint_available ? (
-                    <span className="inline-flex items-center gap-1 rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
-                      <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                      <span>{c.model_type === "step_lifted" ? "StepLiftedHeatPINN" : "HeatPINN"}</span>
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-300">
-                      <FlaskConical className="h-3 w-3" aria-hidden="true" />
-                      <span>Reference Only</span>
-                    </span>
-                  )}
+                  {(() => {
+                    const badge = catalogBadgeMeta(c);
+                    return (
+                      <span
+                        title={badge.title}
+                        className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-medium ${badge.className}`}
+                      >
+                        {badge.kind === "ref" ? (
+                          <FlaskConical className="h-3 w-3" aria-hidden="true" />
+                        ) : badge.kind === "alert" ? (
+                          <ShieldAlert className="h-3 w-3" aria-hidden="true" />
+                        ) : (
+                          <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                        )}
+                        <span>{badge.label}</span>
+                      </span>
+                    );
+                  })()}
                 </div>
 
                 <p className="mt-2 text-xs leading-relaxed text-slate-300">{c.description}</p>
@@ -242,15 +399,17 @@ export function OverviewDashboard({
                     <td className="py-2 pr-3">{run.model_type ?? "reference"}</td>
                     <td className="py-2 pr-3">{run.compute_device}</td>
                     <td className="py-2 pr-3 font-sans whitespace-nowrap">
-                      {run.scientifically_validated ? (
-                        <span className="inline-block rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] text-emerald-300">
-                          Canonical Validated
-                        </span>
-                      ) : (
-                        <span className="inline-block rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-300">
-                          Custom / Unvalidated
-                        </span>
-                      )}
+                      {(() => {
+                        const rb = recentRunBadgeMeta(run);
+                        return (
+                          <span
+                            title={run.validation_label}
+                            className={`inline-block rounded border px-1.5 py-0.5 text-[10px] ${rb.className}`}
+                          >
+                            {rb.label}
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className="py-2 pr-3">{run.status}</td>
                     <td className="py-2 pr-3">

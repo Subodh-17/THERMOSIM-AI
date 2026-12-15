@@ -35,6 +35,7 @@ class HealthResponse(BaseModel):
 
 class ResourceLimitsInfo(BaseModel):
     max_total_grid_points: int
+    max_canonical_2d_grid_points: int = 1_030_301
     max_spatial_dim: int
     max_time_steps: int
     max_response_points: int
@@ -42,6 +43,8 @@ class ResourceLimitsInfo(BaseModel):
     max_queued_jobs: int
     max_train_adam_steps: int
     max_train_collocation_points: int
+    max_estimated_ram_mb: float = 512.0
+    max_estimated_vram_mb: float = 1024.0
     job_timeout_s: float
 
 
@@ -214,6 +217,41 @@ class SimulationRunRequest(BaseModel):
         return self
 
 
+class ValidationAxisStatus(BaseModel):
+    status: Literal[
+        "pass",
+        "pass_with_limitations",
+        "fail",
+        "warning",
+        "unvalidated",
+        "insufficient_evidence",
+        "not_run",
+        "not_applicable",
+    ]
+    label: str
+    summary: str
+    evidence_scope: Literal["current_run", "historical_canonical", "hybrid", "none"]
+    measured_value: float | None = None
+    threshold: float | None = None
+    units: str | None = None
+
+
+class ValidationAssessment(BaseModel):
+    overall_status: Literal["pass", "pass_with_limitations", "fail", "insufficient_evidence", "pending", "reference_only", "unvalidated"]
+    overall_label: str
+    is_canonical_resolution: bool
+    historical_vs_live_note: str
+    disclosed_limitations: list[str]
+    model_validation: ValidationAxisStatus
+    initial_condition_compliance: ValidationAxisStatus
+    boundary_condition_compliance: ValidationAxisStatus
+    pde_residual_compliance: ValidationAxisStatus
+    energy_conservation_compliance: ValidationAxisStatus
+    reference_comparison_quality: ValidationAxisStatus
+    configuration_validity: ValidationAxisStatus
+    execution_status: ValidationAxisStatus
+
+
 class CaseSummaryResponse(BaseModel):
     case_id: str
     description: str
@@ -227,6 +265,8 @@ class CaseSummaryResponse(BaseModel):
     model_type: str | None
     supported_execution_modes: list[str]
     scientifically_validated: bool
+    validated_resolution: dict[str, int | None] | None = None
+    validation_summary_status: str | None = None
 
 
 class CaseDetailResponse(BaseModel):
@@ -239,6 +279,8 @@ class CaseDetailResponse(BaseModel):
     canonical_metrics: dict[str, Any] | None
     supported_execution_modes: list[str]
     scientifically_validated: bool
+    validated_resolution: dict[str, int | None] | None = None
+    validation_assessment: ValidationAssessment | None = None
 
 
 class SimulationMetadataResponse(BaseModel):
@@ -247,6 +289,9 @@ class SimulationMetadataResponse(BaseModel):
     is_canonical: bool
     scientifically_validated: bool
     validation_disclaimer: str
+    is_canonical_resolution: bool = False
+    validated_resolution: dict[str, int | None] | None = None
+    estimated_memory_mb: dict[str, float] | None = None
     governing_equation: str
     material: dict[str, Any]
     geometry: dict[str, Any]
@@ -260,6 +305,10 @@ class SimulationMetadataResponse(BaseModel):
     compute_device: str
     allow_tf32: bool
     reference_solver: str | None
+    reference_quality_kind: str | None = None
+    metric_definitions: dict[str, str] = Field(default_factory=dict)
+    numerical_tolerances: dict[str, Any] = Field(default_factory=dict)
+    validation_assessment: ValidationAssessment | None = None
 
 
 class SimulationStatusResponse(BaseModel):
@@ -272,7 +321,9 @@ class SimulationStatusResponse(BaseModel):
     execution_time_s: float | None
     error: ErrorDetail | None = None
     is_canonical: bool
-    scientifically_validated: bool
+    scientifically_validated: bool = False
+    validation_status: Literal["pending", "pass", "pass_with_limitations", "fail", "insufficient_evidence", "reference_only", "unvalidated"] = "pending"
+    validation_label: str = "Pending Execution Completion"
 
 
 class CoordinatesPayload(BaseModel):
@@ -285,6 +336,7 @@ class CoordinatesPayload(BaseModel):
 class TemperatureFieldPayload(BaseModel):
     data: list[Any]
     shape: list[int]
+    original_shape: list[int] | None = None
     t_stride: int
     spatial_stride: int
     downsampled: bool
@@ -331,7 +383,11 @@ class CompareRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     reference_solver: Literal["auto", "analytical", "crank_nicolson"] = "auto"
+    expected_simulation_id: str | None = None
     include_fields: bool = False
+    t_stride: int = Field(default=1, ge=1, le=50)
+    spatial_stride: int = Field(default=1, ge=1, le=20)
+    auto_downsample: bool = False
 
 
 class ReferenceComparisonMetrics(BaseModel):
@@ -341,6 +397,26 @@ class ReferenceComparisonMetrics(BaseModel):
     rmse: float
     l_inf: float
     units: str
+
+
+class CoarseReferenceComparison(BaseModel):
+    label: str
+    reference_method: str
+    reference_config: dict[str, Any]
+    metrics: ReferenceComparisonMetrics
+    discretization_gap_rel_l2: float | None = None
+
+
+class CanonicalValidationBaseline(BaseModel):
+    label: str
+    source: str
+    checkpoint_sha256: str | None
+    validated_grid: str
+    relative_l2_delta_t: float | None
+    l_inf: float | None
+    converged_eps_e_nt401: float | None
+    heldout_pde_residual: float | None
+    delta_u_vs_ref_max_rel: float | None
 
 
 class EnergyComparisonPayload(BaseModel):
@@ -362,4 +438,14 @@ class CompareResponse(BaseModel):
     l_inf_vs_time: list[float]
     reference_temperature_field: list[Any] | None = None
     abs_error_field: list[Any] | None = None
+    fields_downsampled: bool = False
+    fields_shape: list[int] | None = None
+    coarse_reference_comparison: CoarseReferenceComparison | None = None
+    canonical_validation_baseline: CanonicalValidationBaseline | None = None
+    provenance: dict[str, Any] = Field(default_factory=dict)
+    validation_assessment: ValidationAssessment | None = None
+    job_validation_status: Literal["pending", "pass", "pass_with_limitations", "fail", "insufficient_evidence", "reference_only", "unvalidated"] = "unvalidated"
+    job_validation_label: str = "Unvalidated"
+    job_scientifically_validated: bool = False
+    job_validation_assessment: ValidationAssessment | None = None
     limitations: list[str]

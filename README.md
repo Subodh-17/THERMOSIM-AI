@@ -4,16 +4,31 @@
 
 THERMOSIM AI is a full-stack Physics-Informed Neural Network (PINN) engineering workbench designed to predict transient 1D/2D heat conduction and temperature distribution across space and time, enforce material physics and First-Law energy conservation, accelerate training and prediction via CPU/GPU parallelism, and visualize heat propagation against verified analytical and Crank–Nicolson reference solutions.
 
-> **Project Status:** Final Hackathon Release Readiness Audited (`TASK 005D` complete — `HeatPINN` + production `StepLiftedHeatPINN`, FastAPI scientific backend, React 19 + Plotly interactive workbench, verified end-to-end across `79 passed` pytest tests and Playwright browser QA).
+> **Project Status:** **`LOCAL SCIENTIFIC DEMO READY` & `HYBRID INTEGRATION VERIFIED`** (`TASK 020` — `HeatPINN` + production `StepLiftedHeatPINN`, `reverify.py` `5/5 ALL PASS`, FastAPI local + torch-free `hybrid_api` control plane, PostgreSQL 18.6 concurrency/recovery, WebCrypto OAuth2 PKCE `S256` + RS256/ES256 JWKS, Ed25519 outbound-only RTX 5070 GPU worker, React 19 + Plotly workbench, and verified 15-slide hackathon deck `deliverables/THERMOSIM_AI_WCE_2027_FINAL.pptx`).  
+> **Live Cloud Status:** **Not Yet Deployed** (cloud infrastructure manifests cleanly in `infra/`, `infra/.env.*.example`, `frontend/.env.example`; provisioning Supabase Auth/PostgreSQL, Cloudflare R2/Pages, Render, and pushing to GitHub await external credentials and repository authorization).
 
 ---
 
-## Architecture Overview
+## Architecture Overview & Capability Matrix
 
-- **Scientific Core (`src/thermosim/physics/`, `src/thermosim/reference/`, `src/thermosim/pinn/`)**: Non-dimensionalized `HeatPINN` (`Case-0`, `Case-1A`, `Case-1B`, `Case-2A`) and analytical step-lifted `StepLiftedHeatPINN` (`Case-2B`), strict TF32-off policy (`allow_tf32=False`), closed-form analytical solutions (`Case-0..2A`), `float64` sparse Crank–Nicolson solver (`splu`, optional Rannacher startup smoothing), and composite Simpson First-Law energy conservation auditing.
-- **Parallel Computing Engine (`src/thermosim/parallel/`)**: Multi-threaded CPU (`thread_cpu` with P-core pinning & `torch.set_num_threads(1)`), shared-memory Windows `spawn` multiprocessing (`mp_cpu`), CUDA batched inference (`cuda_gpu`), and sample-weighted CPU Gloo DDP / CUDA training (`train_seq_cpu`, `train_ddp_cpu`, `train_cuda_gpu`) with out-of-process `psutil` + Win32 `nvml.dll` telemetry.
-- **FastAPI Scientific Backend (`src/thermosim/backend/`)**: Threaded async job execution (`SimulationManager`), lazy `CheckpointCache` across `(case_id, device)`, CUDA mutex serialization (`gpu_lock`), strict physical validation, resource guardrails (`<= 250,000` grid points, HTTP `429` queue cap, cooperative mid-training cancellation), and canonical vs custom validation provenance.
-- **React + TypeScript + Plotly Frontend (`frontend/`)**: Portal Overview across all 6 canonical configurations, locked-Canonical vs Custom Simulation Workspace, 2D Heatmaps, 3D Surfaces, 1D Space-Time Heatmaps, interactive timeline animation, spatial slice sliders, First-Law energy charts, PINN vs Reference comparison, and JSON/CSV export.
+| Capability | Status | Scope / Verification Evidence |
+|---|---|---|
+| **Scientific Core (`physics/`, `reference/`, `pinn/`)** | **Implemented & Verified (`PASS`)** | Non-dimensionalized `HeatPINN` (`Case-0`, `1A`, `1B`, `2A`) & step-lifted `StepLiftedHeatPINN` (`Case-2B`), `allow_tf32=False`, closed-form analytical + `float64` sparse Crank–Nicolson/Rannacher solver, composite Simpson First-Law energy auditor (`reverify.py 5/5 PASS`). **`Case-1C` is Reference-Only**; custom runs are bounded (`<=2k` steps / `<=4,096` pts / `<=250k` grid) and strictly tagged `unvalidated`. |
+| **Parallel Computing (`parallel/`)** | **Implemented & Verified (`PASS` / Historical `a181693`)** | Multi-threaded CPU (`thread_cpu`, P-core pinning), `spawn` multiprocessing (`mp_cpu`), CUDA batched inference (`cuda_gpu`, `84.06×` historical speedup on 1M pts), sample-weighted Gloo DDP & CUDA training (`train_ddp_cpu`, `train_cuda_gpu`). *(Note: Data-parallel DDP splits samples; spatial/temporal **domain-decomposition Distributed PINN** `PS3-3.3-GH-01` is optional GOOD-TO-HAVE **planned future work**.)* |
+| **Local Workstation Mode (`deployment_mode=local`)** | **Implemented & Verified (`PASS`)** | Single-process FastAPI + SQLite WAL + `.npz` store (`127.0.0.1:8000`) with zero external auth setup; intended for loopback/single-user demo & dev. |
+| **Hybrid Cloud Control Plane (`deployment_mode=hybrid_api`)** | **Implemented & Verified Locally (`PASS`)** | **Torch-free** FastAPI control plane (`hybrid_api`, `hybrid_repo`, `hybrid_service`, `auth`, `artifacts`), PostgreSQL `FOR UPDATE OF j SKIP LOCKED` job dispatch, OIDC/Supabase `RS256`/`ES256` JWKS JWT auth, S3/R2 SigV4 artifact links (`<=32 MiB` `.npz` cap), sliding-window rate limits, idempotent `/complete`, and orphan object reaper. Verified locally against PostgreSQL 18.6 + synthetic OIDC/R2. |
+| **Outbound-Only GPU Worker (`src/thermosim/worker/`)** | **Implemented & Verified Locally (`PASS`)** | Outbound HTTPS-only worker (`0` listening TCP sockets via `psutil`) signing requests via Ed25519 + monotonic/random nonces against replay, running RTX 5070 CUDA inference cleanly (`Case-0` `0.763 s`, `Case-2B` `1.160 s`). |
+| **React 19 + Plotly Workbench (`frontend/`)** | **Implemented & Verified (`PASS`)** | Overview Portal, Canonical/Custom Workspace, `TSIM v1` binary streaming (`-77.8%` wire payload), animated 2D heatmaps / 3D surfaces / 1D space-time views, PINN vs Reference comparison, live Benchmark Lab, and WebCrypto OAuth2 PKCE `S256` auth (`Sign in` / `Sign out`). |
+| **Live Public Cloud Hosting & Docker Image Build** | **Not Yet Deployed / Blocked Locally** | `infra/Dockerfile.api` (`0` torch dependencies, `43,095`-byte context checked statically), `infra/render.yaml`, `infra/migrations/001_hybrid_schema_v2.sql` + `002_lock_down_data_api.sql`, and `.github/workflows/ci.yml` ready; local Docker daemon (`com.docker.service`) stopped and cloud accounts not provisioned. |
+
+### Component Directories
+
+- **`src/thermosim/physics/`, `src/thermosim/reference/`, `src/thermosim/pinn/`, `src/thermosim/parallel/`**: Core governing equations, canonical configurations, analytical/FDM reference solvers, `HeatPINN` / `StepLiftedHeatPINN`, and DDP/CUDA backends.
+- **`src/thermosim/backend/`**: FastAPI `app.py`, settings (`core.py`), `ProblemResolver`, local SQLite/JSON manager (`services.py`), plus torch-free hybrid modules (`auth.py`, `artifacts.py`, `hybrid_repo.py`, `hybrid_service.py`, `hybrid_api.py`).
+- **`src/thermosim/worker/`**: Detached outbound-only CUDA worker (`runner.py`, `client.py`, `__main__.py`) using Ed25519 request signing.
+- **`frontend/`**: Vite + React 19 + TypeScript + Tailwind CSS 4 + lazy-loaded Plotly UI + `src/auth/pkceAuth.ts`.
+- **`infra/`**: `Dockerfile.api`, `requirements-cloud.txt` (exact pins), `render.yaml`, `migrations/001_hybrid_schema_v2.sql` + `002_lock_down_data_api.sql` (row-level security, Supabase `anon`/`authenticated` revoked), `.env.*.example`, and `DEPLOYMENT_AND_ROLLBACK_RUNBOOK.md`.
+- **`deliverables/`**: Verified 15-slide hackathon deck (`THERMOSIM_AI_WCE_2027_FINAL.pptx`), builder script (`build_presentation.py`) and its inputs (`presentation_assets/`). The PPT preparation kit, slide previews and release ZIPs are kept locally and shipped in the release ZIP, not in Git.
 
 ---
 
@@ -91,11 +106,27 @@ npm run build
 npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
 ```
 
-### Deployment Boundary & Network Exposure Risks
+### Deployment Boundary, Hybrid Auth & Security Model
 
-- **No Built-In Auth or TLS:** The FastAPI compute API executes CPU/GPU simulations and PINN training jobs and intentionally has **no built-in user authentication, authorization, or TLS termination**.
-- **Loopback-Only by Default:** Backend startup (`python -m thermosim.backend`, `uvicorn thermosim.backend.app:app`, `THERMOSIM_HOST`, and `UVICORN_HOST`) defaults to `127.0.0.1` and **refuses non-loopback hosts** (such as `0.0.0.0`, `::`, or LAN/WAN IPs) unless `THERMOSIM_ALLOW_REMOTE=1` is explicitly set.
-- **Remote Deployment Requirements:** Setting `THERMOSIM_ALLOW_REMOTE=1` only acknowledges remote binding; it is **not** a substitute for security controls. If you expose this service beyond loopback, place it behind TLS termination, authenticated reverse proxy access control, tight `THERMOSIM_CORS_ORIGINS`, and host/network firewall rules restricting ingress.
+- **`local` Mode (`THERMOSIM_DEPLOYMENT_MODE=local`, default):** Built for offline/single-user workstation use. Has **no built-in user authentication or TLS**, binds strictly to `127.0.0.1` (`::1`/`localhost`), and refuses non-loopback hosts unless `THERMOSIM_ALLOW_REMOTE=1` is set explicitly (which does NOT add auth — always place behind TLS + authenticated proxy if exposed beyond loopback).
+- **`hybrid_api` Mode (`THERMOSIM_DEPLOYMENT_MODE=hybrid_api`):** Fail-closed multi-user control plane requiring PostgreSQL (`THERMOSIM_DATABASE_URL`), OIDC/Supabase `RS256`/`ES256` JWKS verification (`THERMOSIM_OIDC_*`), and private S3/R2 storage (`THERMOSIM_R2_*`). Unauthenticated requests see public `GET /api/simulations/cases` and health only; `/jobs`, `/results`, `/compare` enforce owner `sub` isolation and reject HS256 test tokens. Workers enroll their public keys in the PostgreSQL `workers` table (`status='active'`) and sign outbound requests via Ed25519 + atomic nonces (`±30s` skew window).
+- **Hybrid roles:** a signed-in user without `app_metadata.thermosim_role` gets `THERMOSIM_OIDC_DEFAULT_ROLE` (default `viewer`: history and results only). Grant GPU runs per user with `thermosim_role = "runner"`.
+- **Supabase Data API:** apply both migrations. `002_lock_down_data_api.sql` enables row-level security on every table and revokes the `anon`/`authenticated` roles, so the public anon key cannot read or write jobs and workers through PostgREST. The Cloud API must connect as the table owner.
+- **Browser hardening:** `frontend/public/_headers` sends a strict Content-Security-Policy (no inline or eval scripts except the hashed theme script) for Cloudflare Pages.
+- **Out-of-Band Worker Startup (for Hybrid Integration):**
+
+```powershell
+# Generate Ed25519 keypair once:
+.\.venv\Scripts\python.exe -m thermosim.worker keygen --worker-id rtx5070-laptop-01 --key-out runs\worker\worker_ed25519.pem
+# Register the emitted public key in PostgreSQL (`workers` table / admin `/api/admin/workers/register` & `/active`),
+# then run outbound-only RTX 5070 worker against your Cloud Control API URL:
+$env:THERMOSIM_WORKER_ID="rtx5070-laptop-01"
+$env:THERMOSIM_CLOUD_API_URL="http://127.0.0.1:8000"  # or https://<your-cloud-api>
+$env:THERMOSIM_WORKER_PRIVATE_KEY_FILE="runs\worker\worker_ed25519.pem"
+.\.venv\Scripts\python.exe -m thermosim.worker run
+```
+
+See [DEPLOYMENT_AND_ROLLBACK_RUNBOOK.md](infra/DEPLOYMENT_AND_ROLLBACK_RUNBOOK.md) for PostgreSQL migrations (`infra/migrations/001_hybrid_schema_v2.sql`, then `002_lock_down_data_api.sql`), Render API deployment, and Cloudflare Pages/R2 setup.
 
 ---
 
@@ -120,6 +151,14 @@ npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
 | `THERMOSIM_LOG_LEVEL` | Backend (`core.py`) | `INFO` | Logging level for `thermosim.backend` (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`). |
 | `VITE_API_PROXY_TARGET` | Frontend Vite (`vite.config.ts`) | `http://127.0.0.1:8000` | Proxy target for `/api` routes in `vite` dev and preview modes. |
 | `VITE_API_BASE_URL` | Frontend client (`client.ts`) | `""` (relative `/api`) | Optional explicit backend origin when serving static assets without Vite proxy. |
+| `THERMOSIM_DEPLOYMENT_MODE` | Backend (`core.py`) | `local` | Control mode: `local` (workstation), `hybrid_api` (torch-free cloud API), or `worker`. |
+| `THERMOSIM_DATABASE_URL` | Cloud API (`hybrid_repo.py`) | Unset | PostgreSQL connection URI (required in `hybrid_api` mode unless explicit SQLite/store test). Tested on PostgreSQL 18.6; PostgreSQL 16 (Supabase) is the target but was not tested locally. |
+| `THERMOSIM_OIDC_ISSUER` / `_AUDIENCE` / `_JWKS_URL` | Cloud API (`auth.py`) | Unset | Supabase/OIDC RS256/ES256 token verification endpoints. |
+| `THERMOSIM_OIDC_DEFAULT_ROLE` | Cloud API (`auth.py`) | `viewer` | Role for signed-in users without an explicit `thermosim_role` (`viewer`, `runner`, `admin`). |
+| `THERMOSIM_R2_ENDPOINT_URL` / `_BUCKET` / `_ACCESS_KEY_ID` / `_SECRET_ACCESS_KEY` | Cloud API (`artifacts.py`) | Unset | Private S3/Cloudflare R2 credentials for presigned result artifacts. |
+| `THERMOSIM_RATE_LIMIT_PER_MIN` / `_MAX_USER_ACTIVE_JOBS` / `_MAX_REQUEST_BODY_BYTES` | Cloud API (`hybrid_service.py` / `core.py`) | `60` / `4` / `262144` | Per-user sliding-window API cap, per-user active job quota, JSON body ceiling. |
+| `THERMOSIM_CLOUD_API_URL` / `THERMOSIM_WORKER_ID` / `THERMOSIM_WORKER_PRIVATE_KEY_FILE` | Worker (`worker/__main__.py`) | Unset | Outbound worker control-plane URL, worker ID, and Ed25519 private key path. |
+| `VITE_SUPABASE_URL` / `_ANON_KEY` / `VITE_OIDC_*` | Frontend (`pkceAuth.ts`) | Unset | Public OAuth2 PKCE `S256` configuration (see `frontend/.env.example`). |
 
 ---
 
@@ -132,9 +171,21 @@ npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
 # Portable suite on machines without an RTX 5070 GPU
 .\.venv\Scripts\python.exe -m pytest -m "not hardware" -v
 
-# Frontend TypeScript check + production bundle
-cd frontend; npm run build; cd ..
+# Torch-free Cloud Control API verification
+$env:PYTHONPATH="src"; .\.venv\Scripts\python.exe -c "import sys, pytest; sys.modules['torch'] = None; raise SystemExit(pytest.main(['-v', 'tests/test_hybrid/test_hybrid_cloud_control_plane.py']))"
+
+# Frontend TypeScript check + Vitest unit tests + production bundle
+cd frontend; npx tsc --noEmit; npm test -- --run; npm run build; cd ..
 ```
+
+---
+
+## Live Hackathon Demo & Troubleshooting
+
+1. **Full 5-Step Judge Walkthrough:** Start local backend (`.\.venv\Scripts\python.exe -m thermosim.backend`) & frontend (`npm run dev -- --host 127.0.0.1 --port 5173`), or consult Slide 15 of `deliverables/THERMOSIM_AI_WCE_2027_FINAL.pptx` and [TASK_005D_DEMO_RUNBOOK.md](reports/TASK_005D_DEMO_RUNBOOK.md).
+2. **Database Restart / Broken Connection Recovery (`hybrid_api`):** `hybrid_repo.py` automatically resets closed/broken `psycopg3` sockets (`conn.broken`) and preserves `prepare_threshold=None` for Supavisor transaction pooling; PostgreSQL `FOR UPDATE OF j SKIP LOCKED` lease expiry re-queues lost jobs automatically.
+3. **`Case-1C` Shows Disabled Pretrained Mode:** Intentional scope boundary — `Case-1C` is `Reference-Only` (Crank–Nicolson oracle).
+4. **Custom Inputs Show `UNVALIDATED`:** Intentional scientific honesty guardrail — bounded custom runs are never conflated with audited canonical benchmarks.
 
 ---
 
@@ -161,13 +212,13 @@ Canonical pretrained checkpoints and reference artifacts live under `experiments
 
 | Document | Purpose |
 |---|---|
-| [WCE_Hackathon_2027_PS3.pdf](file:///F:/wce%202027%20thermosim%20AI/WCE_Hackathon_2027_PS3.pdf) | Original organizer problem statement (source of truth, unmodified) |
-| [PS3_REQUIREMENTS_TRACEABILITY.md](file:///F:/wce%202027%20thermosim%20AI/docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md) | Complete PS3 requirement traceability matrix |
-| [TASK_005D_PS3_REQUIREMENTS_AUDIT.md](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_005D_PS3_REQUIREMENTS_AUDIT.md) | Final line-by-line PS3 compliance audit (§§3.1–3.6) |
-| [TASK_005D_SCIENTIFIC_VALIDATION_REPORT.md](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_005D_SCIENTIFIC_VALIDATION_REPORT.md) | Independent 6-case scientific regression verification |
-| [TASK_005D_PARALLEL_COMPUTING_AUDIT.md](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_005D_PARALLEL_COMPUTING_AUDIT.md) | Parallel prediction, DDP/CUDA training & benchmark audit |
-| [TASK_005D_DEMO_RUNBOOK.md](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_005D_DEMO_RUNBOOK.md) | Step-by-step live hackathon demonstration runbook |
-| [TASK_005D_DEMO_SCRIPT.md](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_005D_DEMO_SCRIPT.md) | Judge-facing presentation walkthrough script |
-| [TASK_005D_FINAL_VERIFICATION.md](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_005D_FINAL_VERIFICATION.md) | Master release-readiness verdict & integrity ledger |
-| [DECISIONS.md](file:///F:/wce%202027%20thermosim%20AI/DECISIONS.md) | Architecture Decision Records (ADR-001 through ADR-026) |
-| [PROGRESS.md](file:///F:/wce%202027%20thermosim%20AI/PROGRESS.md) | Complete project milestone ledger |
+| [WCE_Hackathon_2027_PS3.pdf](WCE_Hackathon_2027_PS3.pdf) | Original organizer problem statement (source of truth, unmodified) |
+| [PS3_REQUIREMENTS_TRACEABILITY.md](docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md) | Complete PS3 requirement traceability matrix |
+| [TASK_005D_PS3_REQUIREMENTS_AUDIT.md](reports/TASK_005D_PS3_REQUIREMENTS_AUDIT.md) | Final line-by-line PS3 compliance audit (§§3.1–3.6) |
+| [TASK_005D_SCIENTIFIC_VALIDATION_REPORT.md](reports/TASK_005D_SCIENTIFIC_VALIDATION_REPORT.md) | Independent 6-case scientific regression verification |
+| [TASK_005D_PARALLEL_COMPUTING_AUDIT.md](reports/TASK_005D_PARALLEL_COMPUTING_AUDIT.md) | Parallel prediction, DDP/CUDA training & benchmark audit |
+| [TASK_005D_DEMO_RUNBOOK.md](reports/TASK_005D_DEMO_RUNBOOK.md) | Step-by-step live hackathon demonstration runbook |
+| [TASK_005D_DEMO_SCRIPT.md](reports/TASK_005D_DEMO_SCRIPT.md) | Judge-facing presentation walkthrough script |
+| [TASK_005D_FINAL_VERIFICATION.md](reports/TASK_005D_FINAL_VERIFICATION.md) | Master release-readiness verdict & integrity ledger |
+| [DECISIONS.md](DECISIONS.md) | Architecture Decision Records (ADR-001 through ADR-026) |
+| [PROGRESS.md](PROGRESS.md) | Complete project milestone ledger |

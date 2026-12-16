@@ -40,3 +40,21 @@ Thumbs.db
 
 # Per-run generated test evidence (TASK 006 Package 1); never retained history
 test-artifacts/
+
+
+# Secrets, environment files, and asymmetric private keys
+.env
+.env.*
+!.env.example
+!infra/.env.cloud.example
+!infra/.env.worker.example
+!frontend/.env.example
+*.pem
+*.key
+
+# Release archives and generated deck by-products: kept locally / shipped in the release ZIP, never in Git (TASK 020)
+deliverables/*.zip
+deliverables/THERMOSIM_AI_PPT_PREPARATION_KIT/
+deliverables/slide_previews/
+frontend/test-results/
+playwright-report/

@@ -1,0 +1,252 @@
+{
+ "dark_overview_1440": {
+  "sw": 1440,
+  "cw": 1440,
+  "header_h": 59
+ },
+ "dark_workspace_1440": {
+  "sw": 1440,
+  "cw": 1440,
+  "header_h": 59
+ },
+ "dark_workspace_case2a_1440": {
+  "sw": 1440,
+  "cw": 1440,
+  "header_h": 59
+ },
+ "dark_running_1440": {
+  "sw": 1440,
+  "cw": 1440,
+  "plot_titles": [
+   "T [K]",
+   "2D Temperature Heatmap (t = 0.00 s)",
+   "x [m]",
+   "y [m]"
+  ],
+  "header_h": 59
+ },
+ "dark_results_1440": {
+  "sw": 1440,
+  "cw": 1440,
+  "plot_titles": [
+   "T [K]",
+   "2D Temperature Heatmap (t = 0.00 s)",
+   "x [m]",
+   "y [m]"
+  ],
+  "header_h": 59
+ },
+ "dark_results_charts_1440": {
+  "sw": 1440,
+  "cw": 1440,
+  "plot_titles": [
+   "Temperature Evolution T(t)",
+   "t [s]",
+   "Temperature [K]",
+   "2D Line-Cut Profiles (t = 0.00 s)",
+   "Coordinate [m]",
+   "Temperature [K]",
+   "First-Law Energy Balance (Full interval t in [0, 1000.0]s)",
+   "t [s]",
+   "Energy [J]",
+   "Energy Imbalance ε_E(t) [%] (No Neumann/Robin Flux Faces)",
+   "t [s]",
+   "Imbalance [%]"
+  ],
+  "header_h": 59
+ },
+ "dark_results_compare_1440": {
+  "sw": 1440,
+  "cw": 1440,
+  "plot_titles": [
+   "T [K]",
+   "Primary (t=0.00s)",
+   "x [m]",
+   "y [m]",
+   "T [K]",
+   "Reference (t=0.00s)",
+   "x [m]",
+   "y [m]",
+   "|ΔT| [K]",
+   "Absolute Error |ΔT| [K]",
+   "x [m]",
+   "y [m]"
+  ],
+  "header_h": 59
+ },
+ "dark_results_provenance_1440": {
+  "sw": 1440,
+  "cw": 1440,
+  "header_h": 59
+ },
+ "dark_benchmarks_1440": {
+  "sw": 1440,
+  "cw": 1440,
+  "header_h": 59
+ },
+ "dark_overview_1920x1080": {
+  "sw": 1920,
+  "cw": 1920,
+  "header_h": 59
+ },
+ "dark_overview_1440x900": {
+  "sw": 1440,
+  "cw": 1440,
+  "header_h": 59
+ },
+ "dark_overview_1366x768": {
+  "sw": 1366,
+  "cw": 1366,
+  "header_h": 59
+ },
+ "dark_overview_1024x768": {
+  "sw": 1024,
+  "cw": 1024,
+  "header_h": 59
+ },
+ "dark_overview_768x1024": {
+  "sw": 768,
+  "cw": 768,
+  "header_h": 103
+ },
+ "dark_overview_390x844": {
+  "sw": 390,
+  "cw": 390,
+  "header_h": 104
+ },
+ "dark_overview_360x800": {
+  "sw": 360,
+  "cw": 360,
+  "header_h": 104
+ },
+ "dark_workspace_390x844": {
+  "sw": 390,
+  "cw": 390,
+  "header_h": 104
+ },
+ "light_overview_1440": {
+  "sw": 1440,
+  "cw": 1440,
+  "header_h": 59
+ },
+ "light_workspace_1440": {
+  "sw": 1440,
+  "cw": 1440,
+  "header_h": 59
+ },
+ "light_workspace_case2a_1440": {
+  "sw": 1440,
+  "cw": 1440,
+  "header_h": 59
+ },
+ "light_running_1440": {
+  "sw": 1440,
+  "cw": 1440,
+  "plot_titles": [
+   "T [K]",
+   "2D Temperature Heatmap (t = 0.00 s)",
+   "x [m]",
+   "y [m]"
+  ],
+  "header_h": 59
+ },
+ "light_results_1440": {
+  "sw": 1440,
+  "cw": 1440,
+  "plot_titles": [
+   "T [K]",
+   "2D Temperature Heatmap (t = 0.00 s)",
+   "x [m]",
+   "y [m]"
+  ],
+  "header_h": 59
+ },
+ "light_results_charts_1440": {
+  "sw": 1440,
+  "cw": 1440,
+  "plot_titles": [
+   "Temperature Evolution T(t)",
+   "t [s]",
+   "Temperature [K]",
+   "2D Line-Cut Profiles (t = 0.00 s)",
+   "Coordinate [m]",
+   "Temperature [K]",
+   "First-Law Energy Balance (Full interval t in [0, 1000.0]s)",
+   "t [s]",
+   "Energy [J]",
+   "Energy Imbalance ε_E(t) [%] (No Neumann/Robin Flux Faces)",
+   "t [s]",
+   "Imbalance [%]"
+  ],
+  "header_h": 59
+ },
+ "light_results_compare_1440": {
+  "sw": 1440,
+  "cw": 1440,
+  "plot_titles": [
+   "T [K]",
+   "Primary (t=0.00s)",
+   "x [m]",
+   "y [m]",
+   "T [K]",
+   "Reference (t=0.00s)",
+   "x [m]",
+   "y [m]",
+   "|ΔT| [K]",
+   "Absolute Error |ΔT| [K]",
+   "x [m]",
+   "y [m]"
+  ],
+  "header_h": 59
+ },
+ "light_results_provenance_1440": {
+  "sw": 1440,
+  "cw": 1440,
+  "header_h": 59
+ },
+ "light_benchmarks_1440": {
+  "sw": 1440,
+  "cw": 1440,
+  "header_h": 59
+ },
+ "light_overview_1920x1080": {
+  "sw": 1920,
+  "cw": 1920,
+  "header_h": 59
+ },
+ "light_overview_1440x900": {
+  "sw": 1440,
+  "cw": 1440,
+  "header_h": 59
+ },
+ "light_overview_1366x768": {
+  "sw": 1366,
+  "cw": 1366,
+  "header_h": 59
+ },
+ "light_overview_1024x768": {
+  "sw": 1024,
+  "cw": 1024,
+  "header_h": 59
+ },
+ "light_overview_768x1024": {
+  "sw": 768,
+  "cw": 768,
+  "header_h": 103
+ },
+ "light_overview_390x844": {
+  "sw": 390,
+  "cw": 390,
+  "header_h": 104
+ },
+ "light_overview_360x800": {
+  "sw": 360,
+  "cw": 360,
+  "header_h": 104
+ },
+ "light_workspace_390x844": {
+  "sw": 390,
+  "cw": 390,
+  "header_h": 104
+ }
+}

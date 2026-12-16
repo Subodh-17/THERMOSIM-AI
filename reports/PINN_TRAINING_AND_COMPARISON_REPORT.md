@@ -3,16 +3,16 @@
 **Date:** 2026-12-14  
 **Device:** `NVIDIA GeForce RTX 5070 Laptop GPU` (`torch 2.14.0+cu130`, TF32 disabled, `fp32_matmul_precision = "highest"`)  
 **Seed & Reproducibility:** Fixed CPU-seeded initialization (`seed = 42`, SHA-256 logged per run), scrambled Sobol training batches (`seed * 100 + offset`), and disjoint held-out test collocation batches (`seed = 10042`).  
-**Artifacts:** [results_summary.json](file:///F:/wce%202027%20thermosim%20AI/experiments/pinn/results_summary.json), [configs.json](file:///F:/wce%202027%20thermosim%20AI/experiments/pinn/configs.json), [`src/thermosim/pinn/`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/pinn/__init__.py)
+**Artifacts:** [results_summary.json](../experiments/pinn/results_summary.json), [configs.json](../experiments/pinn/configs.json), [`src/thermosim/pinn/`](../src/thermosim/pinn/__init__.py)
 
 ---
 
 ## 1. Implemented PINN Architecture & Physics Formulation (MVA)
 
-Per [PINN_TRAINING_SPECIFICATION.md](file:///F:/wce%202027%20thermosim%20AI/docs/validation/PINN_TRAINING_SPECIFICATION.md), [`HeatPINN`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/pinn/model.py) implements the Minimum Viable Baseline:
+Per [PINN_TRAINING_SPECIFICATION.md](../docs/validation/PINN_TRAINING_SPECIFICATION.md), [`HeatPINN`](../src/thermosim/pinn/model.py) implements the Minimum Viable Baseline:
 - **Dimensionless Mapping:** Maps $\tilde{\mathbf{z}} = (\tilde{x}, \tilde{t})$ (1D) or $(\tilde{x}, \tilde{y}, \tilde{t})$ (2D) to $\theta_{\mathbf{w}}$, reconstructing physical temperature $T = T_{\text{ref}} + \Delta T_{\text{ref}}\,\theta_{\mathbf{w}}$ [`MR-01`].
 - **Network Topology:** Smooth `tanh` MLP with Xavier/Glorot normal weights and zero-initialized biases: `[2, 64, 64, 64, 64, 1]` (1D) and `[3, 128, 128, 128, 128, 1]` (2D).
-- **Physics Losses:** Composite loss $\mathcal{L} = 1.0\,\mathcal{L}_{\text{pde}} + 5.0\,\mathcal{L}_{\text{ic}} + 5.0\,\mathcal{L}_{\text{bc}}$ using [`compute_spatial_grad_and_laplacian`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/pinn/losses.py) for $\partial_{\tilde{t}}\theta - \text{Fo}_{\max}\nabla^2_{\tilde{\mathbf{x}}}\theta - \tilde{q}'''$, empty-BC zero guards, and high-$\text{Bi}$ normalized Robin residual $s_{\text{Bi}} = \max(1, \text{Bi})$.
+- **Physics Losses:** Composite loss $\mathcal{L} = 1.0\,\mathcal{L}_{\text{pde}} + 5.0\,\mathcal{L}_{\text{ic}} + 5.0\,\mathcal{L}_{\text{bc}}$ using [`compute_spatial_grad_and_laplacian`](../src/thermosim/pinn/losses.py) for $\partial_{\tilde{t}}\theta - \text{Fo}_{\max}\nabla^2_{\tilde{\mathbf{x}}}\theta - \tilde{q}'''$, empty-BC zero guards, and high-$\text{Bi}$ normalized Robin residual $s_{\text{Bi}} = \max(1, \text{Bi})$.
 - **Auto L-BFGS Trigger Semantics:** When `PINNConfig.lbfgs_mode == "auto"` (`lbfgs_residual_threshold = 0.015`), Stage 2 `float64` L-BFGS runs only if Stage 1 physics RMS residual `max(pde_rms, sqrt(ic), sqrt(bc))` exceeds `cfg.lbfgs_residual_threshold` (never querying reference data during training).
 
 ---
@@ -32,7 +32,7 @@ An ablation comparing Stage 1 **Adam-only (`float32`, CosineAnnealingLR `1e-3 ->
 
 ### Key Strategy & Energy-Metric Findings
 1. **Pointwise & Flux Accuracy:** Adding Stage 2 `float64` L-BFGS roughly halved $e_{L_2,\Delta T}$ on `Case-0` (`0.0923% -> 0.0468%`) and `Case-1A` (`0.1998% -> 0.0892%`), and lowered `Case-1A` boundary-flux RMSE (`left`: `44.83 -> 30.39 W/m^2`; `right`: `468.26 -> 318.60 W/m^2`).
-2. **Case-1A Quadrature & Active-Switch Discontinuity Diagnosis (Resolving Phase G Audit B1 / D1):** Why does the *more accurate* L-BFGS `Case-1A` run hit `max_eps_E = 1.5108%` at `t=20s` while finishing at `5.89e-5`? As identified in Phase G audits (`Claude Pro D1`, `egm-design #4`), `conservation.py` switches denominator discontinuously from $E_{\text{scale}}$ (`7.22e7 J`) to $|Q_{\text{bdry}}|$ (`~7.2e5 J` — a `~100x` denominator drop) right around $t \in (10, 20]\,\text{s}$ where $|Q_{\text{bdry}}|$ crosses $0.01 E_{\text{scale}}$, compounding $O(\Delta t^{1.5})$ Simpson quadrature error from the $t=0^+$ Robin $\sqrt{t}$ startup at $\Delta t = 10\,\text{s}$. Because canonical [`configs.json`](file:///F:/wce%202027%20thermosim%20AI/experiments/pinn/configs.json) selects **`lbfgs_mode = "never"`** for `Case-1A`, canonical `Case-1A` cleanly satisfies **both** $e_{L_2,\Delta T} = 0.1998\% \le 2.0\%$ and $\max_t \varepsilon_E = 0.6970\% \le 1.0\%$ under the unmodified Task 003 energy auditor (`ablation_case1a_lbfgs/` preserves the L-BFGS ablation transparently).
+2. **Case-1A Quadrature & Active-Switch Discontinuity Diagnosis (Resolving Phase G Audit B1 / D1):** Why does the *more accurate* L-BFGS `Case-1A` run hit `max_eps_E = 1.5108%` at `t=20s` while finishing at `5.89e-5`? As identified in Phase G audits (`Claude Pro D1`, `egm-design #4`), `conservation.py` switches denominator discontinuously from $E_{\text{scale}}$ (`7.22e7 J`) to $|Q_{\text{bdry}}|$ (`~7.2e5 J` — a `~100x` denominator drop) right around $t \in (10, 20]\,\text{s}$ where $|Q_{\text{bdry}}|$ crosses $0.01 E_{\text{scale}}$, compounding $O(\Delta t^{1.5})$ Simpson quadrature error from the $t=0^+$ Robin $\sqrt{t}$ startup at $\Delta t = 10\,\text{s}$. Because canonical [`configs.json`](../experiments/pinn/configs.json) selects **`lbfgs_mode = "never"`** for `Case-1A`, canonical `Case-1A` cleanly satisfies **both** $e_{L_2,\Delta T} = 0.1998\% \le 2.0\%$ and $\max_t \varepsilon_E = 0.6970\% \le 1.0\%$ under the unmodified Task 003 energy auditor (`ablation_case1a_lbfgs/` preserves the L-BFGS ablation transparently).
 
 ---
 
@@ -59,7 +59,7 @@ Evaluated on uniform validation grids (1D: $201 \times 101$; 2D: $101 \times 101
 
 ## 4. Phase F — Concrete Parallel Computing Blueprint (Next Milestone)
 
-> **Important Scope Notice:** Parallel computing execution and sequential-vs-parallel speedup benchmarks are **NOT** claimed complete in Task 004. Per [PARALLEL_BENCHMARK_SPECIFICATION.md](file:///F:/wce%202027%20thermosim%20AI/docs/validation/PARALLEL_BENCHMARK_SPECIFICATION.md) plus Phase G design/methodology hardening, the next milestone (`src/thermosim/parallel/` + `experiments/benchmarks/`) will implement:
+> **Important Scope Notice:** Parallel computing execution and sequential-vs-parallel speedup benchmarks are **NOT** claimed complete in Task 004. Per [PARALLEL_BENCHMARK_SPECIFICATION.md](../docs/validation/PARALLEL_BENCHMARK_SPECIFICATION.md) plus Phase G design/methodology hardening, the next milestone (`src/thermosim/parallel/` + `experiments/benchmarks/`) will implement:
 
 1. **Subprocess-Isolated Runner & Hybrid Core Pinning (`runner.py`):**
    - Execute each mode in a clean OS subprocess with pre-import `OMP_NUM_THREADS`/`MKL_NUM_THREADS` and `torch.set_num_threads` / `torch.set_num_interop_threads`.

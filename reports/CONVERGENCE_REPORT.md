@@ -1,7 +1,7 @@
 # Reference Solver Parity & Convergence Report — THERMOSIM AI (Task 003)
 
 **Date:** 2026-12-14  
-**Test Runner:** `F:\wce 2027 thermosim AI\.venv\Scripts\python.exe -m pytest` (`16 passed in 10.28s`)  
+**Test Runner:** `<repo>/.venv\Scripts\python.exe -m pytest` (`16 passed in 10.28s`)  
 **Solver Precision:** `float64`
 
 ---

@@ -35,21 +35,21 @@ npm --prefix frontend run build
 
 | Suite File / Directory | Passed / Total | Coverage Focus |
 |---|---|---|
-| [`tests/test_analytical_and_crank_nicolson.py`](file:///F:/wce%202027%20thermosim%20AI/tests/test_analytical_and_crank_nicolson.py) | `7 / 7` | Analytical vs. CN parity (`Case-0..2B`) & Rannacher startup |
-| [`tests/test_backend/`](file:///F:/wce%202027%20thermosim%20AI/tests/test_backend/) | `10 / 10` | API routes, schemas, resource bounds, cache, scientific integration |
-| [`tests/test_energy_conservation.py`](file:///F:/wce%202027%20thermosim%20AI/tests/test_energy_conservation.py) | `3 / 3` | Simpson quadrature & FDM First-Law energy balance |
-| [`tests/test_environment_and_specs.py`](file:///F:/wce%202027%20thermosim%20AI/tests/test_environment_and_specs.py) | `5 / 5` | Python 3.11, TF32 off policy, CUDA RTX 5070, manifests |
-| [`tests/test_frontend_e2e.py`](file:///F:/wce%202027%20thermosim%20AI/tests/test_frontend_e2e.py) | `1 / 1` | Real backend + Edge Chromium full-stack QA & exports |
-| [`tests/test_fullstack_integration.py`](file:///F:/wce%202027%20thermosim%20AI/tests/test_fullstack_integration.py) | `8 / 8` | Workflows A–C across `Case-0..2B`, `Case-1C`, concurrency |
-| [`tests/test_mms_and_convergence.py`](file:///F:/wce%202027%20thermosim%20AI/tests/test_mms_and_convergence.py) | `5 / 5` | Method of Manufactured Solutions & order-2 convergence |
-| [`tests/test_package2_scientific_integrity.py`](file:///F:/wce%202027%20thermosim%20AI/tests/test_package2_scientific_integrity.py) | `5 / 5` | Package 2 validated vs. coarse comparison & negative gates |
-| [`tests/test_package2r_frontend.py`](file:///F:/wce%202027%20thermosim%20AI/tests/test_package2r_frontend.py) | `1 / 1` | Package 2R Chromium badges, stale-poll race & CSV headers |
-| [`tests/test_package2r_remediation.py`](file:///F:/wce%202027%20thermosim%20AI/tests/test_package2r_remediation.py) | `6 / 6` | Package 2R `H-1`, `B3`, `H-2`, `M-1..M-3`, `L-1` regressions |
-| [`tests/test_package2s_frontend.py`](file:///F:/wce%202027%20thermosim%20AI/tests/test_package2s_frontend.py) | `1 / 1` | Package 2S deterministic delayed compare & `/results` race + `F-L1`/`F-L5` |
-| [`tests/test_package2s_remediation.py`](file:///F:/wce%202027%20thermosim%20AI/tests/test_package2s_remediation.py) | `6 / 6` | Package 2S `F-M1..F-M5`, `F-L2..F-L4`, identity `409`, concurrency barrier |
-| [`tests/test_parallel/`](file:///F:/wce%202027%20thermosim%20AI/tests/test_parallel/) | `14 / 14` | Parallel prediction & DDP/worker training parity |
-| [`tests/test_pinn/`](file:///F:/wce%202027%20thermosim%20AI/tests/test_pinn/) | `26 / 26` | Autograd, canonical checkpoint gates (`Case-0..2B`), step-lifted parity |
-| [`tests/test_test_infrastructure.py`](file:///F:/wce%202027%20thermosim%20AI/tests/test_test_infrastructure.py) | `7 / 7` | Process-tree cleanup, run isolation, historical screenshot hashes |
+| [`tests/test_analytical_and_crank_nicolson.py`](../tests/test_analytical_and_crank_nicolson.py) | `7 / 7` | Analytical vs. CN parity (`Case-0..2B`) & Rannacher startup |
+| [`tests/test_backend/`](../tests/test_backend) | `10 / 10` | API routes, schemas, resource bounds, cache, scientific integration |
+| [`tests/test_energy_conservation.py`](../tests/test_energy_conservation.py) | `3 / 3` | Simpson quadrature & FDM First-Law energy balance |
+| [`tests/test_environment_and_specs.py`](../tests/test_environment_and_specs.py) | `5 / 5` | Python 3.11, TF32 off policy, CUDA RTX 5070, manifests |
+| [`tests/test_frontend_e2e.py`](../tests/test_frontend_e2e.py) | `1 / 1` | Real backend + Edge Chromium full-stack QA & exports |
+| [`tests/test_fullstack_integration.py`](../tests/test_fullstack_integration.py) | `8 / 8` | Workflows A–C across `Case-0..2B`, `Case-1C`, concurrency |
+| [`tests/test_mms_and_convergence.py`](../tests/test_mms_and_convergence.py) | `5 / 5` | Method of Manufactured Solutions & order-2 convergence |
+| [`tests/test_package2_scientific_integrity.py`](../tests/test_package2_scientific_integrity.py) | `5 / 5` | Package 2 validated vs. coarse comparison & negative gates |
+| [`tests/test_package2r_frontend.py`](../tests/test_package2r_frontend.py) | `1 / 1` | Package 2R Chromium badges, stale-poll race & CSV headers |
+| [`tests/test_package2r_remediation.py`](../tests/test_package2r_remediation.py) | `6 / 6` | Package 2R `H-1`, `B3`, `H-2`, `M-1..M-3`, `L-1` regressions |
+| [`tests/test_package2s_frontend.py`](../tests/test_package2s_frontend.py) | `1 / 1` | Package 2S deterministic delayed compare & `/results` race + `F-L1`/`F-L5` |
+| [`tests/test_package2s_remediation.py`](../tests/test_package2s_remediation.py) | `6 / 6` | Package 2S `F-M1..F-M5`, `F-L2..F-L4`, identity `409`, concurrency barrier |
+| [`tests/test_parallel/`](../tests/test_parallel) | `14 / 14` | Parallel prediction & DDP/worker training parity |
+| [`tests/test_pinn/`](../tests/test_pinn) | `26 / 26` | Autograd, canonical checkpoint gates (`Case-0..2B`), step-lifted parity |
+| [`tests/test_test_infrastructure.py`](../tests/test_test_infrastructure.py) | `7 / 7` | Process-tree cleanup, run isolation, historical screenshot hashes |
 | **Total** | **`105 / 105 PASSED`** | |
 
 ### Slowest 15 Durations (Verbatim Observed Output)
@@ -77,4 +77,4 @@ npm --prefix frontend run build
 ## 3. Baseline Protection Check
 
 - Protected directories (`git diff --quiet 17f40a4 -- src/thermosim/physics src/thermosim/pinn src/thermosim/reference src/thermosim/parallel experiments`) → **`protected_exit=0`**.
-- [`WCE_Hackathon_2027_PS3.pdf`](file:///F:/wce%202027%20thermosim%20AI/WCE_Hackathon_2027_PS3.pdf) SHA-256 unchanged: `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`.
+- [`WCE_Hackathon_2027_PS3.pdf`](../WCE_Hackathon_2027_PS3.pdf) SHA-256 unchanged: `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`.

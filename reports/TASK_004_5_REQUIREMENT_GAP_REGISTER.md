@@ -1,8 +1,8 @@
 # TASK 004.5 — Requirement Gap Register & Next-Milestone Recommendation
 
-**Authority:** [`WCE_Hackathon_2027_PS3.pdf`](file:///F:/wce%202027%20thermosim%20AI/WCE_Hackathon_2027_PS3.pdf) vs Repository State at Commit `abe8864`  
+**Authority:** [`WCE_Hackathon_2027_PS3.pdf`](../WCE_Hackathon_2027_PS3.pdf) vs Repository State at Commit `abe8864`  
 **Audit Date:** 2026-12-14  
-**Source Audit Matrix:** [TASK_004_5_PDF_SENTENCE_LEVEL_AUDIT.md](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_004_5_PDF_SENTENCE_LEVEL_AUDIT.md)
+**Source Audit Matrix:** [TASK_004_5_PDF_SENTENCE_LEVEL_AUDIT.md](TASK_004_5_PDF_SENTENCE_LEVEL_AUDIT.md)
 
 ---
 

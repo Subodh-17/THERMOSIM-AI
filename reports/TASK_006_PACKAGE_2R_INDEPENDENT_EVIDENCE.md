@@ -6,7 +6,7 @@
 
 **Write isolation.**
 - The only files written in the workspace are this evidence file and `TASK_006_PACKAGE_2R_FRESH_INDEPENDENT_REVIEW.md`.
-- Every destructive probe ran on **scratch copies** of the canonical checkpoint folders, under `C:\Users\Subodh\AppData\Local\Temp\claude\s\575115057217\scratchpad\review_2r\`.
+- Every destructive probe ran on **scratch copies** of the canonical checkpoint folders, under `<user-home>\AppData\Local\Temp\claude\s\575115057217\scratchpad\review_2r\`.
 - The canonical `experiments/pinn/outputs/` was read-only.
 - The frontend build went to a scratch `--outDir`.
 - The pytest run created its normal (git-ignored) folders under `test-artifacts/`.
@@ -192,7 +192,7 @@ The slowest tests in attempt 2 were the E2E (45.6 s), the 2R frontend test (41.1
 
 ## 8. Probe scripts
 
-All are in `C:\Users\Subodh\AppData\Local\Temp\claude\s\575115057217\scratchpad\review_2r\`:
+All are in `<user-home>\AppData\Local\Temp\claude\s\575115057217\scratchpad\review_2r\`:
 
 | Script | Review area | What it does |
 |---|---|---|

@@ -9,7 +9,7 @@
 - `docs/validation/MATHEMATICAL_SPECIFICATION.md`, ADR-020 (`DECISIONS.md`), and the PS3 traceability;
 - the complete combined diff against `17f40a4`.
 
-**Evidence:** `reports/TASK_006_PACKAGE_2T_FINAL_INDEPENDENT_EVIDENCE.md`. Probes are in `C:\Users\Subodh\AppData\Local\Temp\claude\s\575115057217\scratchpad\review_2t\`.
+**Evidence:** `reports/TASK_006_PACKAGE_2T_FINAL_INDEPENDENT_EVIDENCE.md`. Probes are in `<user-home>\AppData\Local\Temp\claude\s\575115057217\scratchpad\review_2t\`.
 
 ## Verdict: **PASS**
 

@@ -1,8 +1,8 @@
 # TASK 014 — Repository & Closeout Integrity Audit (Phase 1)
 
-**Audit Target:** `F:\wce 2027 thermosim AI`  
+**Audit Target:** `<repo>`  
 **Audit Date:** 2026-12-16  
-**Verdict:** **`PASS — VERIFIED CONSISTENT`** (Final tracked source, tests, configs, and scientific assets at `HEAD` [`3b5bd13`](file:///F:/wce%202027%20thermosim%20AI/PROGRESS.md) match release-gate commit [`9f9123b`](file:///F:/wce%202027%20thermosim%20AI/tests/test_package4_frontend_qa.py) byte-for-byte.)
+**Verdict:** **`PASS — VERIFIED CONSISTENT`** (Final tracked source, tests, configs, and scientific assets at `HEAD` [`3b5bd13`](../PROGRESS.md) match release-gate commit [`9f9123b`](../tests/test_package4_frontend_qa.py) byte-for-byte.)
 
 ---
 
@@ -68,5 +68,5 @@ Executed Python SHA-256 verification directly against `deliverables/THERMOSIM_AI
 
 Executed `claude --version` cleanly during TASK 014 Phase 1:
 
-- **Observed Result:** Failed with PowerShell `CommandNotFoundException` — `C:\Users\Subodh\AppData\Roaming\npm/node_modules/@anthropic-ai/claude-code/bin/claude.exe` does not exist on this host.
+- **Observed Result:** Failed with PowerShell `CommandNotFoundException` — `<user-home>\AppData\Roaming\npm/node_modules/@anthropic-ai/claude-code/bin/claude.exe` does not exist on this host.
 - **Implication:** Per project truthfulness rules, independent review for TASK 014 cannot claim external `claude.exe` CLI execution and instead uses a fresh-context isolated subagent with explicit disclosure.

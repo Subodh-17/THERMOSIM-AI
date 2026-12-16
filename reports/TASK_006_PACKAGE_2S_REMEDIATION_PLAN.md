@@ -2,10 +2,10 @@
 
 **Baseline Commit:** `17f40a498bea2a4e776cf219288caa1631394e9d`  
 **Input Reviews:**
-- [`reports/TASK_006_PACKAGE_2_FRESH_ADVERSARIAL_REVIEW.md`](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_006_PACKAGE_2_FRESH_ADVERSARIAL_REVIEW.md)
-- [`reports/TASK_006_PACKAGE_2_REVIEW_EVIDENCE.md`](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_006_PACKAGE_2_REVIEW_EVIDENCE.md)
-- [`reports/TASK_006_PACKAGE_2R_FRESH_INDEPENDENT_REVIEW.md`](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_006_PACKAGE_2R_FRESH_INDEPENDENT_REVIEW.md)
-- [`reports/TASK_006_PACKAGE_2R_INDEPENDENT_EVIDENCE.md`](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_006_PACKAGE_2R_INDEPENDENT_EVIDENCE.md)
+- [`reports/TASK_006_PACKAGE_2_FRESH_ADVERSARIAL_REVIEW.md`](TASK_006_PACKAGE_2_FRESH_ADVERSARIAL_REVIEW.md)
+- [`reports/TASK_006_PACKAGE_2_REVIEW_EVIDENCE.md`](TASK_006_PACKAGE_2_REVIEW_EVIDENCE.md)
+- [`reports/TASK_006_PACKAGE_2R_FRESH_INDEPENDENT_REVIEW.md`](TASK_006_PACKAGE_2R_FRESH_INDEPENDENT_REVIEW.md)
+- [`reports/TASK_006_PACKAGE_2R_INDEPENDENT_EVIDENCE.md`](TASK_006_PACKAGE_2R_INDEPENDENT_EVIDENCE.md)
 
 **Scope Constraint:** Backend (`src/thermosim/backend/{core,schemas,services,validation}.py`), Frontend (`frontend/src/{App.tsx,api/client.ts,types/api.ts,components/{OverviewDashboard,VisualisationSuite}.tsx}`), tests (`tests/`), and reports (`PROGRESS.md`, `reports/`). Zero modifications to `src/thermosim/{physics,pinn,reference,parallel}`, `experiments/`, or `WCE_Hackathon_2027_PS3.pdf`.
 
@@ -16,8 +16,8 @@
 ### F-H1 (High) — Cross-Run Comparison Contamination & Unscoped State Attribution
 
 - **Root Cause:**
-  1. In [`App.tsx`](file:///F:/wce%202027%20thermosim%20AI/frontend/src/App.tsx) (`handleRunComparison`), `const simId = results.simulation_id` is captured before `await apiClient.compareWithReference(simId, ...)`, and upon completion `setComparison(cmp)` executes unconditionally without checking whether `results` still displays `simId` or whether a run switch/new comparison occurred while in flight. Switching runs does not cancel/invalidate pending comparison generations.
-  2. In [`VisualisationSuite.tsx`](file:///F:/wce%202027%20thermosim%20AI/frontend/src/components/VisualisationSuite.tsx), `activeAssessment`, CSV header assembly (`buildFrameCsvContent`), Compare plots, and JSON export (`handleExportJson`) read `comparison` directly without verifying `comparison.simulation_id === results.simulation_id`, and allow `comparison.validation_assessment` to override the run's stored `metadata.validation_assessment`.
+  1. In [`App.tsx`](../frontend/src/App.tsx) (`handleRunComparison`), `const simId = results.simulation_id` is captured before `await apiClient.compareWithReference(simId, ...)`, and upon completion `setComparison(cmp)` executes unconditionally without checking whether `results` still displays `simId` or whether a run switch/new comparison occurred while in flight. Switching runs does not cancel/invalidate pending comparison generations.
+  2. In [`VisualisationSuite.tsx`](../frontend/src/components/VisualisationSuite.tsx), `activeAssessment`, CSV header assembly (`buildFrameCsvContent`), Compare plots, and JSON export (`handleExportJson`) read `comparison` directly without verifying `comparison.simulation_id === results.simulation_id`, and allow `comparison.validation_assessment` to override the run's stored `metadata.validation_assessment`.
 - **Affected Files & Functions:**
   - `frontend/src/App.tsx`: `handleRunComparison`, `loadSimulationOutput`, `handleSubmitSimulation`, `invalidateComparison` (new), refs `activeResultSimIdRef`, `compareGenRef`, `compareRunIdRef`, `compareAbortRef`.
   - `frontend/src/api/client.ts`: `requestJson`, `compareWithReference`, `getSimulationResults` (add optional `{ signal?: AbortSignal }` + explicit `AbortError` mapping so aborted requests are never misreported as `"network_unreachable"`).

@@ -3,7 +3,7 @@
 **Reviewer:** independent principal reviewer. I did not implement Package 2, 2R or 2S.
 **Date:** 2026-12-15
 **Scope:** the complete combined working-tree diff against `17f40a4` (Package 1 commit), covering Package 2 + 2R + 2S. This is not just the latest 2S delta.
-**Evidence:** `reports/TASK_006_PACKAGE_2S_INDEPENDENT_EVIDENCE.md`. Probes and logs are in `C:\Users\Subodh\AppData\Local\Temp\claude\s\575115057217\scratchpad\review_2s\`.
+**Evidence:** `reports/TASK_006_PACKAGE_2S_INDEPENDENT_EVIDENCE.md`. Probes and logs are in `<user-home>\AppData\Local\Temp\claude\s\575115057217\scratchpad\review_2s\`.
 
 ## Verdict: **PASS WITH CONDITIONS**
 

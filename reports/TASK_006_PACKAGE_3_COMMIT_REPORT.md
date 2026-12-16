@@ -12,7 +12,7 @@
 ## 1. Pre-Commit Checks Verified
 
 - Verified branch `master` and parent `cd6a6761eace95bb5b6d8d373cbe0075b6ee3335`.
-- Verified `N-L1` documentation closure (`L-2`–`L-5` and `I-3` registered in [TASK_006_PACKAGE_3_RISK_REGISTER.md](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_006_PACKAGE_3_RISK_REGISTER.md) §2b) and independent fresh-context verdict **`CONDITION N-L1 SATISFIED`** recorded in [TASK_006_PACKAGE_3R_DOC_VERIFICATION_REPORT.md](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_006_PACKAGE_3R_DOC_VERIFICATION_REPORT.md).
+- Verified `N-L1` documentation closure (`L-2`–`L-5` and `I-3` registered in [TASK_006_PACKAGE_3_RISK_REGISTER.md](TASK_006_PACKAGE_3_RISK_REGISTER.md) §2b) and independent fresh-context verdict **`CONDITION N-L1 SATISFIED`** recorded in [TASK_006_PACKAGE_3R_DOC_VERIFICATION_REPORT.md](TASK_006_PACKAGE_3R_DOC_VERIFICATION_REPORT.md).
 - Confirmed zero edits to `src/thermosim/{physics,pinn,reference,parallel}`, `experiments/`, `docs/`, or `WCE_Hackathon_2027_PS3.pdf` (`protected_exit=0`, PDF SHA-256 `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`), no `runs/` directory, and zero untracked temporary/secret/dataset artifacts.
 - Confirmed zero source/test changes after final verification runs: `npm --prefix frontend run build` (`23.61 s`), full sequential `pytest` (`157 passed in 397.43 s`; independent review `157 passed in 413.14 s`), and `probe_baseline.py` (exit `0`).
 

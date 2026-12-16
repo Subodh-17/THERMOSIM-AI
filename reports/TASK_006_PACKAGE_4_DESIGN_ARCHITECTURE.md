@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-16  
 **Baseline Commit:** `83331e26663882a623eb292201c674762bcf3af5` (`83331e2`, Package 3 + 3R complete)  
-**Scope:** Scientific workbench frontend transformation covering [WCE_Hackathon_2027_PS3.pdf](file:///F:/wce%202027%20thermosim%20AI/WCE_Hackathon_2027_PS3.pdf) MUST-HAVE & GOOD-TO-HAVE workflows while closing gaps `G-04`, `G-12` (UI/test portion), `G-13`, `G-14`, `G-15`, `G-16`, `G-27`, `G-31`, `L-2`, and `L-3`.
+**Scope:** Scientific workbench frontend transformation covering [WCE_Hackathon_2027_PS3.pdf](../WCE_Hackathon_2027_PS3.pdf) MUST-HAVE & GOOD-TO-HAVE workflows while closing gaps `G-04`, `G-12` (UI/test portion), `G-13`, `G-14`, `G-15`, `G-16`, `G-27`, `G-31`, `L-2`, and `L-3`.
 
 ---
 

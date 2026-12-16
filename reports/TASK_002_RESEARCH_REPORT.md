@@ -1,9 +1,9 @@
 # TASK 002 — Scientific Research & Mathematical Specification Report
 
 **Project:** THERMOSIM AI (WCE Hackathon 2027 — Problem Statement 3)  
-**Workspace:** `F:\wce 2027 thermosim AI\`  
+**Workspace:** `<repo>/`  
 **Date:** 2026-12-14  
-**Authority:** [WCE_Hackathon_2027_PS3.pdf](file:///F:/wce%202027%20thermosim%20AI/WCE_Hackathon_2027_PS3.pdf)  
+**Authority:** [WCE_Hackathon_2027_PS3.pdf](../WCE_Hackathon_2027_PS3.pdf)  
 **Status:** Specification & Independent Reviews Complete (Stopped prior to environment setup, package installation, or code implementation)
 
 ---
@@ -21,7 +21,7 @@
 
 ## 2. Organizer Reference Verification (`research/REFERENCES_REVIEW.md`)
 
-Full details are documented in [REFERENCES_REVIEW.md](file:///F:/wce%202027%20thermosim%20AI/research/REFERENCES_REVIEW.md):
+Full details are documented in [REFERENCES_REVIEW.md](../research/REFERENCES_REVIEW.md):
 1. **ASME Paper:** *Physics-Informed Neural Networks for Heat Transfer Problems* — S. Cai, Z. Wang, S. Wang, P. Perdikaris, G. E. Karniadakis (*ASME J. Heat Transfer*, 143(6), `060801`, 2021, DOI `10.1115/1.4050542`). Motivates mesh-free thermal PINNs and convective BC handling; publisher URL returned `403` to automated HTTP checks.
 2. **DeepXDE Heat Equation Example (`200 OK`):** Adopted directly as `Case-0` smoke/parity benchmark.
 3. **DeepXDE Documentation (`200 OK`):** Documents RAR, gPINN, hard constraints, RFF, and parallel demos used as design patterns; DeepXDE itself remains benchmark-only (`ADR-001`).
@@ -31,7 +31,7 @@ Full details are documented in [REFERENCES_REVIEW.md](file:///F:/wce%202027%20th
 
 ## 3. Mathematical Specification & First Experiment Selection
 
-Full formulations are in [MATHEMATICAL_SPECIFICATION.md](file:///F:/wce%202027%20thermosim%20AI/docs/validation/MATHEMATICAL_SPECIFICATION.md):
+Full formulations are in [MATHEMATICAL_SPECIFICATION.md](../docs/validation/MATHEMATICAL_SPECIFICATION.md):
 - **Governing PDEs:** General 3D isotropic transient conduction $\rho c_p \partial_t T = \nabla\cdot(k\nabla T) + q'''$, specialized to constant-property 1D and 2D forms ($\partial_t T = \alpha \nabla^2 T + q'''/(\rho c_p)$, $\alpha = k/(\rho c_p)$), with explicit homogeneity, isotropy, constant-property, and adiabatic lateral/planar assumptions documented.
 - **Boundary Sign Conventions:** Consistent outward unit normal $\mathbf{n}$ with Dirichlet ($T = T_b$), inward-flux Neumann ($k\nabla T\cdot\mathbf{n} = q''_{\text{in}}$), and Robin ($-k\nabla T\cdot\mathbf{n} = h(T - T_\infty)$), plus 2D corner precedence (Dirichlet overrides Robin/Neumann).
 - **Non-Dimensionalization:** Deterministic $L_{\text{ref}}, T_{\text{ref}}, \Delta T_{\text{ref}}$ (with $1.0\,\text{K}$ positive floor), dimensionless temperature $\theta$, Fourier number $\text{Fo}_{\max}$, and Biot number $\text{Bi}$.
@@ -43,13 +43,13 @@ Full formulations are in [MATHEMATICAL_SPECIFICATION.md](file:///F:/wce%202027%2
 
 ## 4. Reference Solver, PINN & Parallel Specifications
 
-- **Reference Solvers ([REFERENCE_SOLVER_SPECIFICATION.md](file:///F:/wce%202027%20thermosim%20AI/docs/validation/REFERENCE_SOLVER_SPECIFICATION.md)):**
+- **Reference Solvers ([REFERENCE_SOLVER_SPECIFICATION.md](../docs/validation/REFERENCE_SOLVER_SPECIFICATION.md)):**
   - Closed-form exact solutions for `Case-0`, `Case-1A` (eigenvalue $\lambda_m \tan\lambda_m = \text{Bi}$), `Case-1B`, `Case-1C` ($t \ge 0.5\,\text{s}$), and `Case-2A`.
   - `float64` 1D Crank-Nicolson (`solve_banded`) and 2D sparse Crank-Nicolson (`splu`) with second-order ghost-node time averaging, 2D corner stencils, 4-step Rannacher smoothing for discontinuous step data only, and mandatory smooth MMS mixed-BC + source ($q''' \ne 0$) + $O(\Delta x^2 + \Delta t^2)$ convergence gates ($p \in [1.90, 2.10]$) before benchmarking PINNs.
   - Evaluation metrics: MAE, RMSE, $e_{L_2,\text{abs}}$, baseline-subtracted $e_{L_2,\Delta T}$ ($\epsilon = 10^{-12}$), $e_{L_\infty}$, and spatiotemporal error slices.
-- **PINN Training ([PINN_TRAINING_SPECIFICATION.md](file:///F:/wce%202027%20thermosim%20AI/docs/validation/PINN_TRAINING_SPECIFICATION.md)):**
+- **PINN Training ([PINN_TRAINING_SPECIFICATION.md](../docs/validation/PINN_TRAINING_SPECIFICATION.md)):**
   - MVA baseline: dimensionless `tanh` MLP (`4x64` 1D, `4x128` 2D), Sobol sampling, fixed dimensionless weights ($w_{\text{pde}}=1, w_{\text{ic}}=5, w_{\text{bc}}=5$), high-$\text{Bi}$ Robin normalization inside square, Adam cosine decay + optional `float64` L-BFGS, TF32 disabled + runtime-asserted, and CPU-seeded `state_dict` sharing across devices.
-- **Parallel Computing & Benchmarks ([PARALLEL_BENCHMARK_SPECIFICATION.md](file:///F:/wce%202027%20thermosim%20AI/docs/validation/PARALLEL_BENCHMARK_SPECIFICATION.md)):**
+- **Parallel Computing & Benchmarks ([PARALLEL_BENCHMARK_SPECIFICATION.md](../docs/validation/PARALLEL_BENCHMARK_SPECIFICATION.md)):**
   - Explicitly covers **Objective A** (parallel spatiotemporal grid inference) and **Objective B** (parallel model training) in isolated subprocesses comparing `seq_cpu` (`threads=1, interop=1`) vs `thread_cpu` ($P \in \{8, 24\}$ separating P-core and hybrid CPU scaling) / shared-memory `mp_cpu` vs `cuda_gpu` (`RTX 5070 Laptop GPU`) + optional `mp_cpu_subdomain` Schwarz benchmark.
   - Mandates `torch.cuda.synchronize()`, `torch.cuda.reset_peak_memory_stats()`, 50 ms resource polling, cold-start vs warm steady-state split, dimensionless `float32` inference parity ($\max|\theta_{\text{cpu}} - \theta_{\text{gpu}}| \le 10^{-5}$), and multi-seed training parity ($|\Delta \bar{e}_{L_2,\Delta T}| \le 0.5\%$).
 
@@ -59,10 +59,10 @@ Full formulations are in [MATHEMATICAL_SPECIFICATION.md](file:///F:/wce%202027%2
 
 Both independent review tracks completed cleanly in read-only mode without modifying original files:
 
-1. **EGM Goldfish Reviews ([EGM_MATHEMATICAL_REVIEW.md](file:///F:/wce%202027%20thermosim%20AI/reports/EGM_MATHEMATICAL_REVIEW.md)):**
+1. **EGM Goldfish Reviews ([EGM_MATHEMATICAL_REVIEW.md](EGM_MATHEMATICAL_REVIEW.md)):**
    - Selected 4 relevant Goldfish personas (`egm-zoom-out`, `egm-design`, `egm-implementation-readiness`, `egm-comprehension`); excluded `egm-codebase-details` & `egm-bootstrap-orchestrator` as premature.
    - Surfaced scope bloat (conflation of optional React/FastAPI UI and speculative PINN/ADI features into MUST-HAVE), symbol collisions ($\theta$, $T$, $\mathcal{R}_{\text{pde}}$), undefined scaling constants, missing `.detach()` on causal weights, impossible `float32` Kelvin ULP parity (`< 10^-5 K` at `400 K`), vacuous `Case-1B` quadrature sanity check, and 2D corner/CFL pitfalls.
-2. **Claude Pro Audit ([CLAUDE_MATHEMATICAL_REVIEW.md](file:///F:/wce%202027%20thermosim%20AI/reports/CLAUDE_MATHEMATICAL_REVIEW.md)):**
+2. **Claude Pro Audit ([CLAUDE_MATHEMATICAL_REVIEW.md](CLAUDE_MATHEMATICAL_REVIEW.md)):**
    - Executed via `C:\nvm4w\nodejs\claude.cmd` (`2.1.346`, Pro plan).
    - Verified governing PDE, Fourier/Robin/Neumann signs, Copper/Steel numbers, and exact analytical forms for `Case-0`, `Case-1B`, `Case-2A`.
    - Caught **3 critical blockers**: (a) ~7.3% flux quadrature error (~4% $\varepsilon_E$) on step-Dirichlet $t^{-1/2}$ singularities; (b) **low-Biot Robin blind spot** on Copper ($\text{Bi}=0.0623$, ~0.4% budget effect) unable to detect broken Robin BCs under a $2\%$ $L_2$ gate; and (c) impossible `float32` Kelvin ULP parity (`3.05e-5 K` spacing at `400 K`) — plus the factor-of-2 2D Crank-Nicolson oscillation bound error, `Case-1C` early-time Gibbs decay, hybrid P/E-core efficiency distortion, and `VALIDATION_PLAN.md` vs `MATHEMATICAL_SPECIFICATION.md` $\varepsilon_E$ inconsistency.
@@ -75,16 +75,16 @@ Both independent review tracks completed cleanly in read-only mode without modif
 
 | Gate Criterion | Status | Evidence |
 |---|---|---|
-| 1. All mandatory PS3 requirements accounted for | **PASS** | [PS3_REQUIREMENTS_TRACEABILITY.md](file:///F:/wce%202027%20thermosim%20AI/docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md) |
-| 2. Mathematical formulations documented | **PASS** | [MATHEMATICAL_SPECIFICATION.md](file:///F:/wce%202027%20thermosim%20AI/docs/validation/MATHEMATICAL_SPECIFICATION.md) |
+| 1. All mandatory PS3 requirements accounted for | **PASS** | [PS3_REQUIREMENTS_TRACEABILITY.md](../docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md) |
+| 2. Mathematical formulations documented | **PASS** | [MATHEMATICAL_SPECIFICATION.md](../docs/validation/MATHEMATICAL_SPECIFICATION.md) |
 | 3. IC & BCs explicitly defined for first experiment | **PASS** | `Case-0`, `Case-1A` ($\text{Bi}=2.0$), `Case-1B`, `Case-1C` |
-| 4. Reference-solver strategy justified | **PASS** | [REFERENCE_SOLVER_SPECIFICATION.md](file:///F:/wce%202027%20thermosim%20AI/docs/validation/REFERENCE_SOLVER_SPECIFICATION.md) |
-| 5. PINN losses formally specified | **PASS** | [PINN_TRAINING_SPECIFICATION.md](file:///F:/wce%202027%20thermosim%20AI/docs/validation/PINN_TRAINING_SPECIFICATION.md) |
-| 6. Energy conservation verification defined | **PASS** | [MATHEMATICAL_SPECIFICATION.md](file:///F:/wce%202027%20thermosim%20AI/docs/validation/MATHEMATICAL_SPECIFICATION.md) §5 |
-| 7. Parallel training & prediction benchmarking addressed | **PASS** | [PARALLEL_BENCHMARK_SPECIFICATION.md](file:///F:/wce%202027%20thermosim%20AI/docs/validation/PARALLEL_BENCHMARK_SPECIFICATION.md) |
-| 8. Independent EGM review documented | **PASS** | [EGM_MATHEMATICAL_REVIEW.md](file:///F:/wce%202027%20thermosim%20AI/reports/EGM_MATHEMATICAL_REVIEW.md) |
-| 9. Claude review documented (or explicitly marked blocked) | **PASS** | [CLAUDE_MATHEMATICAL_REVIEW.md](file:///F:/wce%202027%20thermosim%20AI/reports/CLAUDE_MATHEMATICAL_REVIEW.md) |
-| 10. Unresolved disagreements recorded | **PASS** | [EGM_MATHEMATICAL_REVIEW.md](file:///F:/wce%202027%20thermosim%20AI/reports/EGM_MATHEMATICAL_REVIEW.md) §3 & `TASK_002_RESEARCH_REPORT.md` §1 |
+| 4. Reference-solver strategy justified | **PASS** | [REFERENCE_SOLVER_SPECIFICATION.md](../docs/validation/REFERENCE_SOLVER_SPECIFICATION.md) |
+| 5. PINN losses formally specified | **PASS** | [PINN_TRAINING_SPECIFICATION.md](../docs/validation/PINN_TRAINING_SPECIFICATION.md) |
+| 6. Energy conservation verification defined | **PASS** | [MATHEMATICAL_SPECIFICATION.md](../docs/validation/MATHEMATICAL_SPECIFICATION.md) §5 |
+| 7. Parallel training & prediction benchmarking addressed | **PASS** | [PARALLEL_BENCHMARK_SPECIFICATION.md](../docs/validation/PARALLEL_BENCHMARK_SPECIFICATION.md) |
+| 8. Independent EGM review documented | **PASS** | [EGM_MATHEMATICAL_REVIEW.md](EGM_MATHEMATICAL_REVIEW.md) |
+| 9. Claude review documented (or explicitly marked blocked) | **PASS** | [CLAUDE_MATHEMATICAL_REVIEW.md](CLAUDE_MATHEMATICAL_REVIEW.md) |
+| 10. Unresolved disagreements recorded | **PASS** | [EGM_MATHEMATICAL_REVIEW.md](EGM_MATHEMATICAL_REVIEW.md) §3 & `TASK_002_RESEARCH_REPORT.md` §1 |
 
 ---
 

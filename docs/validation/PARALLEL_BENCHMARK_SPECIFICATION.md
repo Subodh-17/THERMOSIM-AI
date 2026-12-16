@@ -1,7 +1,7 @@
 # Parallel Computing & Benchmark Specification — THERMOSIM AI (Rev 2)
 
 **Status:** Phase 2 Specification (Remediated after EGM & Claude Pro Audits)  
-**Authority:** [WCE_Hackathon_2027_PS3.pdf](file:///F:/wce%202027%20thermosim%20AI/WCE_Hackathon_2027_PS3.pdf) — **MUST-HAVE** Sections 3.3 & 3.4
+**Authority:** [WCE_Hackathon_2027_PS3.pdf](../../WCE_Hackathon_2027_PS3.pdf) — **MUST-HAVE** Sections 3.3 & 3.4
 
 > **Symbol & Integrity Rules:**
 > - Wall-clock execution time is denoted $\tau_{\text{wall}}$ (with $\tau_{\text{seq}}, \tau_{\text{par}}, \tau_{\text{train}}, \tau_{\text{infer}}$) so it never collides with temperature $T$.

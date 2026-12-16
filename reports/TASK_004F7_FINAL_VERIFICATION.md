@@ -2,13 +2,13 @@
 
 **Date:** 2026-12-15  
 **Final Gate Outcome:** **`FAIL — C3 RETAINED AS CANDIDATE`**  
-**Controlling Authority:** [`WCE_Hackathon_2027_PS3.pdf`](file:///F:/wce%202027%20thermosim%20AI/WCE_Hackathon_2027_PS3.pdf) (`69,179` bytes, SHA-256 `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`, intact)
+**Controlling Authority:** [`WCE_Hackathon_2027_PS3.pdf`](../WCE_Hackathon_2027_PS3.pdf) (`69,179` bytes, SHA-256 `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`, intact)
 
 ---
 
 ## 1. Preserved Checkpoint & Config Verification (Rollback Manifest)
 
-Verified against [`experiments/pinn/outputs/candidates_task004F6/ROLLBACK_MANIFEST_TASK004F7.json`](file:///F:/wce%202027%20thermosim%20AI/experiments/pinn/outputs/candidates_task004F6/ROLLBACK_MANIFEST_TASK004F7.json):
+Verified against [`experiments/pinn/outputs/candidates_task004F6/ROLLBACK_MANIFEST_TASK004F7.json`](../experiments/pinn/outputs/candidates_task004F6/ROLLBACK_MANIFEST_TASK004F7.json):
 
 | Artifact | Path | Size (Bytes) | Verified SHA-256 Prefix | Status |
 |---|---|---|---|---|
@@ -52,8 +52,8 @@ Verified against [`experiments/pinn/outputs/candidates_task004F6/ROLLBACK_MANIFE
 ---
 
 ## 4. Delivered Reports (`reports/`)
-- [`reports/TASK_004F7_INDEPENDENT_SCIENTIFIC_AUDIT.md`](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_004F7_INDEPENDENT_SCIENTIFIC_AUDIT.md)
-- [`reports/TASK_004F7_CLAUDE_REVIEW.md`](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_004F7_CLAUDE_REVIEW.md)
-- [`reports/TASK_004F7_PROMOTION_REPORT.md`](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_004F7_PROMOTION_REPORT.md)
-- [`reports/TASK_004F7_REQUIREMENTS_TRACEABILITY.md`](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_004F7_REQUIREMENTS_TRACEABILITY.md)
-- [`reports/TASK_004F7_FINAL_VERIFICATION.md`](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_004F7_FINAL_VERIFICATION.md)
+- [`reports/TASK_004F7_INDEPENDENT_SCIENTIFIC_AUDIT.md`](TASK_004F7_INDEPENDENT_SCIENTIFIC_AUDIT.md)
+- [`reports/TASK_004F7_CLAUDE_REVIEW.md`](TASK_004F7_CLAUDE_REVIEW.md)
+- [`reports/TASK_004F7_PROMOTION_REPORT.md`](TASK_004F7_PROMOTION_REPORT.md)
+- [`reports/TASK_004F7_REQUIREMENTS_TRACEABILITY.md`](TASK_004F7_REQUIREMENTS_TRACEABILITY.md)
+- [`reports/TASK_004F7_FINAL_VERIFICATION.md`](TASK_004F7_FINAL_VERIFICATION.md)

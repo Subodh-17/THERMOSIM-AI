@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-15  
 **Base Commit:** `ce98ffb` (uncommitted Task 004F.5–004F.8 working tree preserved untouched; zero git commits/pushes)  
-**Module Package:** [`src/thermosim/backend/`](file:///f:/wce%202027%20thermosim%20AI/src/thermosim/backend/__init__.py)
+**Module Package:** [`src/thermosim/backend/`](../src/thermosim/backend/__init__.py)
 
 ---
 
@@ -10,11 +10,11 @@
 
 | Component | Purpose & Key Symbols | File Link |
 |---|---|---|
-| Core lifecycle & caching | `BackendSettings` (env-configurable CORS origins, queue/thread bounds, grid point cap `250,000`, training step cap `2,000`, job timeout `120 s`), `CheckpointCache` (lazy thread-safe loading of `HeatPINN` / `StepLiftedHeatPINN` via `load_pinn_checkpoint` and `clone_pinn_model`), `BackendRuntime` (`ThreadPoolExecutor` + CUDA mutex `gpu_lock`). | [core.py](file:///f:/wce%202027%20thermosim%20AI/src/thermosim/backend/core.py) |
-| Strict validation schemas | Pydantic v2 models (`ConfigDict(extra="forbid")`), finite checks, odd-integer Simpson grid validation (`nx, ny, nt >= 3`), SI physical positivity checks (`k, rho, cp, Lx, Ly, t_max > 0`, Kelvin `> 0`), structured `ErrorResponse`, unit-annotated metadata, energy metrics, and comparison payloads. | [schemas.py](file:///f:/wce%202027%20thermosim%20AI/src/thermosim/backend/schemas.py) |
-| Simulation orchestration | `SimulationManager` implementing `health`, `system_info`, `list_cases`, `get_case`, non-mutating `_resolve_problem_and_validate`, background execution across `pinn_pretrained` (`HeatPINN` & `StepLiftedHeatPINN`), bounded `pinn_train`, and `reference` (`analytical` / 1D-2D `Crank-Nicolson`), First-Law conservation audit, downsampled `get_results`, `cancel_simulation`, and `compare_with_reference`. | [services.py](file:///f:/wce%202027%20thermosim%20AI/src/thermosim/backend/services.py) |
-| HTTP endpoints | FastAPI `APIRouter` under `/api` exposing all required health, system, case-discovery, run, status, cancel, metadata, results, and compare routes without blocking the asyncio event loop (`asyncio.to_thread` waits/execution). | [api.py](file:///f:/wce%202027%20thermosim%20AI/src/thermosim/backend/api.py) |
-| App factory & middleware | `create_app()` FastAPI factory with async `lifespan` cleanup, CORS middleware, structured JSON handlers for `BackendError`, `RequestValidationError` (`jsonable_encoder` for Python `ValueError` contexts), and `Exception` (`500`), plus `app = create_app()` for Uvicorn. | [app.py](file:///f:/wce%202027%20thermosim%20AI/src/thermosim/backend/app.py) |
+| Core lifecycle & caching | `BackendSettings` (env-configurable CORS origins, queue/thread bounds, grid point cap `250,000`, training step cap `2,000`, job timeout `120 s`), `CheckpointCache` (lazy thread-safe loading of `HeatPINN` / `StepLiftedHeatPINN` via `load_pinn_checkpoint` and `clone_pinn_model`), `BackendRuntime` (`ThreadPoolExecutor` + CUDA mutex `gpu_lock`). | [core.py](../src/thermosim/backend/core.py) |
+| Strict validation schemas | Pydantic v2 models (`ConfigDict(extra="forbid")`), finite checks, odd-integer Simpson grid validation (`nx, ny, nt >= 3`), SI physical positivity checks (`k, rho, cp, Lx, Ly, t_max > 0`, Kelvin `> 0`), structured `ErrorResponse`, unit-annotated metadata, energy metrics, and comparison payloads. | [schemas.py](../src/thermosim/backend/schemas.py) |
+| Simulation orchestration | `SimulationManager` implementing `health`, `system_info`, `list_cases`, `get_case`, non-mutating `_resolve_problem_and_validate`, background execution across `pinn_pretrained` (`HeatPINN` & `StepLiftedHeatPINN`), bounded `pinn_train`, and `reference` (`analytical` / 1D-2D `Crank-Nicolson`), First-Law conservation audit, downsampled `get_results`, `cancel_simulation`, and `compare_with_reference`. | [services.py](../src/thermosim/backend/services.py) |
+| HTTP endpoints | FastAPI `APIRouter` under `/api` exposing all required health, system, case-discovery, run, status, cancel, metadata, results, and compare routes without blocking the asyncio event loop (`asyncio.to_thread` waits/execution). | [api.py](../src/thermosim/backend/api.py) |
+| App factory & middleware | `create_app()` FastAPI factory with async `lifespan` cleanup, CORS middleware, structured JSON handlers for `BackendError`, `RequestValidationError` (`jsonable_encoder` for Python `ValueError` contexts), and `Exception` (`500`), plus `app = create_app()` for Uvicorn. | [app.py](../src/thermosim/backend/app.py) |
 
 ---
 

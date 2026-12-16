@@ -6,8 +6,8 @@ Generated 2026-12-16 by `build_kit.py finalize` (session scratch script; its che
 
 | Item | Value |
 |---|---|
-| Folder | `F:\wce 2027 thermosim AI\deliverables\THERMOSIM_AI_PPT_PREPARATION_KIT\` |
-| Archive | `F:\wce 2027 thermosim AI\deliverables\THERMOSIM_AI_PPT_PREPARATION_KIT.zip` |
+| Folder | `<repo>/deliverables\THERMOSIM_AI_PPT_PREPARATION_KIT\` |
+| Archive | `<repo>/deliverables\THERMOSIM_AI_PPT_PREPARATION_KIT.zip` |
 | Archive size | 14,206,360 bytes (13.5 MiB); folder ≈ 15 MB |
 | Files in archive | 131 (130 content files + `MANIFEST_SHA256.txt`) |
 | Archive SHA-256 | `fdf5c1aaf9edc22b9b69c2d7bdd8e5294b6ab13c56df88de71929c37b2e5bf18` |

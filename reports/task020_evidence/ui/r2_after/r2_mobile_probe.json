@@ -1,0 +1,258 @@
+{
+ "errors": [],
+ "m390_disabled_results": {
+  "disabled": true,
+  "title": "Run a simulation, or open one from Session History, first",
+  "height_px": 44
+ },
+ "m390_nav_targets": [
+  {
+   "text": "Overview",
+   "w": 97,
+   "h": 44
+  },
+  {
+   "text": "Simulation Workspace",
+   "w": 173,
+   "h": 44
+  },
+  {
+   "text": "Results & Visualisation",
+   "w": 174,
+   "h": 44
+  },
+  {
+   "text": "Benchmarks",
+   "w": 114,
+   "h": 44
+  }
+ ],
+ "m390_schematic": {
+  "svg_labels_visible": false,
+  "svg_text_px_min": null,
+  "list_visible": true,
+  "list_font_px": 12,
+  "list_text": "Domain | Lx = 0.4 m \u00d7 Ly = 0.3 m | Left | T = 350 K | Right | h=250 W/(m\u00b2\u00b7K), T\u221e=300 K | Top | q'' = 0 (Adiabatic) | Bottom | q'' = 0 (Adiabatic)"
+ },
+ "m390_heatmap": {
+  "chart": {
+   "w": 332,
+   "h": 460,
+   "y": 347
+  },
+  "plot": {
+   "x": 91,
+   "y": 461,
+   "w": 254,
+   "h": 191
+  },
+  "colorbar": {
+   "x": 104,
+   "y": 732,
+   "w": 230,
+   "h": 69
+  },
+  "legend": null,
+  "xtitle": {
+   "x": 203,
+   "y": 687,
+   "w": 30,
+   "h": 17
+  },
+  "title": {
+   "x": 89,
+   "y": 382,
+   "w": 213,
+   "h": 17
+  },
+  "modebar": {
+   "x": 167,
+   "y": 349,
+   "w": 192,
+   "h": 24
+  },
+  "colorbar_below_plot": true,
+  "colorbar_overlaps_xtitle": false,
+  "title_overlaps_plot": false,
+  "title_overlaps_modebar": false
+ },
+ "m390_legend_charts": [
+  {
+   "chart": {
+    "w": 332,
+    "h": 360,
+    "y": 1228
+   },
+   "plot": {
+    "x": 91,
+    "y": 1312,
+    "w": 246,
+    "h": 180
+   },
+   "colorbar": null,
+   "legend": {
+    "x": 91,
+    "y": 1559,
+    "w": 176,
+    "h": 29
+   },
+   "xtitle": {
+    "x": 199,
+    "y": 1527,
+    "w": 30,
+    "h": 17
+   },
+   "title": {
+    "x": 103,
+    "y": 1263,
+    "w": 184,
+    "h": 17
+   },
+   "modebar": {
+    "x": 167,
+    "y": 1230,
+    "w": 192,
+    "h": 24
+   },
+   "legend_overlaps_xtitle": false,
+   "legend_overlaps_plot": false
+  }
+ ],
+ "m390_scroll_width": [
+  390,
+  390
+ ],
+ "desk_disabled_results": {
+  "disabled": true,
+  "title": "Run a simulation, or open one from Session History, first",
+  "height_px": 56
+ },
+ "desk_nav_targets": [
+  {
+   "text": "Overview",
+   "w": 97,
+   "h": 56
+  },
+  {
+   "text": "Simulation Workspace",
+   "w": 173,
+   "h": 56
+  },
+  {
+   "text": "Results & Visualisation",
+   "w": 174,
+   "h": 56
+  },
+  {
+   "text": "Benchmarks",
+   "w": 114,
+   "h": 56
+  }
+ ],
+ "desk_schematic": {
+  "svg_labels_visible": true,
+  "svg_text_px_min": 14,
+  "list_visible": false,
+  "list_font_px": 12,
+  "list_text": null
+ },
+ "desk_heatmap": {
+  "chart": {
+   "w": 780,
+   "h": 460,
+   "y": 440
+  },
+  "plot": {
+   "x": 463,
+   "y": 484,
+   "w": 483,
+   "h": 362
+  },
+  "colorbar": {
+   "x": 1030,
+   "y": 484,
+   "w": 69,
+   "h": 363
+  },
+  "legend": null,
+  "xtitle": {
+   "x": 689,
+   "y": 881,
+   "w": 30,
+   "h": 17
+  },
+  "title": {
+   "x": 614,
+   "y": 448,
+   "w": 213,
+   "h": 17
+  },
+  "modebar": {
+   "x": 916,
+   "y": 442,
+   "w": 192,
+   "h": 24
+  },
+  "colorbar_below_plot": false,
+  "colorbar_overlaps_xtitle": false,
+  "title_overlaps_plot": false,
+  "title_overlaps_modebar": false
+ },
+ "desk_legend_charts": [
+  {
+   "chart": {
+    "w": 662,
+    "h": 360,
+    "y": 910
+   },
+   "plot": {
+    "x": 99,
+    "y": 954,
+    "w": 576,
+    "h": 229
+   },
+   "colorbar": null,
+   "legend": {
+    "x": 99,
+    "y": 1229,
+    "w": 176,
+    "h": 29
+   },
+   "xtitle": {
+    "x": 372,
+    "y": 1218,
+    "w": 30,
+    "h": 17
+   },
+   "title": {
+    "x": 276,
+    "y": 918,
+    "w": 184,
+    "h": 17
+   },
+   "modebar": {
+    "x": 505,
+    "y": 912,
+    "w": 192,
+    "h": 24
+   },
+   "legend_overlaps_xtitle": false,
+   "legend_overlaps_plot": false
+  }
+ ],
+ "desk_benchmark_baseline_row": [
+  "seq_cpu",
+  "fa4e4a5a92c044cd",
+  "0.1840 s",
+  "0.0008 s",
+  "0.0112 s",
+  "0.1967 s",
+  "1.00\u00d7",
+  "0 (baseline)",
+  "0 K (baseline)"
+ ],
+ "desk_scroll_width": [
+  1440,
+  1440
+ ]
+}

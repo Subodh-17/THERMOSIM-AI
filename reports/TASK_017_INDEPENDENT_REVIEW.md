@@ -8,9 +8,9 @@
 ## 1. External CLI Verification Disclosure
 
 Independent verification (`Get-Command claude` / `claude --version`) confirmed the external Anthropic `claude` CLI is **unavailable** in this Windows environment:
-- `Get-Command claude` resolves to `C:\Users\Subodh\AppData\Roaming\npm\claude.ps1` (`ExternalScript`).
+- `Get-Command claude` resolves to `<user-home>\AppData\Roaming\npm\claude.ps1` (`ExternalScript`).
 - `claude --version` fails immediately with `CommandNotFoundException`:
-  `The term 'C:\Users\Subodh\AppData\Roaming\npm/node_modules/@anthropic-ai/claude-code/bin/claude.exe' is not recognized as the name of a cmdlet, function, script file, or operable program...`
+  `The term '<user-home>\AppData\Roaming\npm/node_modules/@anthropic-ai/claude-code/bin/claude.exe' is not recognized as the name of a cmdlet, function, script file, or operable program...`
 
 Per project verification discipline, fresh-context independent challenge review was executed via read-only `self` subagents inspecting the repository, codebase, and TASK 017 deliverables directly without modifying workspace files.
 

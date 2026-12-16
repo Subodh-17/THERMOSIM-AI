@@ -57,7 +57,7 @@
 - **Mathematical & Computational Contribution:**
   - Documents PINN enhancements directly relevant to our risk register: residual-based adaptive sampling (RAR), gradient-enhanced PINNs (gPINN), hard-constrained PINNs (`hPINN`), multi-scale Fourier features, and parallel training demos.
 - **Limitations & Relevance to THERMOSIM AI:**
-  - As established in [TECHNOLOGY_ASSESSMENT.md](file:///F:/wce%202027%20thermosim%20AI/docs/architecture/TECHNOLOGY_ASSESSMENT.md), `deepxde` is not installed locally and abstracts away fine-grained control over custom integral energy-conservation losses, TF32 behavior, and controlled sequential vs CPU-multiprocess vs CUDA GPU benchmarking. We use DeepXDE's documented techniques as design patterns in our transparent PyTorch engine.
+  - As established in [TECHNOLOGY_ASSESSMENT.md](../docs/architecture/TECHNOLOGY_ASSESSMENT.md), `deepxde` is not installed locally and abstracts away fine-grained control over custom integral energy-conservation losses, TF32 behavior, and controlled sequential vs CPU-multiprocess vs CUDA GPU benchmarking. We use DeepXDE's documented techniques as design patterns in our transparent PyTorch engine.
 
 ### 4. PDEBench GitHub Repository
 - **Exact Title:** *GitHub - pdebench/PDEBench: PDEBench: An Extensive Benchmark for Scientific Machine Learning*

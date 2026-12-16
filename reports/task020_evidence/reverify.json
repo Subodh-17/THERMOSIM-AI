@@ -23,7 +23,7 @@
    "gate_rel_l2": 0.01,
    "gate_eps_e": 0.01,
    "pass": true,
-   "seconds": 1.24
+   "seconds": 0.39
   },
   {
    "case": "Case-1A",
@@ -41,7 +41,7 @@
    "gate_rel_l2": 0.02,
    "gate_eps_e": 0.01,
    "pass": true,
-   "seconds": 0.51
+   "seconds": 0.2
   },
   {
    "case": "Case-1B",
@@ -59,7 +59,7 @@
    "gate_rel_l2": 0.02,
    "gate_eps_e": 0.005,
    "pass": true,
-   "seconds": 0.14
+   "seconds": 0.07
   },
   {
    "case": "Case-2A",
@@ -77,7 +77,7 @@
    "gate_rel_l2": 0.02,
    "gate_eps_e": 0.01,
    "pass": true,
-   "seconds": 4.21
+   "seconds": 3.45
   },
   {
    "case": "Case-2B",
@@ -95,7 +95,7 @@
    "gate_rel_l2": 0.03,
    "gate_eps_e": 0.015,
    "pass": true,
-   "seconds": 5.85
+   "seconds": 3.81
   }
  ]
 }

@@ -1,6 +1,6 @@
 # TASK 014 — Incremental `SimulationManager` Extraction Roadmap (Phase 4)
 
-**Target Module:** [`src/thermosim/backend/services.py`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/backend/services.py) (`2,816` lines post-Phase 1; `SimulationManager` spans `L270–L2816`)  
+**Target Module:** [`src/thermosim/backend/services.py`](../src/thermosim/backend/services.py) (`2,816` lines post-Phase 1; `SimulationManager` spans `L270–L2816`)  
 **Guiding Constraint:** Preserve single-process FastAPI + `BackendRuntime` (`ADR-026`) architecture, zero public HTTP/schema regressions, zero changes to scientific math, compatibility for existing test monkeypatches (`_solve_reference_grid`, `_predict_on_grid`, `_gpu`, `_resolve_validated_case2b_reference`, `_validated_2b_ref_cache`), and strict lock-ordering safety (`_jobs_lock` never held across long compute or SQLite waits where already isolated).
 
 ---
@@ -11,7 +11,7 @@ Before extracting code, coupling analysis of `services.py` (`2,816` lines) shows
 
 | Candidate Responsibility | Recommendation | Dependency & Lock Evidence |
 |---|---|---|
-| **Canonical Case Catalog** | **Completed (Phase 1)** | [`catalog.py`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/backend/catalog.py) (`236` lines). Owns `_evidence_lock` + `_canonical_metrics_cache`. Remaining tie: `_resolve_problem_and_validate` still imports `get_canonical_case` directly (`services.py:417`). |
+| **Canonical Case Catalog** | **Completed (Phase 1)** | [`catalog.py`](../src/thermosim/backend/catalog.py) (`236` lines). Owns `_evidence_lock` + `_canonical_metrics_cache`. Remaining tie: `_resolve_problem_and_validate` still imports `get_canonical_case` directly (`services.py:417`). |
 | **Cache & Memory Management** | **Do NOT split further** | Already cleanly isolated in `core.py` (`CheckpointCache` + `BoundedFieldCache` spanning `core.py:401–878`, `478` lines; `FieldSnapshot` + `BoundedFieldCache` at `core.py:628–878`, `251` lines) and `store.py` (`JobStore`). |
 | **Simulation Lifecycle + Job State/Cancellation + Telemetry** | **Keep unified in thin `SimulationManager` facade** | `submit_simulation`, `_transition_locked`, `cancel_simulation`, `wait_for`, `get_status`, `list_simulations`, `health`, `system_info`, and `shutdown` all synchronize on `self._jobs` via `self._jobs_lock` (`services.py:283`) and `_transition_locked` (`L771–789`). Splitting state tracking from lifecycle locks invites cross-class lock-ordering bugs with zero modularity gain. |
 | **Problem Resolution & Admission Validation** | **Extract (Phase 2)** | Pure config/physics-spec construction (`L110–118`, `L188–267`, `L413–674`); needs `BackendSettings` and `CheckpointCache` (uses `get_canonical_case` directly at `services.py:417`, and can optionally accept `CanonicalCaseCatalog`). Zero `_jobs_lock` or `JobStore` dependency. |
@@ -32,7 +32,7 @@ Before extracting code, coupling analysis of `services.py` (`2,816` lines) shows
 - **Callers & Dependencies:**
   - `SimulationManager.submit_simulation` (`services.py:690`)
   - `_open_completed_snapshot` when `need_problem=True` (`services.py:1966`)
-  - Test caller: [`tests/test_package8_api_cleanups.py:22`](file:///F:/wce%202027%20thermosim%20AI/tests/test_package8_api_cleanups.py) imports `_has_t0_dirichlet_ic_mismatch` from `thermosim.backend.services` -> **must preserve re-export alias in `services.py`**.
+  - Test caller: [`tests/test_package8_api_cleanups.py:22`](../tests/test_package8_api_cleanups.py) imports `_has_t0_dirichlet_ic_mismatch` from `thermosim.backend.services` -> **must preserve re-export alias in `services.py`**.
 - **Interface Compatibility:** Keep `mgr._resolve_problem_and_validate(req)` delegator and re-export `_has_t0_dirichlet_ic_mismatch` in `services.py`.
 - **Required Contract Tests:** Direct unit tests verifying custom IC/BC/`t_max`/`dimension`/hardware RAM/VRAM admission errors (`422`), canonical lock checks, and `reconstruct_problem_from_request` reload succeeding even if GPU/checkpoint state changed post-run (`P3-L-2`).
 - **Rollback Strategy:** Single-module `git revert`; re-inline `_resolve_problem_and_validate` with zero database or API schema side effects.
@@ -50,21 +50,21 @@ Before extracting code, coupling analysis of `services.py` (`2,816` lines) shows
 ### Phase 3.5 — Shared Reference Solver Helper -> `src/thermosim/backend/reference_runner.py` (~`65` lines)
 - **Current Source & Exact Lines:** `services.py:1376–1392` (`_classify_reference_quality`, `17` lines) and `L1394–1422` (`_solve_reference_grid`, `29` lines).
 - **Why Mandatory Before Phase 4:** `_compute_comparison_from_snapshot` (`L2409, 2432, 2433`) and `_execute_job` (`L953–956`) both call these two methods. Moreover, **8 test files** directly monkeypatch `mgr._solve_reference_grid`:
-  - [`test_api_routes_and_validation.py:154-185`](file:///F:/wce%202027%20thermosim%20AI/tests/test_backend/test_api_routes_and_validation.py)
-  - [`test_reliability_compare_admission.py:34-119`](file:///F:/wce%202027%20thermosim%20AI/tests/test_backend/test_reliability_compare_admission.py) *(exercises `/compare` admission concurrency)*
-  - [`test_reliability_logging.py:53-72`](file:///F:/wce%202027%20thermosim%20AI/tests/test_backend/test_reliability_logging.py)
-  - [`test_reliability_persistence.py:414-436`](file:///F:/wce%202027%20thermosim%20AI/tests/test_backend/test_reliability_persistence.py)
-  - [`test_reliability_shutdown.py:97-104`](file:///F:/wce%202027%20thermosim%20AI/tests/test_backend/test_reliability_shutdown.py)
-  - [`test_reliability_wait.py:20-170`](file:///F:/wce%202027%20thermosim%20AI/tests/test_backend/test_reliability_wait.py)
-  - [`test_task013_event_loop.py:259-322`](file:///F:/wce%202027%20thermosim%20AI/tests/test_backend/test_task013_event_loop.py)
-  - [`test_package2r_remediation.py:234-294`](file:///F:/wce%202027%20thermosim%20AI/tests/test_package2r_remediation.py)
+  - [`test_api_routes_and_validation.py:154-185`](../tests/test_backend/test_api_routes_and_validation.py)
+  - [`test_reliability_compare_admission.py:34-119`](../tests/test_backend/test_reliability_compare_admission.py) *(exercises `/compare` admission concurrency)*
+  - [`test_reliability_logging.py:53-72`](../tests/test_backend/test_reliability_logging.py)
+  - [`test_reliability_persistence.py:414-436`](../tests/test_backend/test_reliability_persistence.py)
+  - [`test_reliability_shutdown.py:97-104`](../tests/test_backend/test_reliability_shutdown.py)
+  - [`test_reliability_wait.py:20-170`](../tests/test_backend/test_reliability_wait.py)
+  - [`test_task013_event_loop.py:259-322`](../tests/test_backend/test_task013_event_loop.py)
+  - [`test_package2r_remediation.py:234-294`](../tests/test_package2r_remediation.py)
 - **Compatibility Strategy:** Move implementation to `reference_runner.py` (`solve_reference_grid`, `classify_reference_quality`) and inject dynamic lookup callables (`lambda ...: self._solve_reference_grid(...)`) into `ReferenceComparator` & `SimulationExecutor` (or update tests intentionally in the same PR), keeping `SimulationManager._solve_reference_grid` as the thin monkeypatchable seam during transition.
 - **Risk & Complexity:** **Low Risk / Low Complexity** (`~45` net lines removed -> `~2,091` lines).
 
 ### Phase 4 — Extract `ReferenceComparator` -> `src/thermosim/backend/comparator.py` (~`640` lines)
 - **Current Source & Exact Lines:** `services.py:2191–2331` (`_resolve_validated_case2b_reference`, `141` lines), `L2333–2354` (`_prepare_comparison_payload`), `L2356–2781` (`_compute_comparison_from_snapshot`, `426` lines), `L2783–2816` (`compare_with_reference*`). Move `_validated_2b_lock`, `_validated_2b_ref_cache`, `_high_nt_2b_ref_cache`, and `RegularGridInterpolator` cleanly.
 - **Proposed Boundary & Test Compatibility:** `ReferenceComparator(settings, presenter, solve_reference_grid, classify_reference_quality, on_compare_outcome)` exposing `compare`, `compare_binary`, and `resolve_validated_case2b_reference`.
-  - **Crucial Test Hook [`test_package2s_remediation.py:459-482`](file:///F:/wce%202027%20thermosim%20AI/tests/test_package2s_remediation.py):** Monkeypatches `mgr._resolve_validated_case2b_reference` **and** asserts `mgr._validated_2b_ref_cache is not None` and `mgr._validated_2b_ref_cache[3].flags.writeable is False`. Therefore, `SimulationManager` MUST expose a forwarding property `_validated_2b_ref_cache` (delegating getter/setter to `self.comparator._validated_2b_ref_cache`) and `ReferenceComparator` must route Case-2B resolution via injected `resolve_2b_ref` (calling `self._resolve_validated_case2b_reference` on manager) or migrate that test alongside extraction.
+  - **Crucial Test Hook [`test_package2s_remediation.py:459-482`](../tests/test_package2s_remediation.py):** Monkeypatches `mgr._resolve_validated_case2b_reference` **and** asserts `mgr._validated_2b_ref_cache is not None` and `mgr._validated_2b_ref_cache[3].flags.writeable is False`. Therefore, `SimulationManager` MUST expose a forwarding property `_validated_2b_ref_cache` (delegating getter/setter to `self.comparator._validated_2b_ref_cache`) and `ReferenceComparator` must route Case-2B resolution via injected `resolve_2b_ref` (calling `self._resolve_validated_case2b_reference` on manager) or migrate that test alongside extraction.
 - **Interface Compatibility & Outcomes:** Replace inline `_jobs_lock` + `self.store.update_validation` + nested `_monotonic_compare_outcome` (`L2559–2687`) with `SimulationManager._apply_compare_outcome` (`on_compare_outcome` callback).
 - **Required Contract Tests:** `test_backend_scientific_integration.py`, `test_package2s_remediation.py`, `test_package2r_remediation.py`, `test_package2t_remediation.py`, `test_binary_transport.py`, `test_reliability_compare_admission.py`.
 - **Rollback Strategy:** Revert file cleanly; cached 2B reference tensors are lazy in-memory only.
@@ -73,7 +73,7 @@ Before extracting code, coupling analysis of `services.py` (`2,816` lines) shows
 ### Phase 5 — Extract `SimulationExecutor` -> `src/thermosim/backend/executor.py` (~`550` lines)
 - **Current Source & Exact Lines:** `services.py:836–846` (`_gpu`, `11` lines), `L848–1335` (`_execute_job`, `488` lines), `L1337–1374` (`_predict_on_grid`, `38` lines) = `537` source lines remaining after Phase 3.5.
 - **Proposed Boundary & Test Compatibility:** Extract compute/training/inference/energy-audit orchestration into `SimulationExecutor.run(...)` using stage/abort/persistence callbacks (`on_stage`, `check_abort`, `commit_success`, `commit_failure`).
-  - **Crucial Test Hooks:** [`test_reliability_abort.py:189-254`](file:///F:/wce%202027%20thermosim%20AI/tests/test_backend/test_reliability_abort.py) and [`test_package2r_remediation.py:206-213`](file:///F:/wce%202027%20thermosim%20AI/tests/test_package2r_remediation.py) directly monkeypatch `mgr._predict_on_grid` and call/enter `mgr._gpu()`. Preserve `SimulationManager._predict_on_grid` and `_gpu` thin delegates with dynamic callback wiring (`lambda ...: self._predict_on_grid(...)`, `self._gpu(...)`) until tests target `SimulationExecutor` directly.
+  - **Crucial Test Hooks:** [`test_reliability_abort.py:189-254`](../tests/test_backend/test_reliability_abort.py) and [`test_package2r_remediation.py:206-213`](../tests/test_package2r_remediation.py) directly monkeypatch `mgr._predict_on_grid` and call/enter `mgr._gpu()`. Preserve `SimulationManager._predict_on_grid` and `_gpu` thin delegates with dynamic callback wiring (`lambda ...: self._predict_on_grid(...)`, `self._gpu(...)`) until tests target `SimulationExecutor` directly.
 - **Interface Compatibility & Sequencing:** Must execute last because `_execute_job` touches GPU mutex, TF32 guard, canonical evidence (`catalog`), PINN training/inference, `.npz` atomic persistence + late-abort unlink, and `BoundedFieldCache.put`.
 - **Required Contract Tests:** Full suite (`235+` tests) covering `test_reliability_abort.py`, `test_reliability_persistence.py`, `test_reliability_shutdown.py`, `test_task013_memory_bounds.py`, and `reverify.py`.
 - **Rollback Strategy:** Atomic revert to `SimulationManager._execute_job`; zero persistent format changes.

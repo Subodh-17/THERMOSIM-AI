@@ -1,7 +1,7 @@
 # TASK 009 — Organizer Requirement Traceability Matrix
 
 **Audit Date:** 2026-12-16  
-**Controlling Primary Source:** [`WCE_Hackathon_2027_PS3.pdf`](file:///F:/wce%202027%20thermosim%20AI/WCE_Hackathon_2027_PS3.pdf) (`2` pages, SHA-256 `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`)  
+**Controlling Primary Source:** [`WCE_Hackathon_2027_PS3.pdf`](../WCE_Hackathon_2027_PS3.pdf) (`2` pages, SHA-256 `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`)  
 **Audited Revision:** `97b2db5a78bf946031c79d0fd7e682f846c284e2` (`master`, clean working tree prior to audit report creation)
 
 ---

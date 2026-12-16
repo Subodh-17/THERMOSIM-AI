@@ -1,6 +1,6 @@
 # TASK 004F.7 — Original PDF (`PS3`) Traceability & Gap Status Matrix
 
-**Controlling Authority:** [`WCE_Hackathon_2027_PS3.pdf`](file:///F:/wce%202027%20thermosim%20AI/WCE_Hackathon_2027_PS3.pdf) (`69,179` bytes, 2 pages, exact unchanged SHA-256 `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`)  
+**Controlling Authority:** [`WCE_Hackathon_2027_PS3.pdf`](../WCE_Hackathon_2027_PS3.pdf) (`69,179` bytes, 2 pages, exact unchanged SHA-256 `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`)  
 **Policy:** Exact original PDF terminology, §3.1–§3.6 structure, and MUST-HAVE vs GOOD-TO-HAVE separation preserved without dilution.
 
 ---

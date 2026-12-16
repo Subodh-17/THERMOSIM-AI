@@ -1,8 +1,8 @@
 # Environment Verification Report — THERMOSIM AI (Task 003)
 
 **Date:** 2026-12-14  
-**Workspace:** `F:\wce 2027 thermosim AI\`  
-**Python Environment:** `F:\wce 2027 thermosim AI\.venv\Scripts\python.exe` (created from Python `3.11.0` with `--system-site-packages`, preserving global Python `3.11.0` and Miniconda `base` Python `3.14.10` unmodified).
+**Workspace:** `<repo>/`  
+**Python Environment:** `<repo>/.venv\Scripts\python.exe` (created from Python `3.11.0` with `--system-site-packages`, preserving global Python `3.11.0` and Miniconda `base` Python `3.14.10` unmodified).
 
 ---
 
@@ -10,8 +10,8 @@
 
 | Check | Verified Value / Output |
 |---|---|
-| `sys.executable` | `F:\wce 2027 thermosim AI\.venv\Scripts\python.exe` |
-| `sys.prefix` | `F:\wce 2027 thermosim AI\.venv` |
+| `sys.executable` | `<repo>/.venv\Scripts\python.exe` |
+| `sys.prefix` | `<repo>/.venv` |
 | Python Version | `3.11.0` |
 | `numpy` | `2.4.6` |
 | `scipy` | `1.17.1` |

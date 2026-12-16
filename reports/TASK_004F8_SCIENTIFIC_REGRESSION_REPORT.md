@@ -21,7 +21,7 @@ Training Runtime (RTX 5070 Laptop GPU, TF32 OFF): Adam `192.68s` (`5000` steps, 
 | Held-out Interior PDE MSE | `< 0.01` | `0.0623` (**FAIL**) | `2.158e-4` | **`2.172e-4`** (`pde_rms = 0.01474`) | **PASS** |
 
 *Note on ungated diagnostic:* `delta_u_vs_ref_max_rel = 3.107%` on the coarse `Nt=101` reference comparison grid; against the fine `Nt=801` Crank-Nicolson reference, stored energy agrees to **`+0.113%`** at `t = 10 s` and **`-0.217%`** at `t = 1000 s`. No thresholds were modified or relaxed anywhere.  
-*Reproducibility:* Extended physics and `Nt=801` CN checks are reproduced directly by [verify_case2b_c3_physics.py](file:///F:/wce%202027%20thermosim%20AI/experiments/pinn/verify_case2b_c3_physics.py) (`outputs/Case-2B/extended_physics.json`).
+*Reproducibility:* Extended physics and `Nt=801` CN checks are reproduced directly by [verify_case2b_c3_physics.py](../experiments/pinn/verify_case2b_c3_physics.py) (`outputs/Case-2B/extended_physics.json`).
 
 ---
 

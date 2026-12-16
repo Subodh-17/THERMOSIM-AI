@@ -2,7 +2,7 @@
 
 Reviewer: fresh-context Claude subagent launched by the implementing Claude Code session (not an external Claude Code Pro instance).
 
-Date: 2026-12-16. Repository state reviewed: branch `master`, HEAD `753b4b2` plus the uncommitted TASK 017–019 working tree. The only file this review created inside the project is this report. All scratch scripts, builds, logs and screenshots are under `C:\Users\Subodh\AppData\Local\Temp\claude\s\575115057217\scratchpad\t020\round1\` (shortened below to `<scratch>`).
+Date: 2026-12-16. Repository state reviewed: branch `master`, HEAD `753b4b2` plus the uncommitted TASK 017–019 working tree. The only file this review created inside the project is this report. All scratch scripts, builds, logs and screenshots are under `<user-home>\AppData\Local\Temp\claude\s\575115057217\scratchpad\t020\round1\` (shortened below to `<scratch>`).
 
 ---
 
@@ -248,7 +248,7 @@ PyJWKClient refreshes the JWKS on every unknown `kid` (`auth.py:105-109`), so ra
 
 ### R1-REPO-1 (Low): README links
 
-`grep -c "file:///" README.md` gives 12. These local-disk links are dead on GitHub, and the README also hard-codes `F:\wce 2027 thermosim AI\`. Use relative links.
+`grep -c "file:///" README.md` gives 12. These local-disk links are dead on GitHub, and the README also hard-codes `<repo>/`. Use relative links.
 
 ### R1-REPO-2 (Low): What to publish
 

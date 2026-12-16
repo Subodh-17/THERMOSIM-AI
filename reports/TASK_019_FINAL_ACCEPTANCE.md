@@ -1,7 +1,7 @@
 # TASK 019 — Final Acceptance & Release Readiness Report
 
 **Date:** `2026-12-16`  
-**Repository:** `F:\wce 2027 thermosim AI` (`master @ 753b4b2` + uncommitted `TASK 018` / `TASK 019` changes)  
+**Repository:** `<repo>` (`master @ 753b4b2` + uncommitted `TASK 018` / `TASK 019` changes)  
 **Verified Release Classifications Achieved:** **`LOCAL SCIENTIFIC DEMO READY`** & **`HYBRID INTEGRATION VERIFIED`**  
 **Unmet External Classifications:** **`CLOUD DEMO DEPLOYED`**, **`CONTROLLED MULTI-USER DEMO VERIFIED`**, and **`PRODUCTION READINESS VERIFIED`** remain **`BLOCKED BY EXTERNAL PREREQUISITE`** (live cloud hosting & GitHub remote authorization not provisioned).
 

@@ -13,7 +13,7 @@
   - All CUDA checkpoint inference, CUDA autograd boundary flux evaluation (`_eval_boundary_normal_derivs`), CUDA `predict_cuda_gpu` batch inference, and on-demand CUDA training acquire `self.runtime.gpu_lock` to prevent concurrent GPU context/VRAM contention under multi-request load.
 - **Cooperative Cancellation (`cancel_event` + `cancel_check`):**
   - Queued jobs are cancelled immediately via `future.cancel()`.
-  - Running `pinn_train` jobs poll `job.cancel_event.is_set` inside each Adam optimization step in [`train_pinn`](file:///f:/wce%202027%20thermosim%20AI/src/thermosim/pinn/trainer.py#L53-L103), transitioning cleanly to `cancelled` in milliseconds rather than blocking until training completes.
+  - Running `pinn_train` jobs poll `job.cancel_event.is_set` inside each Adam optimization step in [`train_pinn`](../src/thermosim/pinn/trainer.py#L53-L103), transitioning cleanly to `cancelled` in milliseconds rather than blocking until training completes.
 
 ---
 

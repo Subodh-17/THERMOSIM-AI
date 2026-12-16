@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-15  
 **Base Commit:** `ce98ffb` (existing Task 004F.5–005B uncommitted changes preserved untouched; zero git commits/pushes)  
-**Primary Specification:** [`WCE_Hackathon_2027_PS3.pdf`](file:///f:/wce%202027%20thermosim%20AI/WCE_Hackathon_2027_PS3.pdf) (SHA-256 `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`)
+**Primary Specification:** [`WCE_Hackathon_2027_PS3.pdf`](../WCE_Hackathon_2027_PS3.pdf) (SHA-256 `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`)
 
 ---
 

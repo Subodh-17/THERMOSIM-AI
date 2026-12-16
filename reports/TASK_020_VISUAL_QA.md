@@ -7,8 +7,8 @@
 - isolated production Vite build;
 - axe-core from `frontend/node_modules`.
 
-**Scripts:** `task020_evidence/ui/capture_ui.py`, `csp_probe.py`, `mobile_probe.py`.
-**Evidence:** `task020_evidence/ui/{before,after}/` (6 before/after pairs plus `axe.json` and `overflow.json`).
+**Scripts:** `task020_evidence/ui/capture_ui.py`, `csp_probe.py`, `mobile_probe.py`, `r2_mobile_probe.py`.
+**Evidence:** `task020_evidence/ui/{before,after}/` plus Round-2 follow-up captures in `task020_evidence/ui/r2_after/` (`m390_*`, `desk_*`, `r2_mobile_probe.json`).
 
 ## Automated, identical capture before and after
 
@@ -29,6 +29,8 @@
 | CSP negative control (hash removed) | 1 violation (`script-src-elem`, inline): proves the probe detects violations |
 | Workspace 1440, Case-2A | 3 panels balanced. Schematic labels readable. All inputs present: solver, device, backend, nx/ny/nt, duration, material k/ρ/cₚ/α, Lx/Ly, IC mode/T₀/ΔT, 4 faces |
 | Results 1440 (light) | Tabs on one row. Axis tiles neutral with status edges. All 8 axes, scope labels and verdicts present |
+| Phone 390×844 Round-2 (`r2_mobile_probe.py`) | Main heatmap plot area expanded to **254 × 191 px** with horizontal colorbar below `x [m]` (`T [K]` cleanly below ticks, `colorbar_overlaps_xtitle=false`, `title_overlaps_modebar=false`, `title_overlaps_plot=false`); domain schematic replaces ~7.5 px SVG text with a legible **12 px** border-coded specification list; 1D comparison legend pinned cleanly at bottom (`legend_overlaps_xtitle=false`); disabled Results tab exposes tooltip `"Run a simulation, or open one from Session History, first"`; all 4 nav targets `h=44 px`; `scrollWidth=390`; `0` console errors |
+| Desktop 1440×900 Round-2 regression (`r2_mobile_probe.py`) | Plot `483 × 362 px`, side vertical colorbar, SVG schematic labels visible (`14 px` min), 1D legend zero overlap, benchmark baseline row formatted as `"0 K (baseline)"`, `scrollWidth=1440`, `0` console errors |
 
 ## Manual accessibility checks
 

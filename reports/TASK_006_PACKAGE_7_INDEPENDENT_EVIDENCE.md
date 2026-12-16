@@ -6,7 +6,7 @@
 ## Observed Probe & Test Outputs (Post-Fix)
 
 - **Reviewer `pip check`:** `No broken requirements found.` (exit code `0`)
-- **Reviewer `setuptools` check:** `78.1.0 F:\wce 2027 thermosim AI\.venv\Lib\site-packages\setuptools\__init__.py`
+- **Reviewer `setuptools` check:** `78.1.0 <repo>/.venv\Lib\site-packages\setuptools\__init__.py`
 - **Reviewer `pytest tests/test_dependencies_lock.py -v`:** `3 passed in 3.09s`
 - **Clean Lock Resolution (Windows):**
   `uv pip install --dry-run --python 3.11 --python-platform x86_64-pc-windows-msvc --index-strategy unsafe-best-match -r requirements.lock.txt`

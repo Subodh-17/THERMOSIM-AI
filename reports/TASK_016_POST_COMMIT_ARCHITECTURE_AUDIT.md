@@ -24,7 +24,7 @@ Verified directly via Python `ast` parse across all `12` modules in `src/thermos
 | `__init__.py` | `.app`, `.core`, `.services` | Tier 7 |
 | `__main__.py` | `.app` | CLI Entry |
 
-- **Verified Boundary:** [`problem_resolver.py`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/backend/problem_resolver.py) has **zero** dependencies on `.services`, `.store`, `.api`, `.app`, `.catalog`, `.validation`, or `.binary_protocol`, and **zero circular imports** exist anywhere in `src/thermosim/backend/`.
+- **Verified Boundary:** [`problem_resolver.py`](../src/thermosim/backend/problem_resolver.py) has **zero** dependencies on `.services`, `.store`, `.api`, `.app`, `.catalog`, `.validation`, or `.binary_protocol`, and **zero circular imports** exist anywhere in `src/thermosim/backend/`.
 
 ---
 
@@ -39,7 +39,7 @@ Verified directly via Python `ast` parse across all `12` modules in `src/thermos
 
 ## 3. Scientific Parity Consistency (`reverify_task016.json`)
 
-Comparison of fresh TASK 016 [`reverify_task016.json`](file:///F:/wce%202027%20thermosim%20AI/reports/task016_evidence/reverify_task016.json) vs [`reverify_task015.json`](file:///F:/wce%202027%20thermosim%20AI/reports/task015_evidence/reverify_task015.json) and TASK 013 [`reverify_final.json`](file:///F:/wce%202027%20thermosim%20AI/reports/task013_evidence/reverify_final.json):
+Comparison of fresh TASK 016 [`reverify_task016.json`](task016_evidence/reverify_task016.json) vs [`reverify_task015.json`](task015_evidence/reverify_task015.json) and TASK 013 [`reverify_final.json`](task013_evidence/reverify_final.json):
 
 - `Case-0`: SHA `ad97c249596f`, `same_sha=True`, `same_rel_l2=True`, `abs_diff=7.157844624525525e-09`, **`pass=True`**
 - `Case-1A`: SHA `19023c61bb93`, `same_sha=True`, `same_rel_l2=True`, `abs_diff=0.0`, **`pass=True`**

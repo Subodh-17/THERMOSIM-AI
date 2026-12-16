@@ -6,16 +6,16 @@
   "r2_http_puts_observed": 3,
   "cases": {
     "Case-0": {
-      "cloud_simulation_id": "f28552cc0fe94010",
-      "execution_time_s": 0.251701,
+      "cloud_simulation_id": "08210cc4ea59413c",
+      "execution_time_s": 0.249619,
       "compute_device": "cuda",
       "validation_status": "pass_with_limitations",
       "compare_rel_l2_delta_t": 0.00046799609090508065,
       "local_canonical_max_abs_diff": 2.493127487790403e-08
     },
     "Case-2B": {
-      "cloud_simulation_id": "73604fceb64846df",
-      "execution_time_s": 0.643365,
+      "cloud_simulation_id": "ea7673950c7e4faa",
+      "execution_time_s": 0.633048,
       "compute_device": "cuda",
       "validation_status": "pass_with_limitations",
       "compare_rel_l2_delta_t": 0.0030523866815834262,

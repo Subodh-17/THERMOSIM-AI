@@ -1,7 +1,7 @@
 # TASK 004 — Core PyTorch PINN Scientific Engine Report
 
 **Project:** THERMOSIM AI (WCE Hackathon 2027 — Problem Statement 3)  
-**Workspace:** `F:\wce 2027 thermosim AI\`  
+**Workspace:** `<repo>/`  
 **Date:** 2026-12-14  
 **Status:** Complete (PINN Core Engine Implemented, Verified on CUDA/CPU, Phase F Parallel Blueprint Prepared, Phase G Independent Audits Completed & Remediated; Parallel Benchmarking & Web UI Deferred to Next Milestones)
 
@@ -9,13 +9,13 @@
 
 ## 1. Implemented PINN Modules (`src/thermosim/pinn/`)
 
-Following [PINN_TRAINING_SPECIFICATION.md](file:///F:/wce%202027%20thermosim%20AI/docs/validation/PINN_TRAINING_SPECIFICATION.md) (Rev 2) without rewriting Task 003 physics/reference modules:
-- [`config.py`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/pinn/config.py): `PINNConfig`, `PINNConfig.for_problem(problem)`, `enforce_tf32_off()` (runtime `RuntimeError` guards on `matmul.allow_tf32`, `cudnn.allow_tf32`, and `"highest"` precision), deterministic `set_seed()`, and strict `resolve_device()`.
-- [`model.py`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/pinn/model.py): `HeatPINN` (`tanh`/`silu`, Xavier normal init, zero biases) mapping dimensionless $\tilde{\mathbf{z}} \to \theta_{\mathbf{w}}$.
-- [`sampling.py`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/pinn/sampling.py): Scrambled `float64` Sobol sampler clipped to $[10^{-6}, 1-10^{-6}]$ (`seed * 100 + offset`) producing `CollocationBatch` tensors for interior (`q_tilde_src`), IC (`theta_0`), Dirichlet, Neumann (`n_neu`, `q_tilde_in`), and Robin (`n_rob`, `bi_rob`, `theta_inf`).
-- [`losses.py`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/pinn/losses.py): Exact autograd derivatives via `compute_spatial_grad_and_laplacian` (preserving first-order graph for $\nabla_{\tilde{\mathbf{x}}}^2\theta$), missing-BC-kind zero guards, and high-$\text{Bi}$ normalized Robin residual ($s_{\text{Bi}} = \max(1, \text{Bi})$).
-- [`trainer.py`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/pinn/trainer.py): `train_pinn` with CPU-seeded `state_dict` initialization (`init_weights_sha256` logged), `torch.cuda.synchronize()` + `reset_peak_memory_stats()`, Stage 1 `float32` Adam (cosine LR + grad clip `5.0`), Stage 2 optional `float64` L-BFGS (grad clip disabled, exact post-step loss re-eval), saving `model.pt`, `history.json`, and `manifest.json`.
-- [`evaluate.py`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/pinn/evaluate.py): `evaluate_pinn_against_reference` (TF32-off enforcement, odd-grid validation, chunked `inference_mode` evaluation, autograd boundary normal derivatives $\partial T/\partial n$, post-hoc Simpson energy audit + `boundary_flux_rmse` + full-interval balance, disjoint `seed + 10_000` held-out residual evaluation) and `plot_pinn_diagnostics`.
+Following [PINN_TRAINING_SPECIFICATION.md](../docs/validation/PINN_TRAINING_SPECIFICATION.md) (Rev 2) without rewriting Task 003 physics/reference modules:
+- [`config.py`](../src/thermosim/pinn/config.py): `PINNConfig`, `PINNConfig.for_problem(problem)`, `enforce_tf32_off()` (runtime `RuntimeError` guards on `matmul.allow_tf32`, `cudnn.allow_tf32`, and `"highest"` precision), deterministic `set_seed()`, and strict `resolve_device()`.
+- [`model.py`](../src/thermosim/pinn/model.py): `HeatPINN` (`tanh`/`silu`, Xavier normal init, zero biases) mapping dimensionless $\tilde{\mathbf{z}} \to \theta_{\mathbf{w}}$.
+- [`sampling.py`](../src/thermosim/pinn/sampling.py): Scrambled `float64` Sobol sampler clipped to $[10^{-6}, 1-10^{-6}]$ (`seed * 100 + offset`) producing `CollocationBatch` tensors for interior (`q_tilde_src`), IC (`theta_0`), Dirichlet, Neumann (`n_neu`, `q_tilde_in`), and Robin (`n_rob`, `bi_rob`, `theta_inf`).
+- [`losses.py`](../src/thermosim/pinn/losses.py): Exact autograd derivatives via `compute_spatial_grad_and_laplacian` (preserving first-order graph for $\nabla_{\tilde{\mathbf{x}}}^2\theta$), missing-BC-kind zero guards, and high-$\text{Bi}$ normalized Robin residual ($s_{\text{Bi}} = \max(1, \text{Bi})$).
+- [`trainer.py`](../src/thermosim/pinn/trainer.py): `train_pinn` with CPU-seeded `state_dict` initialization (`init_weights_sha256` logged), `torch.cuda.synchronize()` + `reset_peak_memory_stats()`, Stage 1 `float32` Adam (cosine LR + grad clip `5.0`), Stage 2 optional `float64` L-BFGS (grad clip disabled, exact post-step loss re-eval), saving `model.pt`, `history.json`, and `manifest.json`.
+- [`evaluate.py`](../src/thermosim/pinn/evaluate.py): `evaluate_pinn_against_reference` (TF32-off enforcement, odd-grid validation, chunked `inference_mode` evaluation, autograd boundary normal derivatives $\partial T/\partial n$, post-hoc Simpson energy audit + `boundary_flux_rmse` + full-interval balance, disjoint `seed + 10_000` held-out residual evaluation) and `plot_pinn_diagnostics`.
 
 ---
 
@@ -28,7 +28,7 @@ Following [PINN_TRAINING_SPECIFICATION.md](file:///F:/wce%202027%20thermosim%20A
   - `Case-1B` (1D Adiabatic): $e_{L_2,\Delta T} = 0.0294\%$ ($\le 2\%$), $\max \varepsilon_E = 0.0018\%$ ($\le 0.5\%$), boundary-flux RMSE `3.76 / 6.68 W/m^2`, peak VRAM `143.77 MB`, `69.31 s`.
   - `Case-2A` (2D Dirichlet Plate): $e_{L_2,\Delta T} = 0.0852\%$ ($\le 2\%$), $\max \varepsilon_E = 0.0280\%$ ($\le 1\%$), peak VRAM `1101.82 MB`, `365.33 s`.
   - `Case-2B` (2D Mixed Gaussian + Dirichlet + Neumann + Robin vs 2D Sparse CN): $e_{L_2,\Delta T} = 0.8108\%$ ($\le 3\%$), $\max \varepsilon_E = 1.2319\%$ ($\le 1.5\%$ post-step $t \ge 20\,\text{s}$), peak VRAM `1101.98 MB`, `423.18 s`.
-- **Detailed Reports:** [CUDA_VERIFICATION_REPORT.md](file:///F:/wce%202027%20thermosim%20AI/reports/CUDA_VERIFICATION_REPORT.md), [PINN_TRAINING_AND_COMPARISON_REPORT.md](file:///F:/wce%202027%20thermosim%20AI/reports/PINN_TRAINING_AND_COMPARISON_REPORT.md).
+- **Detailed Reports:** [CUDA_VERIFICATION_REPORT.md](CUDA_VERIFICATION_REPORT.md), [PINN_TRAINING_AND_COMPARISON_REPORT.md](PINN_TRAINING_AND_COMPARISON_REPORT.md).
 
 ---
 
@@ -50,4 +50,4 @@ All four available independent reviewers audited `src/thermosim/pinn/`, `tests/t
 
 - **Completed in Task 004:** Core PyTorch dimensionless PINN (`src/thermosim/pinn/`), GPU/CPU verification, scientific validation across `Case-0`, `Case-1A`, `Case-1B`, `Case-2A`, and `Case-2B`, Phase G independent audits, and Phase F concrete parallelization blueprint.
 - **Not Yet Completed (Deferred to Next Milestones):** Sequential vs multi-thread/multi-process/CUDA speedup benchmarking (`src/thermosim/parallel/`, `REQ-3.3-MH-06`, `REQ-3.4-MH-03/04`, `Case-1C` PINN & `Case-2B` Adam-only baseline) and optional FastAPI + React web UI (`Phase 5`).
-- **Organizer PDF Integrity:** [WCE_Hackathon_2027_PS3.pdf](file:///F:/wce%202027%20thermosim%20AI/WCE_Hackathon_2027_PS3.pdf) (`69,179` bytes) verified unmodified.
+- **Organizer PDF Integrity:** [WCE_Hackathon_2027_PS3.pdf](../WCE_Hackathon_2027_PS3.pdf) (`69,179` bytes) verified unmodified.

@@ -7,7 +7,7 @@
 
 
 **Date:** 2026-12-14  
-**Repository:** `F:\wce 2027 thermosim AI`  
+**Repository:** `<repo>`  
 **Verification Suite:** `.venv\Scripts\python.exe -m pytest -v` -> **`51 passed in 80.48s (0:01:20)`** (zero skipped, zero failures)
 
 ---

@@ -1,7 +1,7 @@
 # TASK 009 — Final Scientific & Hackathon Readiness Verdict
 
 **Audit Date:** 2026-12-16  
-**Controlling Baseline:** [`WCE_Hackathon_2027_PS3.pdf`](file:///F:/wce%202027%20thermosim%20AI/WCE_Hackathon_2027_PS3.pdf) (`7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`)  
+**Controlling Baseline:** [`WCE_Hackathon_2027_PS3.pdf`](../WCE_Hackathon_2027_PS3.pdf) (`7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`)  
 **Audited Git State:** `master` at `97b2db5a78bf946031c79d0fd7e682f846c284e2` (Package 8, following Package 7 `635c98e`)  
 **Hardware / Runtime:** Python `3.11.0`, `torch 2.14.0+cu130` (`CUDA: True`, `NVIDIA GeForce RTX 5070 Laptop GPU`), Node.js / Vite `6.4.6`
 

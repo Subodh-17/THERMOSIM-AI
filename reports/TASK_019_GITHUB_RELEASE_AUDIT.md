@@ -48,8 +48,8 @@
 
 ## 4. Documentation Synchronisation
 
-- Updated [README.md](file:///F:/wce%202027%20thermosim%20AI/README.md) with explicit **Implemented & Verified (`PASS`)** vs **Verified Locally (`hybrid_api` / `worker`)** vs **Not Yet Deployed** (`Render`, `Cloudflare Pages/R2`, `Supabase Auth/PG`) capability matrix, out-of-band worker startup CLI, complete env var reference, and troubleshooting steps.
-- Updated [PROGRESS.md](file:///F:/wce%202027%20thermosim%20AI/PROGRESS.md) through `TASK 018` and `TASK 019`.
+- Updated [README.md](../README.md) with explicit **Implemented & Verified (`PASS`)** vs **Verified Locally (`hybrid_api` / `worker`)** vs **Not Yet Deployed** (`Render`, `Cloudflare Pages/R2`, `Supabase Auth/PG`) capability matrix, out-of-band worker startup CLI, complete env var reference, and troubleshooting steps.
+- Updated [PROGRESS.md](../PROGRESS.md) through `TASK 018` and `TASK 019`.
 
 ---
 

@@ -9,9 +9,9 @@
 ## 1. Reviewer Environment & Tool Availability Disclosure
 
 > [!IMPORTANT]
-> **External Claude CLI Unavailable:** Live execution of `claude --version` (`C:\Users\Subodh\AppData\Roaming\npm\claude.ps1`) failed during TASK 015 preflight because `@anthropic-ai/claude-code/bin/claude.exe` is not installed on this workstation. Zero external `claude.exe` CLI runs were executed or claimed.
+> **External Claude CLI Unavailable:** Live execution of `claude --version` (`<user-home>\AppData\Roaming\npm\claude.ps1`) failed during TASK 015 preflight because `@anthropic-ai/claude-code/bin/claude.exe` is not installed on this workstation. Zero external `claude.exe` CLI runs were executed or claimed.
 
-Independent verification was performed by a read-only fresh-context subagent reviewer ([`0aad5459-59d6-40f1-905a-f17ef3ef9f54`](file:///C:/Users/Subodh/.gemini/antigravity/brain/0aad5459-59d6-40f1-905a-f17ef3ef9f54/.system_generated/logs/transcript.jsonl)) auditing actual source diffs, import graphs, compatibility seams, `P3-L-2` reload behavior, and test runs. No repository files were created, edited, or deleted by the reviewer.
+Independent verification was performed by a read-only fresh-context subagent reviewer (`0aad5459-59d6-40f1-905a-f17ef3ef9f54`) auditing actual source diffs, import graphs, compatibility seams, `P3-L-2` reload behavior, and test runs. No repository files were created, edited, or deleted by the reviewer.
 
 ---
 
@@ -27,5 +27,5 @@ Independent verification was performed by a read-only fresh-context subagent rev
 
 ## 3. Findings & Resolution
 
-1. **Low — Report Line Citation Typo (`TASK_015_PROBLEM_RESOLVER_EXTRACTION.md:20`):** Cited `services.py#L195` instead of `services.py#L187` for `self.problem_resolver` instantiation in `SimulationManager.__init__`. **Resolved:** Corrected to [`services.py#L187`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/backend/services.py#L187).
-2. **Low (Informational) — Alias Monkeypatch Note:** `services._has_t0_dirichlet_ic_mismatch` aliases `problem_resolver.has_t0_dirichlet_ic_mismatch`; existing test caller [`tests/test_package8_api_cleanups.py`](file:///F:/wce%202027%20thermosim%20AI/tests/test_package8_api_cleanups.py) invokes it directly without monkeypatching, preserving identical runtime behavior.
+1. **Low — Report Line Citation Typo (`TASK_015_PROBLEM_RESOLVER_EXTRACTION.md:20`):** Cited `services.py#L195` instead of `services.py#L187` for `self.problem_resolver` instantiation in `SimulationManager.__init__`. **Resolved:** Corrected to [`services.py#L187`](../src/thermosim/backend/services.py#L187).
+2. **Low (Informational) — Alias Monkeypatch Note:** `services._has_t0_dirichlet_ic_mismatch` aliases `problem_resolver.has_t0_dirichlet_ic_mismatch`; existing test caller [`tests/test_package8_api_cleanups.py`](../tests/test_package8_api_cleanups.py) invokes it directly without monkeypatching, preserving identical runtime behavior.

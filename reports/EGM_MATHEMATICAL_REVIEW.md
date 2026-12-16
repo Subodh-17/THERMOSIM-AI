@@ -3,13 +3,13 @@
 **Review Date:** 2026-12-14  
 **Protocol:** EGM Goldfish Fresh-Context Review (4 independent read-only subagents invoked with zero prior conversation history)  
 **Documents Audited:**
-- [WCE_Hackathon_2027_PS3.pdf](file:///F:/wce%202027%20thermosim%20AI/WCE_Hackathon_2027_PS3.pdf)
-- [PS3_REQUIREMENTS_TRACEABILITY.md](file:///F:/wce%202027%20thermosim%20AI/docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md)
-- [REFERENCES_REVIEW.md](file:///F:/wce%202027%20thermosim%20AI/research/REFERENCES_REVIEW.md)
-- [MATHEMATICAL_SPECIFICATION.md](file:///F:/wce%202027%20thermosim%20AI/docs/validation/MATHEMATICAL_SPECIFICATION.md)
-- [REFERENCE_SOLVER_SPECIFICATION.md](file:///F:/wce%202027%20thermosim%20AI/docs/validation/REFERENCE_SOLVER_SPECIFICATION.md)
-- [PINN_TRAINING_SPECIFICATION.md](file:///F:/wce%202027%20thermosim%20AI/docs/validation/PINN_TRAINING_SPECIFICATION.md)
-- [PARALLEL_BENCHMARK_SPECIFICATION.md](file:///F:/wce%202027%20thermosim%20AI/docs/validation/PARALLEL_BENCHMARK_SPECIFICATION.md)
+- [WCE_Hackathon_2027_PS3.pdf](../WCE_Hackathon_2027_PS3.pdf)
+- [PS3_REQUIREMENTS_TRACEABILITY.md](../docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md)
+- [REFERENCES_REVIEW.md](../research/REFERENCES_REVIEW.md)
+- [MATHEMATICAL_SPECIFICATION.md](../docs/validation/MATHEMATICAL_SPECIFICATION.md)
+- [REFERENCE_SOLVER_SPECIFICATION.md](../docs/validation/REFERENCE_SOLVER_SPECIFICATION.md)
+- [PINN_TRAINING_SPECIFICATION.md](../docs/validation/PINN_TRAINING_SPECIFICATION.md)
+- [PARALLEL_BENCHMARK_SPECIFICATION.md](../docs/validation/PARALLEL_BENCHMARK_SPECIFICATION.md)
 
 ---
 

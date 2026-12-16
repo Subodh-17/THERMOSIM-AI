@@ -1,7 +1,7 @@
 # TASK 006 — Package 2R: Validation Integrity Remediation Plan (Rev 3 — Challenge-Hardened)
 
 **Date:** 2026-12-15 · **Base HEAD:** `17f40a4`  
-**Inputs:** [`reports/TASK_006_PACKAGE_2_FRESH_ADVERSARIAL_REVIEW.md`](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_006_PACKAGE_2_FRESH_ADVERSARIAL_REVIEW.md), [`reports/TASK_006_PACKAGE_2_REVIEW_EVIDENCE.md`](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_006_PACKAGE_2_REVIEW_EVIDENCE.md), Architecture Challenge Rounds 1 & 2.
+**Inputs:** [`reports/TASK_006_PACKAGE_2_FRESH_ADVERSARIAL_REVIEW.md`](TASK_006_PACKAGE_2_FRESH_ADVERSARIAL_REVIEW.md), [`reports/TASK_006_PACKAGE_2_REVIEW_EVIDENCE.md`](TASK_006_PACKAGE_2_REVIEW_EVIDENCE.md), Architecture Challenge Rounds 1 & 2.
 
 ---
 

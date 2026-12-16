@@ -1,7 +1,7 @@
 # TASK 006 Package 6 Commit Report — Binary Scientific Field Transport (`G-17`)
 
 **Date:** 2026-12-16  
-**Repository / Branch:** `F:\wce 2027 thermosim AI` on `master`  
+**Repository / Branch:** `<repo>` on `master`  
 **Commit SHA:** `a06c1f7c840f3e47cbd77a89a532b5b61fb60886` (`a06c1f7`)  
 **Parent Commit:** `3483dd8ba003bfc530068a88ad0a52f227043a6a` (Package 5)  
 **Commit Message:** `feat(backend): add binary scientific field transport`

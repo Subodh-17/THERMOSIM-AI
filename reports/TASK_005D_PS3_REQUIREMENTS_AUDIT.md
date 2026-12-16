@@ -1,7 +1,7 @@
 # TASK 005D — Final PS3 Compliance Audit
 
 **Date:** 2026-12-15  
-**Source of Truth:** [`WCE_Hackathon_2027_PS3.pdf`](file:///F:/wce%202027%20thermosim%20AI/WCE_Hackathon_2027_PS3.pdf) (`2` pages)  
+**Source of Truth:** [`WCE_Hackathon_2027_PS3.pdf`](../WCE_Hackathon_2027_PS3.pdf) (`2` pages)  
 **Verified PDF SHA-256:** `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`  
 **Audit Scope:** Sections `3.1`, `3.2`, `3.3`, `3.4`, `3.5`, and `3.6` audited verbatim against repository source code, test suites (`79 passed in 140.17s`), benchmarks, and browser E2E screenshots.
 

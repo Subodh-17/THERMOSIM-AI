@@ -3,9 +3,9 @@
 **Companion to:** `reports/TASK_006_PACKAGE_2T_FINAL_INDEPENDENT_REVIEW.md`
 **Reviewer:** independent adversarial reviewer. I did not implement Package 2, 2R, 2S or 2T.
 **Date:** 2026-12-15
-**Workspace:** `F:\wce 2027 thermosim AI`, branch `master`, HEAD `17f40a498bea2a4e776cf219288caa1631394e9d` (unchanged)
+**Workspace:** `<repo>`, branch `master`, HEAD `17f40a498bea2a4e776cf219288caa1631394e9d` (unchanged)
 **Environment:** Windows 11 (10.0.26300), Python 3.11, PyTorch with CUDA available (`cuda:0`), Playwright with Edge `msedge` (headless), Vite from `frontend/`. Every command ran from the repository root with `PYTHONPATH=src`.
-**Scratch (all probes, copies and logs):** `C:\Users\Subodh\AppData\Local\Temp\claude\s\575115057217\scratchpad\review_2t\`
+**Scratch (all probes, copies and logs):** `<user-home>\AppData\Local\Temp\claude\s\575115057217\scratchpad\review_2t\`
 
 All mutation probes ran on scratch copies of `experiments/pinn/outputs/<case>/{metrics.json, eval_manifest.json, manifest.json, model.pt}`. Canonical outputs were only read.
 

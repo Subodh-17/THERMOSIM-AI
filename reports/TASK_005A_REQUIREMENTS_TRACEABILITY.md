@@ -1,6 +1,6 @@
 # TASK 005A — Original PDF Requirements Traceability Matrix
 
-**Controlling Primary Source:** [`WCE_Hackathon_2027_PS3.pdf`](file:///f:/wce%202027%20thermosim%20AI/WCE_Hackathon_2027_PS3.pdf) (SHA-256 `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`, unaltered).  
+**Controlling Primary Source:** [`WCE_Hackathon_2027_PS3.pdf`](../WCE_Hackathon_2027_PS3.pdf) (SHA-256 `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`, unaltered).  
 **Policy:** Organizer section structure, exact wording, and MUST-HAVE vs GOOD-TO-HAVE classification are preserved strictly. Proposed backend/engineering additions beyond explicit organizer requirements are labeled separately.
 
 ---

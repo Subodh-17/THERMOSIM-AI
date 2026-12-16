@@ -1,7 +1,7 @@
 # Validation & Scientific Benchmarking Plan — THERMOSIM AI (Rev 2)
 
 **Status:** Phase 2 Validation Framework (Unified with Rev 2 Specs; Zero Fabricated Results)  
-**Detailed Specifications:** [MATHEMATICAL_SPECIFICATION.md](file:///F:/wce%202027%20thermosim%20AI/docs/validation/MATHEMATICAL_SPECIFICATION.md), [REFERENCE_SOLVER_SPECIFICATION.md](file:///F:/wce%202027%20thermosim%20AI/docs/validation/REFERENCE_SOLVER_SPECIFICATION.md), [PARALLEL_BENCHMARK_SPECIFICATION.md](file:///F:/wce%202027%20thermosim%20AI/docs/validation/PARALLEL_BENCHMARK_SPECIFICATION.md)
+**Detailed Specifications:** [MATHEMATICAL_SPECIFICATION.md](MATHEMATICAL_SPECIFICATION.md), [REFERENCE_SOLVER_SPECIFICATION.md](REFERENCE_SOLVER_SPECIFICATION.md), [PARALLEL_BENCHMARK_SPECIFICATION.md](PARALLEL_BENCHMARK_SPECIFICATION.md)
 
 ---
 

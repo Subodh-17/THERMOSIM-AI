@@ -14,7 +14,7 @@
 **Environment.** Windows 11 (10.0.26300), Python 3.11.0 run through the venv launcher `.venv/Scripts/python.exe`, psutil 7.2.2, Node v22.18.0, Playwright with the Edge channel.
 
 **Rules followed.** Workspace implementation files were not modified. SHA-256 of the files at the end of the review: `_e2e_support.py` 7062f0f6…, `test_test_infrastructure.py` 88d626bf…, `test_frontend_e2e.py` 56ddbbf1…, fixture 33556d41…, `.gitignore` 030b10bf…. No git state was changed. All mutation and failure-injection work used copies in the scratch directory
-`C:\Users\Subodh\AppData\Local\Temp\claude\s\575115057217\scratchpad\review_p1\` (abbreviated `$S` below). Experiments that needed the evidence folders used **copies** of the screenshots. I terminated only processes my own runs had started, by pid, after checking each one's command line (`$S/kill_mine.py`).
+`<user-home>\AppData\Local\Temp\claude\s\575115057217\scratchpad\review_p1\` (abbreviated `$S` below). Experiments that needed the evidence folders used **copies** of the screenshots. I terminated only processes my own runs had started, by pid, after checking each one's command line (`$S/kill_mine.py`).
 
 **Reviewer tooling (all in `$S`):**
 

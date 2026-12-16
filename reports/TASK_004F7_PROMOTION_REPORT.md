@@ -4,7 +4,7 @@
 **Decision:** **`FAIL — C3 RETAINED AS CANDIDATE`** *(Mathematical/scientific metrics PASS every threshold, but codebase-integration, serialization, and independent-review Blockers prevent direct promotion into `experiments/pinn/outputs/Case-2B/` without dedicated refactoring in `src/thermosim/`.)*  
 **Active Canonical `Case-2B` Preserved:** `p=1.0` (`experiments/pinn/outputs/Case-2B/model.pt`, SHA-256 prefix `384763f4b6cb95e6`)  
 **Recommended Candidate Retained Untouched:** `C3_erfc_step_lifted` (`experiments/pinn/outputs/candidates_task004F6/C3_erfc_step_lifted/model.pt`, SHA-256 prefix `ed7744d998c679db`)  
-**Rollback Manifest:** [`experiments/pinn/outputs/candidates_task004F6/ROLLBACK_MANIFEST_TASK004F7.json`](file:///F:/wce%202027%20thermosim%20AI/experiments/pinn/outputs/candidates_task004F6/ROLLBACK_MANIFEST_TASK004F7.json)
+**Rollback Manifest:** [`experiments/pinn/outputs/candidates_task004F6/ROLLBACK_MANIFEST_TASK004F7.json`](../experiments/pinn/outputs/candidates_task004F6/ROLLBACK_MANIFEST_TASK004F7.json)
 
 ---
 

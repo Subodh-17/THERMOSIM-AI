@@ -8,7 +8,7 @@
 
 ## 1. Exact Startup Commands (2 Terminals)
 
-Run from `F:\wce 2027 thermosim AI\`:
+Run from `<repo>/`:
 
 ### Terminal 1 — FastAPI Scientific Backend
 ```powershell

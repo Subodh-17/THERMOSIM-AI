@@ -1,8 +1,8 @@
 # TASK 004F — Pre-Implementation Audit & Preflight Report
 
 **Date:** 2026-12-14  
-**Workspace:** `F:\wce 2027 thermosim AI\`  
-**Authority:** [`WCE_Hackathon_2027_PS3.pdf`](file:///F:/wce%202027%20thermosim%20AI/WCE_Hackathon_2027_PS3.pdf) (`69,179` bytes, verified intact)  
+**Workspace:** `<repo>/`  
+**Authority:** [`WCE_Hackathon_2027_PS3.pdf`](../WCE_Hackathon_2027_PS3.pdf) (`69,179` bytes, verified intact)  
 
 ---
 

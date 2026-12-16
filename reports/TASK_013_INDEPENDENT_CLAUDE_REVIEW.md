@@ -8,7 +8,7 @@
 ## 1. Reviewer Environment & Tool Availability Disclosure
 
 > [!IMPORTANT]
-> **External Claude CLI Unavailability:** Invocation of the local `claude` CLI (`C:\Users\Subodh\AppData\Roaming\npm\claude.ps1`) failed during execution because the `@anthropic-ai/claude-code` binary (`bin/claude.exe`) is not installed on this workstation. Zero external `claude.exe` CLI runs were executed or claimed.
+> **External Claude CLI Unavailability:** Invocation of the local `claude` CLI (`<user-home>\AppData\Roaming\npm\claude.ps1`) failed during execution because the `@anthropic-ai/claude-code` binary (`bin/claude.exe`) is not installed on this workstation. Zero external `claude.exe` CLI runs were executed or claimed.
 
 To enforce genuine independent fresh-context adversarial verification without self-approval bias, each package underwent two-round independent challenge review via isolated fresh-context subagents (`invoke_subagent` `self`, zero shared conversation history, read-only review mandate — reviewers created, modified, and deleted zero repository files).
 

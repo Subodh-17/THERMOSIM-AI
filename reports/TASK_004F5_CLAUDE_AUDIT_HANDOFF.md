@@ -1,7 +1,7 @@
 # TASK 004F.5 — Independent Claude Pro Read-Only Audit Handoff
 
 **Assignment Mode:** STRICTLY READ-ONLY AUDIT (Do NOT modify source files, tests, thresholds, benchmark outputs, Git history, or start Phase 5 UI).  
-**Project & Repository Identity:** THERMOSIM AI — WCE Hackathon 2027 PS3 (`F:\wce 2027 thermosim AI\`)  
+**Project & Repository Identity:** THERMOSIM AI — WCE Hackathon 2027 PS3 (`<repo>/`)  
 **Audited Commit:** `ce98ffbcadf2ffb91eb8095bd00d1014a994dcd0` (`ce98ffb`, branch `master`; clean working tree prior to `TASK_004F5_*.md` audit prep files in `reports/`)  
 **Controlling Authority:** `WCE_Hackathon_2027_PS3.pdf` (`69,179` bytes, SHA-256 `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF` — verified unchanged)
 

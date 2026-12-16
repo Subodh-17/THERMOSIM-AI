@@ -3,24 +3,24 @@
 **Date:** 2026-12-14  
 **Device:** `NVIDIA GeForce RTX 5070 Laptop GPU` (Compute Capability `(12, 0)`, Blackwell, `8151 MiB`)  
 **Runtime Stack:** Python `3.11.0`, `torch 2.14.0+cu130` (`CUDA 13.0`), `numpy 2.4.6`  
-**Modules Audited:** [`config.py`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/pinn/config.py), [`model.py`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/pinn/model.py), [`sampling.py`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/pinn/sampling.py), [`losses.py`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/pinn/losses.py), [`trainer.py`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/pinn/trainer.py), [`evaluate.py`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/pinn/evaluate.py)
+**Modules Audited:** [`config.py`](../src/thermosim/pinn/config.py), [`model.py`](../src/thermosim/pinn/model.py), [`sampling.py`](../src/thermosim/pinn/sampling.py), [`losses.py`](../src/thermosim/pinn/losses.py), [`trainer.py`](../src/thermosim/pinn/trainer.py), [`evaluate.py`](../src/thermosim/pinn/evaluate.py)
 
 ---
 
 ## 1. Device Selection & TF32 Precision Enforcement
 
-1. **Device Resolution:** [`resolve_device()`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/pinn/config.py) resolves `"auto"` $\to$ `cuda` when `torch.cuda.is_available()` is `True`, and raises `RuntimeError` if `"cuda"` is explicitly requested on a non-CUDA host.
+1. **Device Resolution:** [`resolve_device()`](../src/thermosim/pinn/config.py) resolves `"auto"` $\to$ `cuda` when `torch.cuda.is_available()` is `True`, and raises `RuntimeError` if `"cuda"` is explicitly requested on a non-CUDA host.
 2. **TF32 Disabled Everywhere (`MR-05` / `PINN_TRAINING_SPECIFICATION.md` §4.3):**  
-   [`enforce_tf32_off()`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/pinn/config.py) disables TF32 and enforces `"highest"` FP32 matmul precision with explicit `RuntimeError` guards (retained even under `python -O`) on `torch.backends.cuda.matmul.allow_tf32`, `torch.backends.cudnn.allow_tf32` (when cuDNN is available), and `torch.get_float32_matmul_precision() == "highest"`. It is invoked at entry to both `train_pinn` and `evaluate_pinn_against_reference`, and logged in `manifest.json` (`"allow_tf32": false`, `"cudnn_allow_tf32": false`, `"fp32_matmul_precision": "highest"`).
+   [`enforce_tf32_off()`](../src/thermosim/pinn/config.py) disables TF32 and enforces `"highest"` FP32 matmul precision with explicit `RuntimeError` guards (retained even under `python -O`) on `torch.backends.cuda.matmul.allow_tf32`, `torch.backends.cudnn.allow_tf32` (when cuDNN is available), and `torch.get_float32_matmul_precision() == "highest"`. It is invoked at entry to both `train_pinn` and `evaluate_pinn_against_reference`, and logged in `manifest.json` (`"allow_tf32": false`, `"cudnn_allow_tf32": false`, `"fp32_matmul_precision": "highest"`).
 
 ---
 
 ## 2. CUDA Autograd, Residual Precision & CPU/GPU Parity
 
-All GPU numerical checks in [`test_pinn_autograd_and_losses.py`](file:///F:/wce%202027%20thermosim%20AI/tests/test_pinn/test_pinn_autograd_and_losses.py) passed cleanly:
+All GPU numerical checks in [`test_pinn_autograd_and_losses.py`](../tests/test_pinn/test_pinn_autograd_and_losses.py) passed cleanly:
 
 1. **First- & Second-Order Autograd Derivatives (`cpu` and `cuda`):**
-   - Verified [`compute_spatial_grad_and_laplacian`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/pinn/losses.py) on exact analytical 1D (`float64`, `atol=1e-12`) and 2D (`float32`, `atol=1e-5` on both $\partial_{\tilde{t}}\theta$ and 2D spatial gradients $\nabla_{\tilde{\mathbf{x}}}\theta$, `atol=1e-4` on Laplacian) fields across both CPU and RTX 5070 CUDA.
+   - Verified [`compute_spatial_grad_and_laplacian`](../src/thermosim/pinn/losses.py) on exact analytical 1D (`float64`, `atol=1e-12`) and 2D (`float32`, `atol=1e-5` on both $\partial_{\tilde{t}}\theta$ and 2D spatial gradients $\nabla_{\tilde{\mathbf{x}}}\theta$, `atol=1e-4` on Laplacian) fields across both CPU and RTX 5070 CUDA.
    - **Resolved Autograd Bug During Implementation:** Initial `compute_spatial_grad_and_laplacian` forwarded `create_graph=False` into the *first* `torch.autograd.grad(theta.sum(), z_tilde, ...)` call, dropping the graph required for $\partial^2\theta/\partial x^2$. Fixed by unconditionally keeping `create_graph=True, retain_graph=True` on first-order differentiation while reserving `create_graph` for second-order terms (`laplacian`).
 2. **Dimensionless CPU vs CUDA MLP Matmul Parity (`MR-15`):**
    - `test_cpu_gpu_dimensionless_inference_parity` initialized a `[3, 128, 128, 128, 128, 1]` `HeatPINN` on CPU (`seed=42`), cloned identical `state_dict()` weights onto CUDA, and evaluated $10{,}000$ 2D space-time points in `float32` (`inference_mode`), passing $\max_i |\theta_{\text{cpu}, i} - \theta_{\text{gpu}, i}| \le 10^{-5}$. Because a 128-wide MLP exercises genuine matrix multiplications, this verifies linear matmul precision consistency across CPU and CUDA with TF32 disabled.

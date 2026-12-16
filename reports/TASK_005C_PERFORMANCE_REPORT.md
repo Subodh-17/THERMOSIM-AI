@@ -42,4 +42,4 @@ Measured end-to-end inside live Edge headless browser against `vite preview` + `
 | Custom Copper + Gaussian (`31x31x11`) `reference` submit -> rendered | **`0.249 s`** |
 
 ## 4. Optimization / Fix Note
-No synthetic caching or precision downgrades (`allow_tf32` stays strictly `false`) were introduced. Cooperative `cancel_check` in [`train_pinn`](file:///f:/wce%202027%20thermosim%20AI/src/thermosim/pinn/trainer.py#L53-L103) eliminated multi-second cancel tail latency during on-demand training.
+No synthetic caching or precision downgrades (`allow_tf32` stays strictly `false`) were introduced. Cooperative `cancel_check` in [`train_pinn`](../src/thermosim/pinn/trainer.py#L53-L103) eliminated multi-second cancel tail latency during on-demand training.

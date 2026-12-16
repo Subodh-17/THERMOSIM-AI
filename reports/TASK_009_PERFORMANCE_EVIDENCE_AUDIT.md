@@ -2,7 +2,7 @@
 
 **Audit Date:** 2026-12-16  
 **Audited Revision:** `97b2db5a78bf946031c79d0fd7e682f846c284e2` (`master`)  
-**Primary Evidence Files:** [`experiments/benchmarks/outputs/benchmark_results.json`](file:///F:/wce%202027%20thermosim%20AI/experiments/benchmarks/outputs/benchmark_results.json), [`prediction_benchmarks.csv`](file:///F:/wce%202027%20thermosim%20AI/experiments/benchmarks/outputs/prediction_benchmarks.csv), [`training_benchmarks.csv`](file:///F:/wce%202027%20thermosim%20AI/experiments/benchmarks/outputs/training_benchmarks.csv), [`benchmark_configs.json`](file:///F:/wce%202027%20thermosim%20AI/experiments/benchmarks/benchmark_configs.json)  
+**Primary Evidence Files:** [`experiments/benchmarks/outputs/benchmark_results.json`](../experiments/benchmarks/outputs/benchmark_results.json), [`prediction_benchmarks.csv`](../experiments/benchmarks/outputs/prediction_benchmarks.csv), [`training_benchmarks.csv`](../experiments/benchmarks/outputs/training_benchmarks.csv), [`benchmark_configs.json`](../experiments/benchmarks/benchmark_configs.json)  
 **Fresh Live Test Confirmation (`97b2db5`):** `tests/test_parallel/` and `tests/test_pinn/test_step_lifted_integration.py` passed inside the `216`-test full suite (`216 passed in 1281.16s`). *(Formal multi-round subprocess CSV timings below were recorded at benchmark generation time `2026-12-15` on unchanged `67861bf81e55...` / `19023c61bb93...` checkpoints and `src/thermosim/parallel/`, whose code was untouched in Packages 4–8.)*
 
 ---

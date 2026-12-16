@@ -3,11 +3,11 @@
 **Companion to:** `reports/TASK_006_PACKAGE_2S_FRESH_INDEPENDENT_REVIEW.md`
 **Reviewer:** independent principal reviewer. I did not implement Package 2, 2R or 2S.
 **Review date:** 2026-12-15
-**Workspace:** `F:\wce 2027 thermosim AI`, branch `master`, HEAD `17f40a498bea2a4e776cf219288caa1631394e9d` (unchanged throughout)
+**Workspace:** `<repo>`, branch `master`, HEAD `17f40a498bea2a4e776cf219288caa1631394e9d` (unchanged throughout)
 **Baseline for the combined diff:** `17f40a4` (Package 1 commit). Package 2, 2R and 2S are uncommitted working-tree changes.
-**Environment:** Windows 11 (10.0.26300), Python 3.11 (`C:\Users\Subodh\AppData\Local\Programs\Python\Python311`), Playwright with Edge channel `msedge` (headless), Node/Vite from `frontend/`. Probes ran with `PYTHONPATH=src` from the repository root.
+**Environment:** Windows 11 (10.0.26300), Python 3.11 (`<user-home>\AppData\Local\Programs\Python\Python311`), Playwright with Edge channel `msedge` (headless), Node/Vite from `frontend/`. Probes ran with `PYTHONPATH=src` from the repository root.
 **Scratch location** (all probes, logs, copies; nothing under the repository was written except these two reports):
-`C:\Users\Subodh\AppData\Local\Temp\claude\s\575115057217\scratchpad\review_2s\`
+`<user-home>\AppData\Local\Temp\claude\s\575115057217\scratchpad\review_2s\`
 
 Every probe that mutated evidence used a scratch copy of `experiments/pinn/outputs/<case>/{metrics.json, eval_manifest.json, manifest.json, model.pt}` passed in through `BackendSettings(outputs_dir=...)`. No canonical output file was opened for writing.
 

@@ -7,7 +7,7 @@
 
 ---
 
-## 1. Frontend & Real-Backend E2E Coverage ([test_frontend_e2e.py](file:///f:/wce%202027%20thermosim%20AI/tests/test_frontend_e2e.py))
+## 1. Frontend & Real-Backend E2E Coverage ([test_frontend_e2e.py](../tests/test_frontend_e2e.py))
 
 | # | Requirement Check | Verification Method & Observed Result | Status |
 |---|---|---|---|

@@ -1,14 +1,14 @@
 # Environment Audit Report — THERMOSIM AI
 
 **Audit Date:** 2026-12-14  
-**Workspace:** `F:\wce 2027 thermosim AI`  
+**Workspace:** `<repo>`  
 **Audit Method:** Read-only system, runtime, and functional import probes (no packages installed, no drivers upgraded, no global config modified).
 
 ---
 
 ## 1. Existing Project Files & Repository State
 
-- **Workspace contents:** Only `WCE_Hackathon_2027_PS3.pdf` (`69,179` bytes, timestamp `2026-12-09 13:19`) existed in `F:\wce 2027 thermosim AI\` prior to Task 001 documentation initialization.
+- **Workspace contents:** Only `WCE_Hackathon_2027_PS3.pdf` (`69,179` bytes, timestamp `2026-12-09 13:19`) existed in `<repo>/` prior to Task 001 documentation initialization.
 - **Git repository status:** Not initialized (`git status` returned `fatal: not a git repository (or any of the parent directories): .git`).
 
 ---
@@ -51,10 +51,10 @@ Verified via `nvidia-smi` and `nvidia-smi --query-gpu=name,driver_version,memory
 | **Docker** | Available & Daemon Running | `C:\Program Files\Docker\Docker\resources\bin\docker.exe` (`Docker version 29.8.2, build 7fc2dff`, Server `29.8.2`, `OS=linux`) |
 | **Node.js** | Available | `C:\nvm4w\nodejs\node.exe` (`v22.18.0`) |
 | **npm** | Available | `C:\nvm4w\nodejs\npm.ps1` (`10.9.3`) |
-| **uv** | Available | `C:\Users\Subodh\.local\bin\uv.exe` |
+| **uv** | Available | `<user-home>\.local\bin\uv.exe` |
 | **conda** | Available | `F:\Miniconda3\Scripts\conda.exe` |
 | **py launcher** | Available | `C:\windows\py.exe` (lists `-V:3.12 *` and `-V:3.11`) |
-| **agy CLI** | Available | `C:\Users\Subodh\AppData\Local\agy\bin\agy.exe` (`1.4.2`) |
+| **agy CLI** | Available | `<user-home>\AppData\Local\agy\bin\agy.exe` (`1.4.2`) |
 
 ---
 
@@ -67,15 +67,15 @@ All 6 discovered Python interpreters were probed with an isolated read-only scri
 | Environment | Executable | Python Version | PyTorch / CUDA | NumPy / SciPy | Web / Test / Other |
 |---|---|---|---|---|---|
 | Miniconda `base` (default `python` on PATH) | `F:\Miniconda3\python.exe` | `3.14.10` | Not installed | Not installed | `pydantic 2.14.3` only |
-| System Python 3.12 (`py -3.12`) | `C:\Users\Subodh\AppData\Local\Programs\Python\Python312\python.exe` | `3.12.10` | Not installed | Not installed | None of the probed packages |
-| **System Python 3.11 (`python3` on PATH)** | `C:\Users\Subodh\AppData\Local\Programs\Python\Python311\python.exe` | **`3.11.0`** | **`torch 2.14.0+cu130` (CUDA + autograd verified)** | **`numpy 2.4.6`, `scipy 1.17.1` verified** | **`fastapi`, `uvicorn`, `pydantic`, `pytest`, `matplotlib`, `psycopg`, `h5py`, `pandas`** |
+| System Python 3.12 (`py -3.12`) | `<user-home>\AppData\Local\Programs\Python\Python312\python.exe` | `3.12.10` | Not installed | Not installed | None of the probed packages |
+| **System Python 3.11 (`python3` on PATH)** | `<user-home>\AppData\Local\Programs\Python\Python311\python.exe` | **`3.11.0`** | **`torch 2.14.0+cu130` (CUDA + autograd verified)** | **`numpy 2.4.6`, `scipy 1.17.1` verified** | **`fastapi`, `uvicorn`, `pydantic`, `pytest`, `matplotlib`, `psycopg`, `h5py`, `pandas`** |
 | Conda `osdagbridge-env` | `E:\Conda\envs\osdagbridge-env\python.exe` | `3.11.18` | Not installed | `numpy 2.4.6`, `scipy 1.17.1` | `matplotlib 3.10.9`, `pydantic 2.14.3`, `pandas 3.1.1` |
 | Conda `osdagbridge-py312` | `E:\Conda\envs\osdagbridge-py312\python.exe` | `3.12.16` | Not installed | `numpy 2.5.5`, `scipy 1.18.1` | `matplotlib 3.11.2`, `plotly 7.1.0`, `pydantic 2.14.3`, `pandas 3.1.1` |
 | Conda `osb-desktop` | `F:\Conda\envs\osb-desktop\python.exe` | `3.12.16` | Not installed | `numpy 2.5.5`, `scipy 1.18.1` | `matplotlib 3.10.9`, `plotly 7.2.0`, `numba 0.68.1`, `pydantic 2.14.3`, `pandas 3.1.2` |
 
-Note: `uv python list --only-installed` additionally shows `cpython-3.12.15` and `cpython-3.10.22` in `C:\Users\Subodh\AppData\Roaming\uv\python\`.
+Note: `uv python list --only-installed` additionally shows `cpython-3.12.15` and `cpython-3.10.22` in `<user-home>\AppData\Roaming\uv\python\`.
 
-### 5.2 Detailed Probe Results for Python 3.11 (`C:\Users\Subodh\AppData\Local\Programs\Python\Python311\python.exe`)
+### 5.2 Detailed Probe Results for Python 3.11 (`<user-home>\AppData\Local\Programs\Python\Python311\python.exe`)
 
 | Package | Status | Verified Details |
 |---|---|---|
@@ -105,10 +105,10 @@ Note: `uv python list --only-installed` additionally shows `cpython-3.12.15` and
 | Tool / Plugin | Verified Status | Evidence & Notes |
 |---|---|---|
 | **Antigravity Hydrogen** | **Active** | Session running in Antigravity IDE (`agy 1.4.2`) with Gemini 4 Hydrogen (High), supporting `invoke_subagent`, `define_subagent`, MCP tools, and terminal execution (`enableTerminalSandbox: false`). |
-| **EGM Plugin** | **Installed & Active** | `C:\Users\Subodh\.gemini\config\plugins\egm` (`version 0.1.0`, `https://egm.dev`). Exposes 7 skills (`egm-bootstrap`, `egm-brainstorm`, `egm-draft`, `egm-drift-report`, `egm-resolve`, `egm-review`, `egm-review-loop`) and 10 registered Goldfish subagent personas (`egm-zoom-out`, `egm-comprehension`, `egm-design`, `egm-implementation-readiness`, `egm-codebase-details`, `egm-inventive-catalyst`, `egm-structural`, `egm-style`, `egm-synthesizer`, `egm-bootstrap-orchestrator`). |
-| **Ponytail Plugin** | **Installed & Active** | `C:\Users\Subodh\.gemini\config\plugins\ponytail` (`@dietrichgebert/ponytail` `v5.3.2`). Exposes skills: `ponytail`, `ponytail-audit`, `ponytail-debt`, `ponytail-gain`, `ponytail-help`, `ponytail-review`. |
-| **AgentSkills** | **Active** | Built-in skills in `C:\Users\Subodh\.gemini\antigravity\builtin\skills` plus `egm`, `ponytail`, and `supabase` plugin skills. |
-| **Graphify** | **CLI Installed (Skill not wired to `.gemini`)** | `graphify 0.9.129` at `C:\Users\Subodh\.local\bin\graphify.exe` and npm `graphifyy v0.9.129` (`graphify`, `graphify-mcp`). No `graphify` skill installed in `.gemini` and no `graphify-out/` graph in workspace yet. |
+| **EGM Plugin** | **Installed & Active** | `<user-home>\.gemini\config\plugins\egm` (`version 0.1.0`, `https://egm.dev`). Exposes 7 skills (`egm-bootstrap`, `egm-brainstorm`, `egm-draft`, `egm-drift-report`, `egm-resolve`, `egm-review`, `egm-review-loop`) and 10 registered Goldfish subagent personas (`egm-zoom-out`, `egm-comprehension`, `egm-design`, `egm-implementation-readiness`, `egm-codebase-details`, `egm-inventive-catalyst`, `egm-structural`, `egm-style`, `egm-synthesizer`, `egm-bootstrap-orchestrator`). |
+| **Ponytail Plugin** | **Installed & Active** | `<user-home>\.gemini\config\plugins\ponytail` (`@dietrichgebert/ponytail` `v5.3.2`). Exposes skills: `ponytail`, `ponytail-audit`, `ponytail-debt`, `ponytail-gain`, `ponytail-help`, `ponytail-review`. |
+| **AgentSkills** | **Active** | Built-in skills in `<user-home>\.gemini\antigravity\builtin\skills` plus `egm`, `ponytail`, and `supabase` plugin skills. |
+| **Graphify** | **CLI Installed (Skill not wired to `.gemini`)** | `graphify 0.9.129` at `<user-home>\.local\bin\graphify.exe` and npm `graphifyy v0.9.129` (`graphify`, `graphify-mcp`). No `graphify` skill installed in `.gemini` and no `graphify-out/` graph in workspace yet. |
 | **Claude Pro / Claude Code CLI** | **Broken CLI / Unverified UI Model** | `@anthropic-ai/claude-code` `v2.1.197` exists under `%APPDATA%\npm\node_modules`, but `bin/claude.exe` is missing (only `claude.exe.old.1797168997135` exists), causing `claude` invocations to fail with `CommandNotFoundException`. Claude Pro model availability inside the Antigravity UI model switcher cannot be verified from workspace/CLI files. |
 | **Supabase Plugin & MCP** | **Installed** | `antigravity-plugins-partners/plugin/supabase` `0.1.17-agy.a224d9f1` (not required for local thermal simulation unless remote persistence is later justified). |
 

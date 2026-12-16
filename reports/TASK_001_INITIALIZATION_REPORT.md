@@ -1,7 +1,7 @@
 # TASK 001 — Master Project Initialization & Engineering Intelligence Report
 
 **Project:** THERMOSIM AI (WCE Hackathon 2027 — Problem Statement 3)  
-**Workspace:** `F:\wce 2027 thermosim AI\`  
+**Workspace:** `<repo>/`  
 **Date:** 2026-12-14  
 **Status:** Initialization & Engineering Investigation Complete (Stopped prior to implementation, package installation, or system changes)
 
@@ -9,7 +9,7 @@
 
 ## 1. Original PDF Verification Report
 
-- **File Inspected:** [WCE_Hackathon_2027_PS3.pdf](file:///F:/wce%202027%20thermosim%20AI/WCE_Hackathon_2027_PS3.pdf) (`69,179` bytes, unmodified)
+- **File Inspected:** [WCE_Hackathon_2027_PS3.pdf](../WCE_Hackathon_2027_PS3.pdf) (`69,179` bytes, unmodified)
 - **Verification Method:** Full visual page-image and OCR inspection of both pages (Page 1 and Page 2).
 - **Verified Metadata & Structure:**
   - **Organizer Header:** `WCE acm Chapter` / `WCE HACKATHON — CODE | CREATE | CONQUER`
@@ -79,19 +79,19 @@
 ## 3. Requirements Traceability Matrix
 
 Full requirement-by-requirement mapping (24 tracked items preserving MUST-HAVE vs GOOD-TO-HAVE distinctions, planned technical implementation, validation method, acceptance criteria, and required evidence) is maintained in:
-- [PS3_REQUIREMENTS_TRACEABILITY.md](file:///F:/wce%202027%20thermosim%20AI/docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md)
+- [PS3_REQUIREMENTS_TRACEABILITY.md](../docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md)
 
 ---
 
 ## 4. Environment Audit Summary
 
-Full read-only verification details are in [ENVIRONMENT_AUDIT.md](file:///F:/wce%202027%20thermosim%20AI/reports/ENVIRONMENT_AUDIT.md). Key verified findings:
+Full read-only verification details are in [ENVIRONMENT_AUDIT.md](ENVIRONMENT_AUDIT.md). Key verified findings:
 
 - **Host OS & Hardware:** Windows 11 (`10.0.26300`, 64-bit), `Intel Core i9-14900HX` (`24` cores / `32` threads), `~31.64 GiB` RAM (`~7.52 GiB` free at audit), `NVIDIA GeForce RTX 5070 Laptop GPU` (`8151 MiB` VRAM, Driver `592.27`, CUDA Driver `13.1`, Compute Capability `12.0`).
 - **Dev Tools:** Git `2.55.0` (workspace not yet initialized as `.git`), Docker `29.8.2` (Linux engine running), Node `v22.18.0`, npm `10.9.3`, `uv`, `conda`, `agy 1.4.2`.
 - **Critical Python Environment Finding:**
   - Default `python` on PATH (`F:\Miniconda3\python.exe`, Python `3.14.10`) has **none** of NumPy, SciPy, PyTorch, FastAPI, or pytest.
-  - **Global Python 3.11** (`C:\Users\Subodh\AppData\Local\Programs\Python\Python311\python.exe`, `3.11.0`) has a functionally verified stack:
+  - **Global Python 3.11** (`<user-home>\AppData\Local\Programs\Python\Python311\python.exe`, `3.11.0`) has a functionally verified stack:
     - `torch 2.14.0+cu130` (`cuda_available=True`, `torch.version.cuda=13.0`, CUDA tensor op + `torch.autograd.grad` on RTX 5070 **verified passing**)
     - `numpy 2.4.6`, `scipy 1.17.1`, `fastapi 0.141.1` (`TestClient` verified), `uvicorn 0.52.4`, `pydantic 2.13.5`, `pytest 9.0.2`, `matplotlib 3.11.1`, `h5py 3.14.0`, `pandas 3.0.5`, `psycopg 3.3.6`
     - `playwright 1.63.0` is importable, **but** `E:\DevCaches\ms-playwright` is empty (no browser binaries present yet).
@@ -101,7 +101,7 @@ Full read-only verification details are in [ENVIRONMENT_AUDIT.md](file:///F:/wce
 
 ## 5. Technology Assessment Summary
 
-Full analysis with technical justifications, disadvantages, and alternatives is in [TECHNOLOGY_ASSESSMENT.md](file:///F:/wce%202027%20thermosim%20AI/docs/architecture/TECHNOLOGY_ASSESSMENT.md):
+Full analysis with technical justifications, disadvantages, and alternatives is in [TECHNOLOGY_ASSESSMENT.md](../docs/architecture/TECHNOLOGY_ASSESSMENT.md):
 
 - **Adopt:** `PyTorch` (primary CUDA PINN engine), `NumPy + SciPy` (analytical & sparse FDM reference solvers), `CUDA` + `multiprocessing / multithreading` (parallel training/inference & benchmarking), `Python + FastAPI`, `React + TypeScript + Vite`, `Tailwind CSS + shadcn/ui`, `Plotly.js`, `Pytest + Playwright`.
 - **Benchmark Only / Not Core:** `DeepXDE` (use only as an optional reference baseline against PDF Section 3.6 once installed in isolated venv).
@@ -111,7 +111,7 @@ Full analysis with technical justifications, disadvantages, and alternatives is 
 
 ## 6. Initial Architecture Proposal Summary
 
-Full 13-layer specification is in [SYSTEM_ARCHITECTURE.md](file:///F:/wce%202027%20thermosim%20AI/docs/architecture/SYSTEM_ARCHITECTURE.md):
+Full 13-layer specification is in [SYSTEM_ARCHITECTURE.md](../docs/architecture/SYSTEM_ARCHITECTURE.md):
 
 - **Strict Decoupling:** `src/thermosim/` (physics, PINN, reference solvers, parallel runner, tracking) contains **zero** FastAPI or frontend dependencies.
 - **Backend (`backend/`):** Thin FastAPI REST/progress layer enforcing Pydantic physical bounds (`k > 0, rho > 0, cp > 0, h >= 0`) and running jobs outside the async loop.
@@ -121,7 +121,7 @@ Full 13-layer specification is in [SYSTEM_ARCHITECTURE.md](file:///F:/wce%202027
 
 ## 7. Research Plan Summary
 
-Full 15-topic mathematical investigation plan is in [RESEARCH_PLAN.md](file:///F:/wce%202027%20thermosim%20AI/research/RESEARCH_PLAN.md), distinguishing organizer mandates from engineering choices across:
+Full 15-topic mathematical investigation plan is in [RESEARCH_PLAN.md](../research/RESEARCH_PLAN.md), distinguishing organizer mandates from engineering choices across:
 1–4. Heat conduction PDEs, $k$, $\rho$, $c_p$, and $\alpha = k/(\rho c_p)$ with SI & non-dimensional ($\text{Fo}$) formulation.  
 5–8. Initial conditions and Dirichlet, Neumann (flux sign conventions), and Robin (convective $\text{Bi}$) BCs.  
 9. Local + global integral energy conservation residual & audit (`REQ-3.3-MH-04`).  
@@ -133,7 +133,7 @@ Full 15-topic mathematical investigation plan is in [RESEARCH_PLAN.md](file:///F
 
 ## 8. Mathematical Risk Register Summary
 
-Twelve quantified mathematical/numerical risks are documented in [MATHEMATICAL_RISK_REGISTER.md](file:///F:/wce%202027%20thermosim%20AI/research/MATHEMATICAL_RISK_REGISTER.md), led by:
+Twelve quantified mathematical/numerical risks are documented in [MATHEMATICAL_RISK_REGISTER.md](../research/MATHEMATICAL_RISK_REGISTER.md), led by:
 - `MR-01` Stiff $\alpha$ scaling across materials $\to$ Non-dimensional Fourier scaling.
 - `MR-03` PDE/IC/BC loss imbalance $\to$ Normalized losses, hard constraints, gradient balancing.
 - `MR-05` TF32 / float32 second-derivative noise on RTX 5070 $\to$ Disable TF32 & run float32 vs float64 precision checks.
@@ -145,7 +145,7 @@ Twelve quantified mathematical/numerical risks are documented in [MATHEMATICAL_R
 
 ## 9. AI Tool Allocation Strategy Summary
 
-Full audited status and concurrency governance are in [AI_TOOL_COORDINATION.md](file:///F:/wce%202027%20thermosim%20AI/docs/architecture/AI_TOOL_COORDINATION.md):
+Full audited status and concurrency governance are in [AI_TOOL_COORDINATION.md](../docs/architecture/AI_TOOL_COORDINATION.md):
 
 - **Primary Implementation:** Antigravity Hydrogen (Gemini 4 Hydrogen High) under `ponytail` anti-bloat discipline, strictly single-writer per file/directory.
 - **Independent Specification Review:** **EGM Plugin** (`egm-review` Goldfish subagents in read-only fresh contexts) before code implementation.
@@ -158,21 +158,21 @@ Full audited status and concurrency governance are in [AI_TOOL_COORDINATION.md](
 
 ## 10. Project Documentation Created
 
-All files created cleanly inside `F:\wce 2027 thermosim AI\`:
-- [README.md](file:///F:/wce%202027%20thermosim%20AI/README.md)
-- [PROJECT_CONTEXT.md](file:///F:/wce%202027%20thermosim%20AI/PROJECT_CONTEXT.md)
-- [TASK_PROMPT.md](file:///F:/wce%202027%20thermosim%20AI/TASK_PROMPT.md)
-- [PROGRESS.md](file:///F:/wce%202027%20thermosim%20AI/PROGRESS.md)
-- [DECISIONS.md](file:///F:/wce%202027%20thermosim%20AI/DECISIONS.md)
-- [docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md](file:///F:/wce%202027%20thermosim%20AI/docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md)
-- [docs/architecture/TECHNOLOGY_ASSESSMENT.md](file:///F:/wce%202027%20thermosim%20AI/docs/architecture/TECHNOLOGY_ASSESSMENT.md)
-- [docs/architecture/SYSTEM_ARCHITECTURE.md](file:///F:/wce%202027%20thermosim%20AI/docs/architecture/SYSTEM_ARCHITECTURE.md)
-- [docs/architecture/AI_TOOL_COORDINATION.md](file:///F:/wce%202027%20thermosim%20AI/docs/architecture/AI_TOOL_COORDINATION.md)
-- [docs/validation/VALIDATION_PLAN.md](file:///F:/wce%202027%20thermosim%20AI/docs/validation/VALIDATION_PLAN.md)
-- [research/RESEARCH_PLAN.md](file:///F:/wce%202027%20thermosim%20AI/research/RESEARCH_PLAN.md)
-- [research/MATHEMATICAL_RISK_REGISTER.md](file:///F:/wce%202027%20thermosim%20AI/research/MATHEMATICAL_RISK_REGISTER.md)
-- [reports/ENVIRONMENT_AUDIT.md](file:///F:/wce%202027%20thermosim%20AI/reports/ENVIRONMENT_AUDIT.md)
-- [reports/TASK_001_INITIALIZATION_REPORT.md](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_001_INITIALIZATION_REPORT.md)
+All files created cleanly inside `<repo>/`:
+- [README.md](../README.md)
+- [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md)
+- [TASK_PROMPT.md](../TASK_PROMPT.md)
+- [PROGRESS.md](../PROGRESS.md)
+- [DECISIONS.md](../DECISIONS.md)
+- [docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md](../docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md)
+- [docs/architecture/TECHNOLOGY_ASSESSMENT.md](../docs/architecture/TECHNOLOGY_ASSESSMENT.md)
+- [docs/architecture/SYSTEM_ARCHITECTURE.md](../docs/architecture/SYSTEM_ARCHITECTURE.md)
+- [docs/architecture/AI_TOOL_COORDINATION.md](../docs/architecture/AI_TOOL_COORDINATION.md)
+- [docs/validation/VALIDATION_PLAN.md](../docs/validation/VALIDATION_PLAN.md)
+- [research/RESEARCH_PLAN.md](../research/RESEARCH_PLAN.md)
+- [research/MATHEMATICAL_RISK_REGISTER.md](../research/MATHEMATICAL_RISK_REGISTER.md)
+- [reports/ENVIRONMENT_AUDIT.md](ENVIRONMENT_AUDIT.md)
+- [reports/TASK_001_INITIALIZATION_REPORT.md](TASK_001_INITIALIZATION_REPORT.md)
 
 ---
 

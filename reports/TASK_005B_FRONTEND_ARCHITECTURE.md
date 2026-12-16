@@ -8,7 +8,7 @@
 
 ## 1. Controlling Primary Source & Preflight Verification
 
-1. **Original Problem Statement ([`WCE_Hackathon_2027_PS3.pdf`](file:///f:/wce%202027%20thermosim%20AI/WCE_Hackathon_2027_PS3.pdf)) Inspection:**
+1. **Original Problem Statement ([`WCE_Hackathon_2027_PS3.pdf`](../WCE_Hackathon_2027_PS3.pdf)) Inspection:**
    - Directly inspected both pages of the organizer PDF (`SHA-256: 7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`).
    - Exact GOOD-TO-HAVE (Optional) UI deliverables mapped to Task 005B:
      - **§3.2 Problem Focus / §3.4 GH-01:** PINN-based software application predicting temperature distribution and visualising predicted heat propagation.

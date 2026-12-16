@@ -1,7 +1,7 @@
 # TASK 019 — Phase 0 Forensic Preflight Report
 
 **Timestamp:** `2026-12-16T20:17+05:30`  
-**Project Root:** `F:\wce 2027 thermosim AI\`  
+**Project Root:** `<repo>/`  
 **Git Branch / HEAD:** `master @ 753b4b273f6a87893f6e9a40e360317cea4a8747` (`docs: close TASK 016 post-TASK-015 full regression and architecture gate`)  
 **Git Remotes:** None configured (`git remote -v` empty)
 

@@ -12,12 +12,12 @@
 
 | File | Summary of Change |
 | --- | --- |
-| [`frontend/src/App.tsx`](file:///f:/wce%202027%20thermosim%20AI/frontend/src/App.tsx) | Re-fetches `apiClient.getCaseDetail(selectedCaseId)` during `loadBootstrap()` on backend reconnect; keeps polling `pollJobStatus(simId)` after `POST /cancel` if server status is `queued`/`running` until terminal completion. |
-| [`frontend/src/components/SimulationWorkspace.tsx`](file:///f:/wce%202027%20thermosim%20AI/frontend/src/components/SimulationWorkspace.tsx) | Added visible `[data-testid="workspace-terminal-status"]` badge (`Job <id>: cancelled` / `failed`) when active job terminates. |
-| [`src/thermosim/pinn/trainer.py`](file:///f:/wce%202027%20thermosim%20AI/src/thermosim/pinn/trainer.py) | Added optional `cancel_check: Callable[[], bool] | None = None` callback checked in each Adam step of `train_pinn` (zero change when `None`). |
-| [`src/thermosim/backend/services.py`](file:///f:/wce%202027%20thermosim%20AI/src/thermosim/backend/services.py) | Passed `cancel_check=job.cancel_event.is_set` into on-demand `train_pinn(...)` execution for fast responsive job cancellation. |
-| [`tests/test_fullstack_integration.py`](file:///f:/wce%202027%20thermosim%20AI/tests/test_fullstack_integration.py) | Added full-stack integration suite covering Workflows A/B/C across all 6 cases, array/null parity, concurrent mixed requests, HTTP 422 pre-alloc cap, HTTP 429 queue cap, thread cleanup, and latency/RSS/VRAM telemetry. |
-| [`tests/test_frontend_e2e.py`](file:///f:/wce%202027%20thermosim%20AI/tests/test_frontend_e2e.py) | Expanded Playwright live browser QA to cover Workflows A/C/D/E, `reports/qa_screenshots_task005C/` (`11` screenshots), `1440x900` / `768x1024` / `390x844` overflow checks, live cancellation UI, and backend kill/restart recovery. |
+| [`frontend/src/App.tsx`](../frontend/src/App.tsx) | Re-fetches `apiClient.getCaseDetail(selectedCaseId)` during `loadBootstrap()` on backend reconnect; keeps polling `pollJobStatus(simId)` after `POST /cancel` if server status is `queued`/`running` until terminal completion. |
+| [`frontend/src/components/SimulationWorkspace.tsx`](../frontend/src/components/SimulationWorkspace.tsx) | Added visible `[data-testid="workspace-terminal-status"]` badge (`Job <id>: cancelled` / `failed`) when active job terminates. |
+| [`src/thermosim/pinn/trainer.py`](../src/thermosim/pinn/trainer.py) | Added optional `cancel_check: Callable[[], bool] | None = None` callback checked in each Adam step of `train_pinn` (zero change when `None`). |
+| [`src/thermosim/backend/services.py`](../src/thermosim/backend/services.py) | Passed `cancel_check=job.cancel_event.is_set` into on-demand `train_pinn(...)` execution for fast responsive job cancellation. |
+| [`tests/test_fullstack_integration.py`](../tests/test_fullstack_integration.py) | Added full-stack integration suite covering Workflows A/B/C across all 6 cases, array/null parity, concurrent mixed requests, HTTP 422 pre-alloc cap, HTTP 429 queue cap, thread cleanup, and latency/RSS/VRAM telemetry. |
+| [`tests/test_frontend_e2e.py`](../tests/test_frontend_e2e.py) | Expanded Playwright live browser QA to cover Workflows A/C/D/E, `reports/qa_screenshots_task005C/` (`11` screenshots), `1440x900` / `768x1024` / `390x844` overflow checks, live cancellation UI, and backend kill/restart recovery. |
 
 ---
 

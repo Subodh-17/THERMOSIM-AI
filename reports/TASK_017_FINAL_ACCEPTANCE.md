@@ -67,4 +67,4 @@ Tracked in full inside [TASK_017_MIGRATION_AND_ROLLBACK.md](./TASK_017_MIGRATION
 
 ## 6. Independent Review Disclosure
 
-- External `claude` CLI is unavailable in this environment (`C:\Users\Subodh\AppData\Roaming\npm\claude.ps1` fails with missing `bin/claude.exe` binary; verified by independent reviewer and logged in [TASK_017_INDEPENDENT_REVIEW.md](./TASK_017_INDEPENDENT_REVIEW.md)). Independent fresh-context Round-1 and Round-2 reviews were executed via read-only `self` subagents inspecting the repository and all TASK 017 deliverables directly.
+- External `claude` CLI is unavailable in this environment (`<user-home>\AppData\Roaming\npm\claude.ps1` fails with missing `bin/claude.exe` binary; verified by independent reviewer and logged in [TASK_017_INDEPENDENT_REVIEW.md](./TASK_017_INDEPENDENT_REVIEW.md)). Independent fresh-context Round-1 and Round-2 reviews were executed via read-only `self` subagents inspecting the repository and all TASK 017 deliverables directly.

@@ -7,7 +7,7 @@
 
 ## 1. Tooling Disclosure (Claude Code CLI Host Status)
 
-- Attempted to invoke `claude.ps1 --version` on the Windows host (`C:\Users\Subodh\AppData\Roaming\npm\claude.ps1`). Execution failed with `CommandNotFoundException` because `C:\Users\Subodh\AppData\Roaming\npm\node_modules\@anthropic-ai\claude-code\bin\` lacks `claude.exe` (only a partial host rename `claude.exe.old.1797168997135` dated `2026-07-01` / modified `2026-12-13` exists on disk). Per workspace access rules, system binaries were not modified.
+- Attempted to invoke `claude.ps1 --version` on the Windows host (`<user-home>\AppData\Roaming\npm\claude.ps1`). Execution failed with `CommandNotFoundException` because `<user-home>\AppData\Roaming\npm\node_modules\@anthropic-ai\claude-code\bin\` lacks `claude.exe` (only a partial host rename `claude.exe.old.1797168997135` dated `2026-07-01` / modified `2026-12-13` exists on disk). Per workspace access rules, system binaries were not modified.
 - Independent verification was conducted across **three** read-only independent agent perspectives:
   1. `egm-design` (`f673cc8e`): Pre-implementation Architecture & Security/UX Design Critique.
   2. `egm-codebase-details` (`307be393`): Pedantic Technical Quality, Math, and Backend-Contract Parity Audit.

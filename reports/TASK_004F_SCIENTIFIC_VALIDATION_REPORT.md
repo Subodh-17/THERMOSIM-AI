@@ -7,7 +7,7 @@
 
 
 **Date:** 2026-12-14  
-**Repository:** `F:\wce 2027 thermosim AI`  
+**Repository:** `<repo>`  
 **Audit Scope:** PS3 MUST-HAVE §3.3 & §3.4 Scientific Accuracy, Full-Interval & Post-Step Energy Conservation, `fields.npz` Provenance Export, and Multi-Timestamp 2D Visualization (`GAP-MH-04`, `GAP-MH-05`, `GAP-MH-06`, `GAP-MH-07`, `GAP-MH-08`).
 
 ---

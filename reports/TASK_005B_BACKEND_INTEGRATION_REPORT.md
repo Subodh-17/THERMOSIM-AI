@@ -1,13 +1,13 @@
 # TASK 005B — Backend Integration Report
 
 **Date:** 2026-12-15  
-**Contract Source:** [`TASK_005A_API_CONTRACT.md`](file:///f:/wce%202027%20thermosim%20AI/reports/TASK_005A_API_CONTRACT.md)
+**Contract Source:** [`TASK_005A_API_CONTRACT.md`](TASK_005A_API_CONTRACT.md)
 
 ---
 
 ## 1. Endpoint Integration Verification
 
-Every required endpoint from `TASK 005A` is consumed strictly through [`frontend/src/api/client.ts`](file:///f:/wce%202027%20thermosim%20AI/frontend/src/api/client.ts) and tested end-to-end against live `uvicorn thermosim.backend.app:app`:
+Every required endpoint from `TASK 005A` is consumed strictly through [`frontend/src/api/client.ts`](../frontend/src/api/client.ts) and tested end-to-end against live `uvicorn thermosim.backend.app:app`:
 
 | Endpoint | Frontend Caller | Verified Behavior |
 |---|---|---|

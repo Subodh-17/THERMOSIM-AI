@@ -1,6 +1,6 @@
 # TASK 019 — Phase 4 Artifact Storage & Cloud API Hardening Report
 
-**Scope Audited & Hardened:** [artifacts.py](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/backend/artifacts.py), [hybrid_repo.py](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/backend/hybrid_repo.py), [hybrid_service.py](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/backend/hybrid_service.py), [app.py](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/backend/app.py), [worker/client.py](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/worker/client.py), [.gitignore](file:///F:/wce%202027%20thermosim%20AI/.gitignore)  
+**Scope Audited & Hardened:** [artifacts.py](../src/thermosim/backend/artifacts.py), [hybrid_repo.py](../src/thermosim/backend/hybrid_repo.py), [hybrid_service.py](../src/thermosim/backend/hybrid_service.py), [app.py](../src/thermosim/backend/app.py), [worker/client.py](../src/thermosim/worker/client.py), [.gitignore](../.gitignore)  
 **Torch-Free Control-Plane Test Result (`sys.modules['torch'] = None`):** **`8 passed in 11.42s`** (`test_hybrid_cloud_control_plane.py`)
 
 ---

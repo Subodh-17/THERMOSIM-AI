@@ -15,7 +15,7 @@
    - Governance compliance: all pre-existing uncommitted files and historical checkpoints (`Case-2B_p1_previous_canonical` `384763f4b6cb95e6`, `Case-2B_p15` `61c57249ff90c0d9`, `C1..C3`, `outputs_legacy_mlp_backup/`) are preserved untouched; no `git commit`, `git push`, or deployment actions are performed.
 
 2. **Controlling Primary Source Verification:**
-   - [`WCE_Hackathon_2027_PS3.pdf`](file:///f:/wce%202027%20thermosim%20AI/WCE_Hackathon_2027_PS3.pdf) SHA-256: `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF` (verified identical, unaltered).
+   - [`WCE_Hackathon_2027_PS3.pdf`](../WCE_Hackathon_2027_PS3.pdf) SHA-256: `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF` (verified identical, unaltered).
    - Requirement classification strictly preserves MUST-HAVE (PINN physics/equations/BCs/conservation/prediction/parallel computation + temperature prediction/propagation visuals/parallel training/benchmarking + §3.5 metadata) vs GOOD-TO-HAVE (PINN-based application, interactive inputs, animated heat propagation, reference comparison plots, multiple physical configurations, 2D/3D visualizations).
 
 3. **Canonical Engine & Checkpoints Inventory:**

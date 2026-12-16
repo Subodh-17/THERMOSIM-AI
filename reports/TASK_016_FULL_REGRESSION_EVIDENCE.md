@@ -1,15 +1,15 @@
 # TASK 016 — Full Regression Evidence (`master @ 13d45ce`)
 
-**Verified Code Commit:** [`13d45ce`](file:///F:/wce%202027%20thermosim%20AI/frontend/src/__tests__/mobileUxAndBenchmarkSync.test.tsx) (`c9801cf` + bounded Vitest lazy-mount timeout remediation `13d45ce`)  
+**Verified Code Commit:** [`13d45ce`](../frontend/src/__tests__/mobileUxAndBenchmarkSync.test.tsx) (`c9801cf` + bounded Vitest lazy-mount timeout remediation `13d45ce`)  
 **Branch:** `master`
 
 ---
 
 ## 1. Initial Failure Caught & Bounded Remediation Applied (`13d45ce`)
 
-During initial TASK 016 frontend verification (`task-7311`, `task-7326`, `task-7337`), `frontend/src/__tests__/mobileUxAndBenchmarkSync.test.tsx:363` timed out waiting on `@testing-library/react`'s default `1000ms` `findByRole("button", { name: /Run Live Benchmark/i })` limit because clicking `Benchmarks` triggers the first dynamic `React.lazy(() => import("./components/BenchmarkLab"))` load, which imports [`PlotlyChart.tsx`](file:///F:/wce%202027%20thermosim%20AI/frontend/src/components/PlotlyChart.tsx#L1) (`plotly.js-dist-min`, `4.84 MB`), taking `~1,175 ms` inside the Vitest worker.
+During initial TASK 016 frontend verification (`task-7311`, `task-7326`, `task-7337`), `frontend/src/__tests__/mobileUxAndBenchmarkSync.test.tsx:363` timed out waiting on `@testing-library/react`'s default `1000ms` `findByRole("button", { name: /Run Live Benchmark/i })` limit because clicking `Benchmarks` triggers the first dynamic `React.lazy(() => import("./components/BenchmarkLab"))` load, which imports [`PlotlyChart.tsx`](../frontend/src/components/PlotlyChart.tsx#L1) (`plotly.js-dist-min`, `4.84 MB`), taking `~1,175 ms` inside the Vitest worker.
 
-- **Bounded Fix Committed (`13d45ce`):** Widened only the lazy-mount `findByRole("button", { name: /Run Live Benchmark/i }, { timeout: 5000 })` waits at lines `363`, `443`, and `538` of [`mobileUxAndBenchmarkSync.test.tsx`](file:///F:/wce%202027%20thermosim%20AI/frontend/src/__tests__/mobileUxAndBenchmarkSync.test.tsx). Zero production source lines and zero assertions were weakened or skipped.
+- **Bounded Fix Committed (`13d45ce`):** Widened only the lazy-mount `findByRole("button", { name: /Run Live Benchmark/i }, { timeout: 5000 })` waits at lines `363`, `443`, and `538` of [`mobileUxAndBenchmarkSync.test.tsx`](../frontend/src/__tests__/mobileUxAndBenchmarkSync.test.tsx). Zero production source lines and zero assertions were weakened or skipped.
 
 ---
 

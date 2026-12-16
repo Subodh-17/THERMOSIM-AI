@@ -71,6 +71,16 @@ Run after the **last code edit** (CUDA pre-warm in `app.py`) and the final depen
 - **259 passed**, 0 failed, 0 skipped, 0 deselected in **600.87 s** (`platform win32 -- Python 3.11.0, pytest-9.0.3`)
 - No other work from me ran during this run.
 
+### 2c. TASK 020-Continuation Final Post-Edit Regression (`R2-01`–`R2-17` & Verifier Tests)
+
+After completing Round-2 mobile/desktop UI fixes (`PlotlyChart.tsx`, `DomainSchematic.tsx`, `Navbar.tsx`, `BenchmarkLab.tsx`), Markdown link/README cleanups, and standalone archive verifier hardening + tests (`verify_release_zip.py`, `tests/test_release_zip_verifier.py`):
+
+- **Full `pytest` (no concurrent load):** `.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider --durations=10` → **rc 0**, **263 passed**, 0 failed, 0 skipped, 0 deselected in **584.26 s**.
+- **Frontend `tsc`, `Vitest`, `vite build`:** `npx tsc --noEmit` rc `0`; `npm test -- --run` → **12 files / 70 tests passed in 3.63 s**; `npm run build` → `17.64 s` (`index` `356.59 kB` / `103.76 kB` gzip).
+- **Canonical Checkpoint Re-Verification (`reverify.py`):** **5 / 5 ALL PASS** (`reports/task020_evidence/reverify.json`).
+- **Round-2 Mobile & Desktop Browser Probe (`reports/task020_evidence/ui/r2_mobile_probe.py`):** `0` console errors, `scrollWidth == innerWidth` (`390` / `1440`), `254 × 191 px` mobile heatmap plot with `T [K]` cleanly below horizontal colorbar (`colorbar_overlaps_xtitle=false`, `title_overlaps_plot=false`, `title_overlaps_modebar=false`), legible `12 px` phone schematic spec list, zero 1D legend overlap, `"Run a simulation, or open one from Session History, first"` disabled Results tooltip, and `"0 K (baseline)"` benchmark baseline unit.
+- **Dependency DAG, Secret Scan & Markdown Link Check:** `48` modules / `0` cycles / `0` torch in cloud closure; `0` secrets across `778` proposed files; `0` broken repository Markdown links.
+
 ## 3. Scientific regression (reverify.py, RTX 5070, `allow_tf32=False`)
 
 | Case | Checkpoint SHA-256 match | Rel. L2 (fresh) | Abs. diff vs recorded | Gated ε_E (fresh) | Converged | Gates |

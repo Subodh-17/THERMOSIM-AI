@@ -1,8 +1,8 @@
 # TASK 004F.6 — Case-2B Scientific Remediation & Governance Continuation
 
 **Date:** 2026-12-15  
-**Repository:** `F:\wce 2027 thermosim AI` (`master`, base commit `ce98ffb` + Task 004F.5 / 004F.6 working-tree updates; **uncommitted, awaiting owner approval**)  
-**Authority:** [`WCE_Hackathon_2027_PS3.pdf`](file:///F:/wce%202027%20thermosim%20AI/WCE_Hackathon_2027_PS3.pdf) (`69,179` bytes, unchanged); zero threshold relaxations; zero Phase 5 UI work.
+**Repository:** `<repo>` (`master`, base commit `ce98ffb` + Task 004F.5 / 004F.6 working-tree updates; **uncommitted, awaiting owner approval**)  
+**Authority:** [`WCE_Hackathon_2027_PS3.pdf`](../WCE_Hackathon_2027_PS3.pdf) (`69,179` bytes, unchanged); zero threshold relaxations; zero Phase 5 UI work.
 
 ---
 
@@ -25,7 +25,7 @@ Re-running `.venv\Scripts\python.exe -m pytest tests/test_pinn/test_pinn_scienti
 
 ## 2. Root-Cause Investigation of Physical Errors (`p=1.0` vs `p=1.5`)
 
-Diagnostic evaluation ([`remediate_case2b_candidates.py`](file:///F:/wce%202027%20thermosim%20AI/experiments/pinn/remediate_case2b_candidates.py)) isolated the exact origin across all six candidate audit axes:
+Diagnostic evaluation ([`remediate_case2b_candidates.py`](../experiments/pinn/remediate_case2b_candidates.py)) isolated the exact origin across all six candidate audit axes:
 
 1. **Evaluation & Reference Solver (Clean):** NOT an evaluation bug. Independent fine Crank-Nicolson (`201 x 201 x 801`) yields $\Delta U_{\text{ref}}(10\text{ s}) = 717,942.0\text{ J/m}$ and $\Delta U_{\text{ref}}(1000\text{ s}) = 5,318,953.5\text{ J/m}$ (matching the semi-infinite analytical integral $2k\Delta T\sqrt{t/\pi\alpha}\cdot L_y \approx 719.3\text{ kJ/m}$ minus Robin edge loss); on the coarse `nt=201[::2]` canonical CN grid, $\Delta U_{\text{ref}}(10\text{ s}) = 698,321.9\text{ J/m}$ (`2.7%` lower from $\Delta t = 5\text{ s}$ Rannacher steps) and $\Delta U_{\text{ref}}(1000\text{ s}) = 5,319,156.7\text{ J/m}$.
 2. **Origin of the `34.11 K` Initial-Temperature Error (`p=1.5`):** At `(x = 0, t = 0)`, `Case-2B` prescribes IC $T_0(0, y) = 300\text{ K}$ while left Dirichlet BC enforces $T(0, y, t>0) = 350\text{ K}$. A continuous $C^\infty$ `tanh` MLP must take a single value at `(0, y, 0)`. Under `t_sample_power = 1.5`, left Dirichlet collocation density in $t < 10\text{ s}$ increased ~4.8x (`0.98% -> 4.69%`, down to $\tilde{t} \approx 6\times 10^{-7}$), pulling the neural corner `T(0, x=0)` up to `327.5–334.11 K` (`ic_max_abs_err = 34.11 K`, raising `heldout_ic_mse` `5.8x` from `9.35e-5` to `5.44e-4`). Meanwhile, `p=1.0` oscillates to `291.02–320.04 K` (`L_inf = 20.03 K`, `9 K` below physical minimum).
@@ -70,8 +70,8 @@ Every model was evaluated identically (`nx=101, ny=101, nt=101`, converged `Nt=(
 
 ## 5. Reproducibility Evidence & Artifacts
 
-- Candidate training & unified evaluation script: [`experiments/pinn/remediate_case2b_candidates.py`](file:///F:/wce%202027%20thermosim%20AI/experiments/pinn/remediate_case2b_candidates.py)
-- Machine-readable side-by-side summary: [`experiments/pinn/outputs/candidates_task004F6/comparison_summary.json`](file:///F:/wce%202027%20thermosim%20AI/experiments/pinn/outputs/candidates_task004F6/comparison_summary.json)
+- Candidate training & unified evaluation script: [`experiments/pinn/remediate_case2b_candidates.py`](../experiments/pinn/remediate_case2b_candidates.py)
+- Machine-readable side-by-side summary: [`experiments/pinn/outputs/candidates_task004F6/comparison_summary.json`](../experiments/pinn/outputs/candidates_task004F6/comparison_summary.json)
 - Per-candidate checkpoints, `manifest.json`, `fields.npz`, and PNGs: `experiments/pinn/outputs/candidates_task004F6/{C1_modmlp_spatiotemporal,C2_bl_similarity_features,C3_erfc_step_lifted}/`
 - Seed & Precision: `seed=42`, `TF32=False`, `float32` Adam cosine -> `float64` L-BFGS polish on `RTX 5070 Laptop GPU`.
 

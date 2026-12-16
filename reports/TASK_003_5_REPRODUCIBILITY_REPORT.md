@@ -1,13 +1,13 @@
 # TASK 003.5 — Environment Reproducibility Audit Report (Audit C)
 
 **Date:** 2026-12-14  
-**Workspace:** `F:\wce 2027 thermosim AI\`
+**Workspace:** `<repo>/`
 
 ---
 
 ## 1. Existing `.venv` Inspection (Non-Destructive)
 
-- **`.venv/pyvenv.cfg`:** `include-system-site-packages = true`, pointing to `C:\Users\Subodh\AppData\Local\Programs\Python\Python311` (`3.11.0`).
+- **`.venv/pyvenv.cfg`:** `include-system-site-packages = true`, pointing to `<user-home>\AppData\Local\Programs\Python\Python311` (`3.11.0`).
 - **`pip list --local` inside `.venv`:** Showed **only** `pip 22.3`, `setuptools 65.5.0`, and editable `thermosim 0.1.0`. All 7 core runtime packages (`numpy 2.4.6`, `scipy 1.17.1`, `torch 2.14.0+cu130`, `matplotlib 3.11.1`, `pydantic 2.13.5`, `pytest 9.0.2`, `psutil 7.2.2`) are inherited from global Python 3.11.
 
 ---

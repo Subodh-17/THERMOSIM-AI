@@ -11,11 +11,11 @@
 - **Observed Probe (isolated temp `outputs_dir` copy of `Case-0` with `eval_manifest.json` deleted and `metrics.json["rel_l2_max"] = null`):**
   - Catalog entry `/api/simulations/cases`: `validation_summary_status = "insufficient_evidence"`, `scientifically_validated = false`.
   - Live run `POST /api/simulations/run` (`Case-0`, `pinn_pretrained`, `cpu`, `21x11`): `validation_status = "insufficient_evidence"`, `validation_label = "Insufficient Canonical Evidence"`, `scientifically_validated = false`.
-- **Adversarial Automated Checks (`tests/test_package2r_remediation.py`):** Verified deleted `metrics.json`, deleted `model.pt`, mismatched `checkpoint_sha256`, corrupt JSON, non-dict payloads, booleans/strings/`null`, `energy_convergence.converged=false`, `Case-1B` missing flux faces, `NaN` live `T_field` (`fail`), and preserved legitimate `Case-1B` adiabatic `delta_u_rel_diff_at_final=null`. Also verified zero `or 0)` / `or 0.0)` fallbacks remain in [`validation.py`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/backend/validation.py).
+- **Adversarial Automated Checks (`tests/test_package2r_remediation.py`):** Verified deleted `metrics.json`, deleted `model.pt`, mismatched `checkpoint_sha256`, corrupt JSON, non-dict payloads, booleans/strings/`null`, `energy_convergence.converged=false`, `Case-1B` missing flux faces, `NaN` live `T_field` (`fail`), and preserved legitimate `Case-1B` adiabatic `delta_u_rel_diff_at_final=null`. Also verified zero `or 0)` / `or 0.0)` fallbacks remain in [`validation.py`](../src/thermosim/backend/validation.py).
 
 ### H-2 — Lifecycle Status & Monotonic Validation Updates
 - **Backend Lifecycle & `/compare` Write-Back (`test_h2_lifecycle_queued_running_cancelled_failed_and_compare_writeback`):**
-  - Queued/running jobs expose `scientifically_validated = false`, `validation_status = "pending"` until atomic commit under `self._jobs_lock` in [`services.py`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/backend/services.py).
+  - Queued/running jobs expose `scientifically_validated = false`, `validation_status = "pending"` until atomic commit under `self._jobs_lock` in [`services.py`](../src/thermosim/backend/services.py).
   - Queued cancellations, late in-flight cancellations, timed-out waits settling to terminal `cancelled`/`failed`, and deterministic worker exceptions (`TimeoutError` -> `status="failed"`) return `scientifically_validated = false` and `validation_status = "fail"`.
   - Live `Case-2A` (`pinn_pretrained`, `21x21x11`) `POST /api/simulations/{sid}/compare` (`crank_nicolson`) returned:
     - `job_validation_status = "pass_with_limitations"`, `job_validation_label = "Canonical Gates Passed (With Disclosed Limitations)"`, `job_scientifically_validated = true` (stored verdict preserved under coarse `crank_nicolson` comparison).
@@ -35,10 +35,10 @@
 - **Browser CSV Verification (`tests/test_package2r_frontend.py` & `tests/test_frontend_e2e.py`):** Confirmed exported Chromium CSV headers contain `# case_id=..., is_canonical=..., execution_mode=..., validation_status=..., validation_label="..."`, `t_stride`, `spatial_stride`, `original_shape`, `exported_shape`, `exported_frame_index`, `original_time_index`, and `far_boundary_dropped_x/y` (explicitly `true` for non-divisible `100x100x100` mock payloads and `far_boundary_dropped_y` omitted on 1D exports).
 
 ### M-5 & UI Fail-Closed Badges
-- **Playwright Chromium Assertions (`tests/test_package2r_frontend.py`, `tests/test_frontend_e2e.py`):** Verified exhaustive fail-closed rendering in [`OverviewDashboard.tsx`](file:///F:/wce%202027%20thermosim%20AI/frontend/src/components/OverviewDashboard.tsx) and [`VisualisationSuite.tsx`](file:///F:/wce%202027%20thermosim%20AI/frontend/src/components/VisualisationSuite.tsx): zero `Canonical Validated` badges displayed for `pass_with_limitations`, `unvalidated`, `cancelled`, `insufficient_evidence`, or `unknown` runs.
+- **Playwright Chromium Assertions (`tests/test_package2r_frontend.py`, `tests/test_frontend_e2e.py`):** Verified exhaustive fail-closed rendering in [`OverviewDashboard.tsx`](../frontend/src/components/OverviewDashboard.tsx) and [`VisualisationSuite.tsx`](../frontend/src/components/VisualisationSuite.tsx): zero `Canonical Validated` badges displayed for `pass_with_limitations`, `unvalidated`, `cancelled`, `insufficient_evidence`, or `unknown` runs.
 
 ### L-1 — Full 201-Step `Case-2B` Cache Accuracy & Classification
-- Verified in [`test_l1_case2b_full_201_step_cache_accuracy_and_upsampling`](file:///F:/wce%202027%20thermosim%20AI/tests/test_package2r_remediation.py) (`101^3` exact identity, `nt=9` subgrid alignment, `nt=251` upsampled classification, `31^3` interpolation accuracy vs. `301^3` reference) and live `Case-2B` `reference` run at `101x101x101` (`reference_quality_kind = "validated_benchmark_exact"`, `rel_l2 = 0.0`).
+- Verified in [`test_l1_case2b_full_201_step_cache_accuracy_and_upsampling`](../tests/test_package2r_remediation.py) (`101^3` exact identity, `nt=9` subgrid alignment, `nt=251` upsampled classification, `31^3` interpolation accuracy vs. `301^3` reference) and live `Case-2B` `reference` run at `101x101x101` (`reference_quality_kind = "validated_benchmark_exact"`, `rel_l2 = 0.0`).
 
 ### L-4 & L-6 — Catalog vs. Live Distinction & Governance Records
 - **Catalog (`/api/simulations/cases`) Verified Output:**
@@ -48,7 +48,7 @@
   - `Case-1C`: `validation_summary_status = "reference_only"`, `scientifically_validated = false` (`101x201`)
   - `Case-2A`: `validation_summary_status = "pass"`, `scientifically_validated = true` (`101x101x101`)
   - `Case-2B`: `validation_summary_status = "pass_with_limitations"`, `scientifically_validated = true` (`101x101x101`)
-- **Governance Records:** Updated [`PROGRESS.md`](file:///F:/wce%202027%20thermosim%20AI/PROGRESS.md) and [`reports/TASK_006_GAP_AND_RISK_REGISTER.md`](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_006_GAP_AND_RISK_REGISTER.md) to reflect Package 1 (`APPROVED WITH MINOR FINDINGS`) and Package 2/2R (`IN REMEDIATION` awaiting fresh independent adversarial review).
+- **Governance Records:** Updated [`PROGRESS.md`](../PROGRESS.md) and [`reports/TASK_006_GAP_AND_RISK_REGISTER.md`](TASK_006_GAP_AND_RISK_REGISTER.md) to reflect Package 1 (`APPROVED WITH MINOR FINDINGS`) and Package 2/2R (`IN REMEDIATION` awaiting fresh independent adversarial review).
 
 ---
 
@@ -68,7 +68,7 @@
 
 ## 3. Repository State & Protected Baseline Hashes
 
-- **PDF Spec SHA-256 ([`WCE_Hackathon_2027_PS3.pdf`](file:///F:/wce%202027%20thermosim%20AI/WCE_Hackathon_2027_PS3.pdf)):** `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`
+- **PDF Spec SHA-256 ([`WCE_Hackathon_2027_PS3.pdf`](../WCE_Hackathon_2027_PS3.pdf)):** `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`
 - **Protected Directories Diff vs. `17f40a4`:** `git diff --quiet 17f40a4 -- src/thermosim/physics src/thermosim/pinn src/thermosim/reference src/thermosim/parallel experiments` -> **`protected_exit=0`**
 - **Tracked Diff Summary (`git diff --stat 17f40a4`):** `13 files changed, 1728 insertions(+), 255 deletions(-)`
 - **Git Actions:** No commits, pushes, PRs, deployments, or branch switches performed.

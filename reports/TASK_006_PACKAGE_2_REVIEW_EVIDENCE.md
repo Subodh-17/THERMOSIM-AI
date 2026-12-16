@@ -158,7 +158,7 @@ For the same 21³ run, `/metadata` reports `reference_only` with `scientifically
 
 ## 7. Probe scripts
 
-Scratch location, not part of the deliverable: `C:\Users\Subodh\AppData\Local\Temp\claude\s\575115057217\scratchpad\review_p2\`
+Scratch location, not part of the deliverable: `<user-home>\AppData\Local\Temp\claude\s\575115057217\scratchpad\review_p2\`
 - `probe_p2.py`: grids, refmode, case2a_cn, missing_metrics, status_flag, strides, direct
 - `probe_contra.py`: §5d
 - `probe_1d.py`: §5a

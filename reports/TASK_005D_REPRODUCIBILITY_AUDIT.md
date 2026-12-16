@@ -1,7 +1,7 @@
 # TASK 005D — Reproducibility, Setup & Documentation Audit
 
 **Date:** 2026-12-15  
-**Files Audited & Updated:** [`README.md`](file:///F:/wce%202027%20thermosim%20AI/README.md), [`pyproject.toml`](file:///F:/wce%202027%20thermosim%20AI/pyproject.toml), [`requirements.lock.txt`](file:///F:/wce%202027%20thermosim%20AI/requirements.lock.txt), [`frontend/package.json`](file:///F:/wce%202027%20thermosim%20AI/frontend/package.json), [`src/thermosim/backend/core.py`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/backend/core.py)
+**Files Audited & Updated:** [`README.md`](../README.md), [`pyproject.toml`](../pyproject.toml), [`requirements.lock.txt`](../requirements.lock.txt), [`frontend/package.json`](../frontend/package.json), [`src/thermosim/backend/core.py`](../src/thermosim/backend/core.py)
 
 ---
 

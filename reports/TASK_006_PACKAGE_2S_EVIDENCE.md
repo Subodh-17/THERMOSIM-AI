@@ -73,6 +73,6 @@
 ## 3. Repository State & Protected Baseline Verification
 
 - **Baseline Commit (`git rev-parse HEAD`):** `17f40a498bea2a4e776cf219288caa1631394e9d` (`master`, zero commits/stashes/pushes).
-- **PDF Spec SHA-256 ([`WCE_Hackathon_2027_PS3.pdf`](file:///F:/wce%202027%20thermosim%20AI/WCE_Hackathon_2027_PS3.pdf)):** `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`.
+- **PDF Spec SHA-256 ([`WCE_Hackathon_2027_PS3.pdf`](../WCE_Hackathon_2027_PS3.pdf)):** `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`.
 - **Protected Science Code Check:** `git diff --quiet 17f40a4 -- src/thermosim/physics src/thermosim/pinn src/thermosim/reference src/thermosim/parallel experiments` → **`protected_exit=0`**.
 - **Tracked Diff (`git diff --stat 17f40a4`):** `13 files changed, 2049 insertions(+), 304 deletions(-)`.

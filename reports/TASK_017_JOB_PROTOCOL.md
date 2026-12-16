@@ -88,7 +88,7 @@ CREATE TABLE audit_log (
 ```
 
 ### Public API Status Projection Rule (`schemas.py` & `frontend/` Compatibility)
-Internal database states `'claimed'` and `'uploading'` provide lease/reaper precision without breaking [`SimulationStatusResponse`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/backend/schemas.py#L317-L329), [`SimulationHistoryItem`](file:///F:/wce%202027%20thermosim%20AI/src/thermosim/backend/schemas.py#L332-L350), `services.py:1118,1231-1232`, or `frontend/src/types/api.ts:9`:
+Internal database states `'claimed'` and `'uploading'` provide lease/reaper precision without breaking [`SimulationStatusResponse`](../src/thermosim/backend/schemas.py#L317-L329), [`SimulationHistoryItem`](../src/thermosim/backend/schemas.py#L332-L350), `services.py:1118,1231-1232`, or `frontend/src/types/api.ts:9`:
 - **Read-Path Projection:** Cloud API maps `DB status IN ('claimed', 'uploading') -> API status = "running"` whenever returning `/status` or `/api/simulations`, while preserving exact granular `stage` (`"claimed"`, `"preparing"`, `"solving"`, `"auditing_energy"`, `"uploading"`).
 - **Read-Time Validation Derivation:** Pending check applies across `"queued"`, `"claimed"`, `"running"`, and `"uploading"` identically -> `scientifically_validated = False`, `validation_status = "pending"`.
 

@@ -8,7 +8,7 @@
 
 ## 1. Documentation Changes Executed
 
-1. **[TASK_006_PACKAGE_3_RISK_REGISTER.md](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_006_PACKAGE_3_RISK_REGISTER.md):**
+1. **[TASK_006_PACKAGE_3_RISK_REGISTER.md](TASK_006_PACKAGE_3_RISK_REGISTER.md):**
    - Added **§2b. Independent Review Low Findings & Informational Durability Notes (`L-1..L-5`, `I-3`)** preserving all existing `D-01..D-15`, `R-01..R-18`, and `OD-1..OD-9` entries intact:
      - **`L-2` (`Low`, Open / Deferred -> Package 9):** Compare on a reloaded job re-runs full admission (`_resolve_problem_and_validate`), causing `422` (`cuda_unavailable`, `checkpoint_unavailable`, cap errors) if hardware/env changed after restart (`services.py:1738`).
      - **`L-3` (`Low`, Open / Deferred -> Package 9):** Importing `thermosim.backend` eagerly runs `create_app(BackendSettings.from_env())`, causing invalid `THERMOSIM_*` env or missing outputs to fail imports like `from thermosim.backend.store import JobStore` (`__init__.py`, `app.py`).
@@ -16,8 +16,8 @@
      - **`L-5` (`Low`, Open / Deferred -> Package 9):** `JobStore.evict` unlinks `.npz` files before DB transaction commit; fails closed (`409 simulation_results_corrupt`) without serving bad science (`store.py`).
      - **`I-3` (`Info`, Accepted Informational Note — Not a Defect):** `synchronous=NORMAL` in WAL mode can lose last transactions on OS power loss (not process crash); `.npz` write+`fsync` before DB row + `recover()` keeps result state consistent (`job_interrupted`).
    - Updated **§4. Close-Out Status** noting `N-L1` closure alongside `M-1..M-4` & `L-1`.
-2. **[PROGRESS.md](file:///F:/wce%202027%20thermosim%20AI/PROGRESS.md):** Recorded `N-L1` documentation-only closure and linked verification artifacts.
-3. **[TASK_006_PACKAGE_3R_IMPLEMENTATION_REPORT.md](file:///F:/wce%202027%20thermosim%20AI/reports/TASK_006_PACKAGE_3R_IMPLEMENTATION_REPORT.md):** Updated verification line to record independent 3R review completion + `N-L1` closure.
+2. **[PROGRESS.md](../PROGRESS.md):** Recorded `N-L1` documentation-only closure and linked verification artifacts.
+3. **[TASK_006_PACKAGE_3R_IMPLEMENTATION_REPORT.md](TASK_006_PACKAGE_3R_IMPLEMENTATION_REPORT.md):** Updated verification line to record independent 3R review completion + `N-L1` closure.
 
 ---
 

@@ -6,7 +6,7 @@
 
 ## 1. `N-M1` — `CheckpointCache` Single-Snapshot Invariance & Concurrency Proof
 
-Verified via `tests/test_package2t_remediation.py::test_nm1_checkpoint_cache_single_snapshot_and_toctou` and inspection of [`src/thermosim/backend/core.py`](file:///f:/wce%202027%20thermosim%20AI/src/thermosim/backend/core.py#L123-L327):
+Verified via `tests/test_package2t_remediation.py::test_nm1_checkpoint_cache_single_snapshot_and_toctou` and inspection of [`src/thermosim/backend/core.py`](../src/thermosim/backend/core.py#L123-L327):
 
 - **Zero post-hash disk reopen:** `load_pinn_checkpoint` is no longer imported or called in `core.py`. `CheckpointCache.get` calls `.read_bytes()` once per load on `model.pt` and `manifest.json`, computes SHA-256 digests (`ckpt_sha`, `man_sha`) from those in-memory buffers, and passes them directly to `_load_snapshot` (`torch.load(io.BytesIO(pt_bytes), map_location="cpu", weights_only=True)`).
 - **Simulated `A -> B -> A` mid-load disk swap invariance:** Intercepting `_load_snapshot` to overwrite `model.pt` on disk with zeroed/alien weights (`B`) during deserialization left the returned cached model weights matching canonical checkpoint `A` and its `checkpoint_sha256` with zero digest-vs-weight split.
@@ -17,7 +17,7 @@ Verified via `tests/test_package2t_remediation.py::test_nm1_checkpoint_cache_sin
 
 ## 2. `N-M2` — Numerical 201-vs-401 Energy Refinement Gate Proof
 
-Verified via `tests/test_package2t_remediation.py::test_nm2_numerical_201_vs_401_refinement_and_regression`, live API catalog/detail/run probe, and [`src/thermosim/backend/validation.py`](file:///f:/wce%202027%20thermosim%20AI/src/thermosim/backend/validation.py#L159-L254):
+Verified via `tests/test_package2t_remediation.py::test_nm2_numerical_201_vs_401_refinement_and_regression`, live API catalog/detail/run probe, and [`src/thermosim/backend/validation.py`](../src/thermosim/backend/validation.py#L159-L254):
 
 - **Canonical 5-case refinement verification (all pass cleanly):**
   - `Case-0`: `nt_levels = [101, 201, 401]`, `gated_value = 0.00016784629775103203`, `rel_change_last_two = 0.0013352914758308217` -> `ok`

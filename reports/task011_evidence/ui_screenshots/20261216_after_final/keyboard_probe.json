@@ -1,0 +1,628 @@
+{
+ "checks": {
+  "dark_all_focus_visible": true,
+  "dark_no_zero_size_focus": true,
+  "dark_nav_reachable": true,
+  "dark_shift_tab_roundtrip": true,
+  "enter_opens_workspace": true,
+  "run_button_reachable_by_tab": true,
+  "enter_starts_run_context_strip_updates": true,
+  "light_all_focus_visible": true,
+  "light_no_zero_size_focus": true,
+  "light_nav_reachable": true,
+  "light_shift_tab_roundtrip": true
+ },
+ "dark_tab_sequence_first40": [
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Overview",
+   "outline": true,
+   "w": 96.875,
+   "h": 56
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Simulation Workspace",
+   "outline": true,
+   "w": 173.46875,
+   "h": 56
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Benchmarks",
+   "outline": true,
+   "w": 113.578125,
+   "h": 56
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Switch to light theme",
+   "outline": true,
+   "w": 69.5625,
+   "h": 32
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "API v0.2.0",
+   "outline": true,
+   "w": 91.734375,
+   "h": 32
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Open Simulation Workspace",
+   "outline": true,
+   "w": 262.046875,
+   "h": 38
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Parallel Benchmark Lab",
+   "outline": true,
+   "w": 180.203125,
+   "h": 34
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-0",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-1A",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-1B",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-1C",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-2A",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-2B",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Overview",
+   "outline": true,
+   "w": 96.875,
+   "h": 56
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Simulation Workspace",
+   "outline": true,
+   "w": 173.46875,
+   "h": 56
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Benchmarks",
+   "outline": true,
+   "w": 113.578125,
+   "h": 56
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Switch to light theme",
+   "outline": true,
+   "w": 69.5625,
+   "h": 32
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "API v0.2.0",
+   "outline": true,
+   "w": 91.734375,
+   "h": 32
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Open Simulation Workspace",
+   "outline": true,
+   "w": 262.046875,
+   "h": 38
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Parallel Benchmark Lab",
+   "outline": true,
+   "w": 180.203125,
+   "h": 34
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-0",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-1A",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-1B",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-1C",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-2A",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-2B",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Overview",
+   "outline": true,
+   "w": 96.875,
+   "h": 56
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Simulation Workspace",
+   "outline": true,
+   "w": 173.46875,
+   "h": 56
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Benchmarks",
+   "outline": true,
+   "w": 113.578125,
+   "h": 56
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Switch to light theme",
+   "outline": true,
+   "w": 69.5625,
+   "h": 32
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "API v0.2.0",
+   "outline": true,
+   "w": 91.734375,
+   "h": 32
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Open Simulation Workspace",
+   "outline": true,
+   "w": 262.046875,
+   "h": 38
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Parallel Benchmark Lab",
+   "outline": true,
+   "w": 180.203125,
+   "h": 34
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-0",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-1A",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-1B",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-1C",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-2A",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  }
+ ],
+ "light_tab_sequence_first40": [
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Overview",
+   "outline": true,
+   "w": 96.875,
+   "h": 56
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Simulation Workspace",
+   "outline": true,
+   "w": 173.46875,
+   "h": 56
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Benchmarks",
+   "outline": true,
+   "w": 113.578125,
+   "h": 56
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Switch to dark theme",
+   "outline": true,
+   "w": 67.625,
+   "h": 32
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "API v0.2.0",
+   "outline": true,
+   "w": 91.734375,
+   "h": 32
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Open Simulation Workspace",
+   "outline": true,
+   "w": 262.046875,
+   "h": 38
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Parallel Benchmark Lab",
+   "outline": true,
+   "w": 180.203125,
+   "h": 34
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-0",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-1A",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-1B",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-1C",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-2A",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-2B",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "DIV",
+   "role": "region",
+   "name": "Simulation history table (scrolls horizontally)",
+   "outline": true,
+   "w": 1350,
+   "h": 73.65625
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Overview",
+   "outline": true,
+   "w": 96.875,
+   "h": 56
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Simulation Workspace",
+   "outline": true,
+   "w": 173.46875,
+   "h": 56
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Benchmarks",
+   "outline": true,
+   "w": 113.578125,
+   "h": 56
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Switch to dark theme",
+   "outline": true,
+   "w": 67.625,
+   "h": 32
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "API v0.2.0",
+   "outline": true,
+   "w": 91.734375,
+   "h": 32
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Open Simulation Workspace",
+   "outline": true,
+   "w": 262.046875,
+   "h": 38
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Parallel Benchmark Lab",
+   "outline": true,
+   "w": 180.203125,
+   "h": 34
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-0",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-1A",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-1B",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-1C",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-2A",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-2B",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "DIV",
+   "role": "region",
+   "name": "Simulation history table (scrolls horizontally)",
+   "outline": true,
+   "w": 1350,
+   "h": 73.65625
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Overview",
+   "outline": true,
+   "w": 96.875,
+   "h": 56
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Simulation Workspace",
+   "outline": true,
+   "w": 173.46875,
+   "h": 56
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Benchmarks",
+   "outline": true,
+   "w": 113.578125,
+   "h": 56
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Switch to dark theme",
+   "outline": true,
+   "w": 67.625,
+   "h": 32
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "API v0.2.0",
+   "outline": true,
+   "w": 91.734375,
+   "h": 32
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Open Simulation Workspace",
+   "outline": true,
+   "w": 262.046875,
+   "h": 38
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Parallel Benchmark Lab",
+   "outline": true,
+   "w": 180.203125,
+   "h": 34
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-0",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-1A",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  },
+  {
+   "tag": "BUTTON",
+   "role": null,
+   "name": "Configure Case-1B",
+   "outline": true,
+   "w": 75.953125,
+   "h": 26
+  }
+ ],
+ "all_pass": true
+}

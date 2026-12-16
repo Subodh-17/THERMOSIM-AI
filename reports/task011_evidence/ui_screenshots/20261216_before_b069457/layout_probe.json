@@ -1,0 +1,122 @@
+{
+ "dark_overview_1440": {
+  "sw": 1440,
+  "cw": 1440
+ },
+ "dark_workspace_1440": {
+  "sw": 1440,
+  "cw": 1440
+ },
+ "dark_workspace_case2a_1440": {
+  "sw": 1440,
+  "cw": 1440
+ },
+ "dark_running_1440": {
+  "sw": 1440,
+  "cw": 1440
+ },
+ "dark_results_1440": {
+  "sw": 1440,
+  "cw": 1440
+ },
+ "dark_results_charts_1440": {
+  "sw": 1440,
+  "cw": 1440
+ },
+ "dark_results_compare_1440": {
+  "sw": 1440,
+  "cw": 1440
+ },
+ "dark_results_provenance_1440": {
+  "sw": 1440,
+  "cw": 1440
+ },
+ "dark_benchmarks_1440": {
+  "sw": 1440,
+  "cw": 1440
+ },
+ "dark_overview_1920x1080": {
+  "sw": 1920,
+  "cw": 1920
+ },
+ "dark_overview_1440x900": {
+  "sw": 1440,
+  "cw": 1440
+ },
+ "dark_overview_1024x768": {
+  "sw": 1024,
+  "cw": 1024
+ },
+ "dark_overview_768x1024": {
+  "sw": 768,
+  "cw": 768
+ },
+ "dark_overview_390x844": {
+  "sw": 390,
+  "cw": 390
+ },
+ "dark_workspace_390x844": {
+  "sw": 390,
+  "cw": 390
+ },
+ "light_overview_1440": {
+  "sw": 1440,
+  "cw": 1440
+ },
+ "light_workspace_1440": {
+  "sw": 1440,
+  "cw": 1440
+ },
+ "light_workspace_case2a_1440": {
+  "sw": 1440,
+  "cw": 1440
+ },
+ "light_running_1440": {
+  "sw": 1440,
+  "cw": 1440
+ },
+ "light_results_1440": {
+  "sw": 1440,
+  "cw": 1440
+ },
+ "light_results_charts_1440": {
+  "sw": 1440,
+  "cw": 1440
+ },
+ "light_results_compare_1440": {
+  "sw": 1440,
+  "cw": 1440
+ },
+ "light_results_provenance_1440": {
+  "sw": 1440,
+  "cw": 1440
+ },
+ "light_benchmarks_1440": {
+  "sw": 1440,
+  "cw": 1440
+ },
+ "light_overview_1920x1080": {
+  "sw": 1920,
+  "cw": 1920
+ },
+ "light_overview_1440x900": {
+  "sw": 1440,
+  "cw": 1440
+ },
+ "light_overview_1024x768": {
+  "sw": 1024,
+  "cw": 1024
+ },
+ "light_overview_768x1024": {
+  "sw": 768,
+  "cw": 768
+ },
+ "light_overview_390x844": {
+  "sw": 390,
+  "cw": 390
+ },
+ "light_workspace_390x844": {
+  "sw": 390,
+  "cw": 390
+ }
+}

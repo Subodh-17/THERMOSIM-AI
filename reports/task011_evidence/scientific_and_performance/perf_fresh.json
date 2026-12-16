@@ -1,0 +1,74 @@
+{
+ "case2a_101cubed_pinn_pretrained_cpu": {
+  "runs": [
+   {
+    "wall_s": 1.0067521999990277,
+    "exec_s": 0.898072
+   },
+   {
+    "wall_s": 0.8817902000009781,
+    "exec_s": 0.810266
+   },
+   {
+    "wall_s": 0.8871127999991586,
+    "exec_s": 0.822195
+   },
+   {
+    "wall_s": 0.8827563999984704,
+    "exec_s": 0.832137
+   }
+  ],
+  "median_warm_wall_s": 0.8827563999984704,
+  "median_warm_exec_s": 0.822195
+ },
+ "case2a_101cubed_pinn_pretrained_cuda": {
+  "runs": [
+   {
+    "wall_s": 0.7567808999992849,
+    "exec_s": 0.713381
+   },
+   {
+    "wall_s": 0.5664107999982662,
+    "exec_s": 0.481958
+   },
+   {
+    "wall_s": 0.5693766000003961,
+    "exec_s": 0.489384
+   },
+   {
+    "wall_s": 0.5623640000012529,
+    "exec_s": 0.486822
+   }
+  ],
+  "median_warm_wall_s": 0.5664107999982662,
+  "median_warm_exec_s": 0.486822
+ },
+ "results_payload_case2a": {
+  "json_downsampled": {
+   "status": 200,
+   "bytes": 2455255,
+   "seconds": 0.02550409999821568
+  },
+  "binary_f32_downsampled": {
+   "status": 200,
+   "bytes": 544084,
+   "seconds": 0.004174400000920286
+  },
+  "binary_f64_downsampled": {
+   "status": 200,
+   "bytes": 1074688,
+   "seconds": 0.00507859999925131
+  },
+  "binary_f32_full": {
+   "status": 200,
+   "bytes": 4135772,
+   "seconds": 0.011727699999028118
+  },
+  "reduction_f32_vs_json_pct": 77.84002069031526
+ },
+ "env": {
+  "torch": "2.14.0+cu130",
+  "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
+  "method": "in-process FastAPI TestClient, wait_for_completion=True, run 1 = cold (excluded from median)"
+ }
+}

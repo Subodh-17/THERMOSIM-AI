@@ -70,6 +70,17 @@ Every finding below was reproduced from code or a live run. None is taken from a
 | G-31 [Committed `3ae3b70`] | Comparison heatmap uses union `[zmin, zmax]` across Primary and Reference fields | `frontend/src/utils/fieldAnalytics.ts`, `ComparisonPanel.tsx` | Computed via `computeUnionColorRange`, paired with explicit 11-stop LUTs (`THERMAL_COLORSCALES`); verified in `fieldAnalytics.test.ts` & screenshot `05`. |
 | L-P4-03 [Recorded Low Limitation] | Third-party Claude CLI unavailable on Windows host (`claude.exe` missing); `BenchmarkLab`/`ComparisonPanel`/`PlotlyChart` rely on live Playwright + `axe-core` E2E rather than mocked jsdom unit specs | `TASK_006_PACKAGE_4_INDEPENDENT_REVIEW_REPORT.md`, `tests/test_package4_frontend_qa.py` | Tooling/testing limitation documented cleanly (Claude did not review Package 4); independent verification relies on `egm-design`, `egm-codebase-details`, fresh-context `self` reviews, final release gate (`PASS`), `25` Vitest tests, and real-browser Playwright + `axe-core`. |
 
+## 3b. TASK 011 updates (2026-12-16, project-wide audit — nothing removed)
+
+| ID | Item | Status | Evidence |
+|---|---|---|---|
+| A-M-1 (new) | Plotly 3 dropped string-form axis/colorbar titles, so no plot showed axis units | **Fixed** (TASK 011) | `TASK_011_FORENSIC_AUDIT.md`, `frontend/src/__tests__/plotlyTitles.test.ts` |
+| A-L-1..A-L-5 (new) | Raw enums in UI, locked-field affordance, header/mobile nav, no global run context, generic palette | **Fixed** (TASK 011 design system v2) | `TASK_011_UI_UX_DESIGN_AUDIT.md` |
+| A-L-6 (new) | `services.py` size (2,827 lines) | **Deferred** (no defect; refactor not justified) | `TASK_011_FORENSIC_AUDIT.md` |
+| P3 L-4 (1) / L-5 | Startup store-lock leak; evict unlink before commit | **Fixed** (TASK 011) | `TASK_011_BACKEND_QUALITY_REPORT.md` |
+| P3 L-2, L-3, L-4 (2), R-12, D-10, G-23/L-1, PS3-3.3-GH-01 | Carried items | **Unchanged** (Open / Deferred / Accepted / Not demonstrated) | `TASK_006_PACKAGE_3_RISK_REGISTER.md`, `TASK_009_FINAL_READINESS_VERDICT.md` |
+| A-INFO-1 (new) | Node is v22.18.0 / npm 10.9.3, not the 24.14.0 / 11.9.0 in the TASK 011 brief | Recorded | `TASK_011_FORENSIC_AUDIT.md` |
+
 ## 4. Prioritised remediation plan (bounded work packages)
 
 **Handoff protocol (TASK 006 §3):**

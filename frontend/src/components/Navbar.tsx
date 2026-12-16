@@ -37,47 +37,38 @@ export function Navbar({
 
   return (
     <header
-      className="sticky top-0 z-30 border-b backdrop-blur-sm"
+      className="sticky top-0 z-30 border-b"
       style={{
         backgroundColor: "var(--bg-header)",
         borderColor: "var(--border-subtle)",
       }}
     >
-      <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-3">
-          <div
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border"
-            style={{
-              backgroundColor: "var(--accent-bg)",
-              borderColor: "var(--accent-border)",
-              color: "var(--accent-fg)",
-            }}
-          >
-            <Flame className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div>
+      <div className="mx-auto flex max-w-[1480px] flex-wrap items-center gap-x-3 gap-y-0 px-4 sm:gap-x-6 sm:px-6">
+        <div className="flex h-14 shrink-0 items-center gap-2.5">
+          <Flame className="h-5 w-5 shrink-0" style={{ color: "var(--accent-fg)" }} aria-hidden="true" />
+          <div className="leading-tight">
             <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold tracking-wider" style={{ color: "var(--text-primary)" }}>
+              <span className="text-[15px] font-semibold tracking-wide" style={{ color: "var(--text-primary)" }}>
                 THERMOSIM AI
               </span>
               <span
-                className="rounded border px-1.5 py-0.5 text-[10px] font-semibold"
-                style={{
-                  backgroundColor: "var(--accent-bg)",
-                  borderColor: "var(--accent-border)",
-                  color: "var(--accent-fg)",
-                }}
+                className="hidden rounded border px-1.5 text-[11px] font-medium sm:inline"
+                style={{ borderColor: "var(--border-strong)", color: "var(--text-secondary)" }}
               >
                 WCE PS3
               </span>
             </div>
-            <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+            <p className="hidden text-xs 2xl:block" style={{ color: "var(--text-muted)" }}>
               PINN Heat Conduction &amp; Thermal Conservation Workbench
             </p>
           </div>
         </div>
 
-        <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-1.5">
+        <nav
+          aria-label="Main navigation"
+          className="scrollbar-none order-last -mx-4 flex w-[calc(100%+2rem)] items-stretch gap-1 overflow-x-auto border-t px-3 sm:-mx-6 sm:w-[calc(100%+3rem)] sm:px-5 lg:order-none lg:mx-0 lg:w-auto lg:flex-1 lg:border-t-0 lg:px-0"
+          style={{ borderColor: "var(--border-subtle)" }}
+        >
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -88,44 +79,31 @@ export function Navbar({
                 disabled={item.disabled}
                 onClick={() => onSelectTab(item.id)}
                 aria-current={active ? "page" : undefined}
-                className="flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45"
-                style={
-                  active
-                    ? {
-                        backgroundColor: "var(--accent-bg)",
-                        borderColor: "var(--accent-border)",
-                        color: "var(--accent-fg)",
-                      }
-                    : {
-                        backgroundColor: "transparent",
-                        borderColor: "transparent",
-                        color: item.disabled ? "var(--text-muted)" : "var(--text-secondary)",
-                      }
-                }
+                className="-mb-px flex h-11 shrink-0 items-center gap-1.5 border-b-2 px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 lg:h-14"
+                style={{
+                  borderColor: active ? "var(--accent-fg)" : "transparent",
+                  color: active ? "var(--text-primary)" : item.disabled ? "var(--text-muted)" : "var(--text-secondary)",
+                }}
               >
-                <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <Icon className="h-4 w-4 shrink-0" style={active ? { color: "var(--accent-fg)" } : undefined} aria-hidden="true" />
                 <span>{item.label}</span>
               </button>
             );
           })}
         </nav>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex h-14 items-center gap-2">
           {systemInfo && (
             <div
-              className="hidden items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] lg:flex"
-              style={{
-                backgroundColor: "var(--bg-subtle)",
-                borderColor: "var(--border-subtle)",
-                color: "var(--text-secondary)",
-              }}
+              className="hidden items-center gap-1.5 text-xs 2xl:flex"
+              style={{ color: "var(--text-secondary)" }}
+              title={systemInfo.allow_tf32 ? "TF32 enabled (reduced-precision matmul)" : "TF32 disabled (full-precision float32 matmul)"}
             >
-              <Cpu className="h-3.5 w-3.5" style={{ color: "var(--accent-fg)" }} aria-hidden="true" />
+              <Cpu className="h-3.5 w-3.5" style={{ color: "var(--text-muted)" }} aria-hidden="true" />
               <span className="mono-num">
                 {systemInfo.cuda_available ? systemInfo.cuda_device_name ?? "CUDA" : `${systemInfo.cpu_physical_cores}C CPU`}
               </span>
-              <span style={{ color: "var(--border-strong)" }}>|</span>
-              <span style={{ color: "var(--text-muted)" }}>TF32: {systemInfo.allow_tf32 ? "ON" : "OFF"}</span>
+              <span style={{ color: "var(--text-muted)" }}>· TF32: {systemInfo.allow_tf32 ? "ON" : "OFF"}</span>
             </div>
           )}
 
@@ -134,9 +112,9 @@ export function Navbar({
             onClick={onToggleTheme}
             aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
             data-testid="theme-toggle-button"
-            className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors"
+            className="inline-flex h-8 items-center gap-1.5 rounded border px-2.5 text-xs font-medium transition-colors"
             style={{
-              backgroundColor: "var(--bg-subtle)",
+              backgroundColor: "transparent",
               borderColor: "var(--border-subtle)",
               color: "var(--text-secondary)",
             }}
@@ -144,12 +122,12 @@ export function Navbar({
             {theme === "dark" ? (
               <>
                 <Sun className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Light</span>
+                <span className="hidden sm:inline">Light</span>
               </>
             ) : (
               <>
                 <Moon className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Dark</span>
+                <span className="hidden sm:inline">Dark</span>
               </>
             )}
           </button>
@@ -158,7 +136,7 @@ export function Navbar({
             type="button"
             onClick={onRefreshHealth}
             title="Refresh backend connectivity status"
-            className="flex items-center gap-2 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors"
+            className="inline-flex h-8 items-center gap-2 rounded border px-2.5 text-xs font-medium transition-colors"
             style={
               isConnected
                 ? {
@@ -182,6 +160,7 @@ export function Navbar({
           </button>
         </div>
       </div>
+      <div className="thermal-rule" aria-hidden="true" />
     </header>
   );
 }

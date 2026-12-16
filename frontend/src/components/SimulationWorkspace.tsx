@@ -469,12 +469,7 @@ export function SimulationWorkspace({
           <button
             type="submit"
             disabled={validationErrors.length > 0 || isSubmitting || isLoadingCaseDetail || Boolean(isRunning)}
-            className="inline-flex items-center gap-2 rounded border px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45"
-            style={{
-              backgroundColor: "var(--accent-bg)",
-              borderColor: "var(--accent-border)",
-              color: "var(--accent-fg)",
-            }}
+            className="btn-primary inline-flex items-center gap-2 rounded px-4 py-2 text-sm font-medium disabled:cursor-not-allowed"
           >
             <Play className="h-4 w-4" aria-hidden="true" />
             <span>{isRunning ? `Running (${activeJob?.stage})...` : isSubmitting ? "Submitting..." : "Run Simulation"}</span>

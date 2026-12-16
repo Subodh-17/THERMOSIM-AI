@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   computeDiffusivity,
+  evidenceScopeLabel,
+  executionModeLabel,
   formatIntEn,
   formatScientific,
   getPhysicalUnitLabels,
@@ -47,5 +49,19 @@ describe("formatting utilities (G-27)", () => {
     const dimless = getPhysicalUnitLabels(true);
     expect(dimless.alpha).toBe("dimensionless");
     expect(dimless.temperature).toBe("dimensionless");
+  });
+});
+
+describe("enum display labels (TASK 011 A-L-1)", () => {
+  it("humanizes known execution modes and evidence scopes", () => {
+    expect(executionModeLabel("pinn_pretrained")).toBe("Pretrained PINN");
+    expect(executionModeLabel("reference")).toBe("Reference solver");
+    expect(evidenceScopeLabel("historical_canonical")).toBe("Historical canonical record");
+    expect(evidenceScopeLabel("current_run")).toBe("This run");
+  });
+
+  it("passes unknown values through unchanged rather than hiding them", () => {
+    expect(executionModeLabel("future_mode")).toBe("future_mode");
+    expect(evidenceScopeLabel("future_scope")).toBe("future_scope");
   });
 });

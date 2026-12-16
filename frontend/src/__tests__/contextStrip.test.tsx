@@ -1,0 +1,61 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { ContextStrip } from "../components/ContextStrip";
+import type { SimulationStatusResponse } from "../types/api";
+
+const job: SimulationStatusResponse = {
+  simulation_id: "sim_abc123",
+  status: "running",
+  stage: "inference",
+  created_at_utc: "2026-12-16T00:00:00Z",
+  started_at_utc: "2026-12-16T00:00:01Z",
+  completed_at_utc: null,
+  execution_time_s: null,
+  error: null,
+  is_canonical: true,
+  scientifically_validated: false,
+  validation_status: "unvalidated",
+  validation_label: "Unvalidated / Unknown",
+};
+
+describe("ContextStrip (TASK 011 A-L-4)", () => {
+  it("shows the selected case and no active run when idle", () => {
+    render(<ContextStrip selectedCaseId="Case-2B" activeJob={null} activeJobCaseId={null} activeJobMode={null} pollingState={{ phase: "idle" }} />);
+    expect(screen.getByTestId("context-strip")).toHaveTextContent("Case-2B");
+    expect(screen.getByText("No active run")).toBeInTheDocument();
+  });
+
+  it("shows a short run id, case, readable mode, stage and a compact validation label", () => {
+    render(
+      <ContextStrip selectedCaseId="Case-2B" activeJob={job} activeJobCaseId="Case-2A" activeJobMode="pinn_pretrained" pollingState={{ phase: "polling", simulationId: "sim_abc123" }} />,
+    );
+    const strip = screen.getByTestId("context-strip");
+    expect(strip).toHaveTextContent("sim_abc1…");
+    expect(screen.getByTitle("sim_abc123")).toBeInTheDocument();
+    expect(strip).toHaveTextContent("Case-2A · Pretrained PINN");
+    expect(strip).toHaveTextContent("running · inference");
+    expect(strip).toHaveTextContent("Not validated");
+    // Full id and full label must not be duplicated as visible text (E2E tests locate them uniquely elsewhere).
+    expect(strip).not.toHaveTextContent("sim_abc123");
+    expect(strip).not.toHaveTextContent("Unvalidated / Unknown");
+    expect(strip).not.toHaveTextContent("reconnecting");
+  });
+
+  it("marks status as last-confirmed while reconnecting", () => {
+    render(
+      <ContextStrip selectedCaseId="Case-2B" activeJob={job} activeJobCaseId={null} activeJobMode={null} pollingState={{ phase: "reconnecting", simulationId: "sim_abc123", attempt: 1, maxAttempts: 5, nextRetryMs: 1000, message: "x" }} />,
+    );
+    expect(screen.getByTestId("context-strip")).toHaveTextContent("(last confirmed, reconnecting)");
+  });
+
+  it("says status unavailable, not reconnecting, once polling has given up", () => {
+    render(
+      <ContextStrip selectedCaseId="Case-2B" activeJob={job} activeJobCaseId={null} activeJobMode={null} pollingState={{ phase: "unavailable", simulationId: "sim_abc123", reasonCode: "simulation_not_found", message: "x", canResume: true }} />,
+    );
+    const strip = screen.getByTestId("context-strip");
+    expect(strip).toHaveTextContent("(last confirmed; status unavailable)");
+    expect(strip).not.toHaveTextContent("reconnecting");
+    // Page-level E2E locator `get_by_text("running (unavailable)")` must keep matching only the history table.
+    expect(strip).not.toHaveTextContent("running (unavailable)");
+  });
+});

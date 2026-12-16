@@ -144,7 +144,7 @@ export function DomainSchematic({
             cy={dim === 2 ? spotY : y0 + plateH / 2}
             r={Math.max(8, Math.min(34, (sigma / Math.max(lx, 1e-6)) * plateW))}
             fill="none"
-            stroke="#f59e0b"
+            stroke="var(--chart-line-ref)"
             strokeDasharray="3 2"
             strokeWidth={1.2}
           />

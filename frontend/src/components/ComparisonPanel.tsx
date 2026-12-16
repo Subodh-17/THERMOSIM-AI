@@ -96,8 +96,8 @@ export function ComparisonPanel({
         ],
         overlayLayout: {
           title: { text: `Primary vs Reference (${tLabel})`, font: { size: 13 } },
-          xaxis: { title: `x [${spaceU}]` },
-          yaxis: { title: `T [${tempU}]` },
+          xaxis: { title: { text: `x [${spaceU}]` } },
+          yaxis: { title: { text: `T [${tempU}]` } },
           legend: { orientation: "h", y: -0.2 },
         },
         errData: [
@@ -112,8 +112,8 @@ export function ComparisonPanel({
         ],
         errLayout: {
           title: { text: `Pointwise Absolute Error (${tLabel})`, font: { size: 13 } },
-          xaxis: { title: `x [${spaceU}]` },
-          yaxis: { title: `|Error| [${tempU}]` },
+          xaxis: { title: { text: `x [${spaceU}]` } },
+          yaxis: { title: { text: `|Error| [${tempU}]` } },
         },
       };
     }
@@ -137,7 +137,7 @@ export function ComparisonPanel({
           colorscale: lut,
           zmin: unionRange.zmin,
           zmax: unionRange.zmax,
-          colorbar: { title: `T [${tempU}]` },
+          colorbar: { title: { text: `T [${tempU}]` } },
         },
       ],
       refData: [
@@ -149,7 +149,7 @@ export function ComparisonPanel({
           colorscale: lut,
           zmin: unionRange.zmin,
           zmax: unionRange.zmax,
-          colorbar: { title: `T [${tempU}]` },
+          colorbar: { title: { text: `T [${tempU}]` } },
         },
       ],
       errData: [
@@ -159,13 +159,13 @@ export function ComparisonPanel({
           y: coordinates.y,
           z: err2d,
           colorscale: THERMAL_COLORSCALES.viridis,
-          colorbar: { title: `|ΔT| [${tempU}]` },
+          colorbar: { title: { text: `|ΔT| [${tempU}]` } },
         },
       ],
       sharedLayout: (title: string) => ({
         title: { text: title, font: { size: 12 } },
-        xaxis: { title: `x [${spaceU}]` },
-        yaxis: { title: `y [${spaceU}]`, scaleanchor: "x", scaleratio: 1 },
+        xaxis: { title: { text: `x [${spaceU}]` } },
+        yaxis: { title: { text: `y [${spaceU}]` }, scaleanchor: "x", scaleratio: 1 },
         margin: { t: 40, r: 16, b: 52, l: 56 },
       }),
     };
@@ -206,12 +206,7 @@ export function ComparisonPanel({
             type="button"
             disabled={isComparing}
             onClick={() => onRunComparison(compareSolver)}
-            className="inline-flex items-center gap-2 rounded border px-3 py-1.5 text-xs font-medium disabled:opacity-50"
-            style={{
-              backgroundColor: "var(--accent-bg)",
-              borderColor: "var(--accent-border)",
-              color: "var(--accent-fg)",
-            }}
+            className="btn-primary inline-flex items-center gap-2 rounded px-3 py-1.5 text-xs font-medium disabled:opacity-50"
           >
             <GitCompare className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{isComparing ? "Comparing..." : "Run Reference Comparison"}</span>

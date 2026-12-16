@@ -12,7 +12,7 @@ import type {
 } from "../types/api";
 import { downloadBlob } from "../utils/csvExport";
 import { computePairwiseParity } from "../utils/fieldAnalytics";
-import { formatIntEn, formatScientific } from "../utils/formatting";
+import { executionModeLabel, formatIntEn, formatScientific } from "../utils/formatting";
 import { getPlotlyPalette } from "../utils/theme";
 import { PanelErrorBoundary } from "./PanelErrorBoundary";
 import { PlotlyChart } from "./PlotlyChart";
@@ -321,8 +321,7 @@ export function BenchmarkLab({ cases, health, systemInfo, recentRuns, theme }: B
                 type="button"
                 disabled={!health || pinnCases.length === 0}
                 onClick={() => void runLiveSuite()}
-                className="inline-flex items-center gap-1.5 rounded border px-3.5 py-1.5 text-xs font-medium disabled:opacity-45"
-                style={{ backgroundColor: "var(--accent-bg)", borderColor: "var(--accent-border)", color: "var(--accent-fg)" }}
+                className="btn-primary inline-flex items-center gap-1.5 rounded px-3.5 py-1.5 text-xs font-medium"
               >
                 <Play className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Run Live Benchmark</span>
@@ -441,8 +440,8 @@ export function BenchmarkLab({ cases, health, systemInfo, recentRuns, theme }: B
                   layout={{
                     title: { text: `Backend Execution Time — ${benchRun.caseId}`, font: { size: 13 } },
                     barmode: "group",
-                    xaxis: { title: "Backend" },
-                    yaxis: { title: "Time [s]" },
+                    xaxis: { title: { text: "Backend" } },
+                    yaxis: { title: { text: "Time [s]" } },
                     legend: { orientation: "h", y: -0.22 },
                   }}
                 />
@@ -465,8 +464,8 @@ export function BenchmarkLab({ cases, health, systemInfo, recentRuns, theme }: B
                   ]}
                   layout={{
                     title: { text: "Measured Inference Compute Speedup (Higher = Faster)", font: { size: 13 } },
-                    xaxis: { title: "Backend" },
-                    yaxis: { title: "Speedup (×)" },
+                    xaxis: { title: { text: "Backend" } },
+                    yaxis: { title: { text: "Speedup (×)" } },
                   }}
                 />
               </PanelErrorBoundary>
@@ -542,7 +541,7 @@ export function BenchmarkLab({ cases, health, systemInfo, recentRuns, theme }: B
                       {r.simulation_id}
                     </td>
                     <td className="py-1.5 pr-3">{r.case_id}</td>
-                    <td className="py-1.5 pr-3">{r.execution_mode}</td>
+                    <td className="py-1.5 pr-3" title={r.execution_mode}>{executionModeLabel(r.execution_mode)}</td>
                     <td className="py-1.5 pr-3">{r.parallel_backend ?? r.compute_device}</td>
                     <td className="py-1.5">{r.execution_time_s?.toFixed(3)} s</td>
                   </tr>

@@ -6,7 +6,7 @@ import type {
   RecentRunSummary,
   SystemInfoResponse,
 } from "../types/api";
-import { formatIntEn } from "../utils/formatting";
+import { executionModeLabel, formatIntEn } from "../utils/formatting";
 import { formatUtcTimestamp, isRunInspectable } from "../utils/historyState";
 import { badgeStyleForTone, caseBadgeMeta, recentRunBadgeMeta } from "../utils/validationStyles";
 
@@ -105,12 +105,7 @@ export function OverviewDashboard({
               <button
                 type="button"
                 onClick={onGoToWorkspace}
-                className="inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-medium transition-colors"
-                style={{
-                  backgroundColor: "var(--accent-bg)",
-                  borderColor: "var(--accent-border)",
-                  color: "var(--accent-fg)",
-                }}
+                className="btn-primary inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium"
               >
                 <PlayCircle className="h-4 w-4" aria-hidden="true" />
                 <span>Open Simulation Workspace</span>
@@ -349,7 +344,7 @@ export function OverviewDashboard({
                     style={{ borderColor: "var(--border-subtle)" }}
                   >
                     <span className="mono-num text-[11px]" style={{ color: "var(--text-muted)" }}>
-                      Modes: {c.supported_execution_modes.join(", ")}
+                      Modes: {c.supported_execution_modes.map(executionModeLabel).join(" · ")}
                     </span>
                     <button
                       type="button"
@@ -462,8 +457,8 @@ export function OverviewDashboard({
               : "No simulations executed yet. Select a canonical preset above or open the Simulation Workspace to run a PINN or reference simulation."}
           </div>
         ) : (
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full text-left text-xs">
+          <div className="mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Simulation history table (scrolls horizontally)">
+            <table className="w-full min-w-[860px] whitespace-nowrap text-left text-xs">
               <thead>
                 <tr className="border-b text-[11px] uppercase tracking-wider" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
                   <th className="py-2 pr-3">ID</th>
@@ -508,7 +503,7 @@ export function OverviewDashboard({
                         {run.simulation_id}
                       </td>
                       <td className="py-2 pr-3">{run.case_id}</td>
-                      <td className="py-2 pr-3">{run.execution_mode}</td>
+                      <td className="py-2 pr-3" title={run.execution_mode}>{executionModeLabel(run.execution_mode)}</td>
                       <td className="py-2 pr-3">{run.model_type ?? "—"}</td>
                       <td className="py-2 pr-3">
                         {run.compute_device}

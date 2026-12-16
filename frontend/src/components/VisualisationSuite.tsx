@@ -140,9 +140,9 @@ export function VisualisationSuite({
         ],
         primaryLayout: {
           title: { text: `1D Spatial Temperature Profile (${tLabel})`, font: { size: 13 } },
-          xaxis: { title: `x [${spaceU}]` },
+          xaxis: { title: { text: `x [${spaceU}]` } },
           yaxis: {
-            title: `Temperature [${tempU}]`,
+            title: { text: `Temperature [${tempU}]` },
             range: (() => {
               const pad = Math.max(
                 (temperature_field.temperature_max - temperature_field.temperature_min) * 0.08,
@@ -162,13 +162,13 @@ export function VisualisationSuite({
             colorscale: lut,
             zmin: temperature_field.temperature_min,
             zmax: temperature_field.temperature_max,
-            colorbar: { title: `T [${tempU}]` },
+            colorbar: { title: { text: `T [${tempU}]` } },
           },
         ],
         spaceTimeLayout: {
           title: { text: "Spatiotemporal Evolution T(x, t)", font: { size: 13 } },
-          xaxis: { title: `x [${spaceU}]` },
-          yaxis: { title: `t [${timeU}]` },
+          xaxis: { title: { text: `x [${spaceU}]` } },
+          yaxis: { title: { text: `t [${timeU}]` } },
           shapes: [
             {
               type: "line",
@@ -195,16 +195,16 @@ export function VisualisationSuite({
             colorscale: lut,
             cmin: temperature_field.temperature_min,
             cmax: temperature_field.temperature_max,
-            colorbar: { title: `T [${tempU}]` },
+            colorbar: { title: { text: `T [${tempU}]` } },
           },
         ],
         primaryLayout: {
           title: { text: `3D Temperature Surface T(x, y, ${tLabel})`, font: { size: 13 } },
           scene: {
-            xaxis: { title: `x [${spaceU}]` },
-            yaxis: { title: `y [${spaceU}]` },
+            xaxis: { title: { text: `x [${spaceU}]` } },
+            yaxis: { title: { text: `y [${spaceU}]` } },
             zaxis: {
-              title: `T [${tempU}]`,
+              title: { text: `T [${tempU}]` },
               range: [temperature_field.temperature_min, temperature_field.temperature_max],
             },
           },
@@ -225,19 +225,19 @@ export function VisualisationSuite({
           colorscale: lut,
           zmin: temperature_field.temperature_min,
           zmax: temperature_field.temperature_max,
-          colorbar: { title: `T [${tempU}]` },
+          colorbar: { title: { text: `T [${tempU}]` } },
           hovertemplate: `x=%{x:.4f} ${spaceU}<br>y=%{y:.4f} ${spaceU}<br>T=%{z:.2f} ${tempU}<extra></extra>`,
         },
       ],
       primaryLayout: {
         title: { text: `2D Temperature Heatmap (${tLabel})`, font: { size: 13 } },
         xaxis: {
-          title: `x [${spaceU}]`,
+          title: { text: `x [${spaceU}]` },
           range: [coordinates.x[0], coordinates.x[nx - 1]],
           constrain: "domain",
         },
         yaxis: {
-          title: `y [${spaceU}]`,
+          title: { text: `y [${spaceU}]` },
           range: [coordinates.y![0], coordinates.y![ny - 1]],
           constrain: "domain",
           scaleanchor: "x",
@@ -466,7 +466,8 @@ export function VisualisationSuite({
                   theme={theme}
                   data={mainPlot.primaryData}
                   layout={mainPlot.primaryLayout}
-                  className={is2D ? "h-[460px] w-full" : "h-[380px] w-full"}
+                  // Equal-aspect 2D maps: cap the width so the colorbar sits beside the field instead of across empty margin.
+                  className={is2D && !view3D ? "mx-auto h-[460px] w-full max-w-[780px]" : is2D ? "h-[460px] w-full" : "h-[380px] w-full"}
                 />
               </PanelErrorBoundary>
             </div>
@@ -502,8 +503,8 @@ export function VisualisationSuite({
                 ]}
                 layout={{
                   title: { text: "Temperature Evolution T(t)", font: { size: 13 } },
-                  xaxis: { title: `t [${timeU}]` },
-                  yaxis: { title: `Temperature [${tempU}]` },
+                  xaxis: { title: { text: `t [${timeU}]` } },
+                  yaxis: { title: { text: `Temperature [${tempU}]` } },
                   legend: { orientation: "h", y: -0.2 },
                   shapes: [
                     {
@@ -535,7 +536,7 @@ export function VisualisationSuite({
                         max={Math.max(0, ny - 1)}
                         value={Math.min(ySliceIdx, Math.max(0, ny - 1))}
                         onChange={(e) => setYSliceIdx(Number(e.target.value))}
-                        className="accent-sky-500"
+                        className="accent-[var(--accent-solid)]"
                       />
                     </label>
                     <label className="flex items-center gap-2">
@@ -548,7 +549,7 @@ export function VisualisationSuite({
                         max={Math.max(0, nx - 1)}
                         value={Math.min(xSliceIdx, Math.max(0, nx - 1))}
                         onChange={(e) => setXSliceIdx(Number(e.target.value))}
-                        className="accent-amber-500"
+                        className="accent-[var(--chart-line-ref)]"
                       />
                     </label>
                   </div>
@@ -576,8 +577,8 @@ export function VisualisationSuite({
                     ]}
                     layout={{
                       title: { text: `2D Line-Cut Profiles (t = ${currentTime.toFixed(2)} ${timeU})`, font: { size: 13 } },
-                      xaxis: { title: `Coordinate [${spaceU}]` },
-                      yaxis: { title: `Temperature [${tempU}]` },
+                      xaxis: { title: { text: `Coordinate [${spaceU}]` } },
+                      yaxis: { title: { text: `Temperature [${tempU}]` } },
                       legend: { orientation: "h", y: -0.22 },
                     }}
                   />
@@ -618,8 +619,8 @@ export function VisualisationSuite({
                 ]}
                 layout={{
                   title: { text: `First-Law Energy Balance (${energy_metrics.window_note})`, font: { size: 12 } },
-                  xaxis: { title: `t [${timeU}]` },
-                  yaxis: { title: `Energy [${energyUnit}]` },
+                  xaxis: { title: { text: `t [${timeU}]` } },
+                  yaxis: { title: { text: `Energy [${energyUnit}]` } },
                   legend: { orientation: "h", y: -0.22 },
                 }}
               />
@@ -643,8 +644,8 @@ export function VisualisationSuite({
                   ]}
                   layout={{
                     title: { text: "Boundary Flux Residual RMSE by Face", font: { size: 13 } },
-                    xaxis: { title: "Boundary Face" },
-                    yaxis: { title: `Flux RMSE [${fluxUnit}]` },
+                    xaxis: { title: { text: "Boundary Face" } },
+                    yaxis: { title: { text: `Flux RMSE [${fluxUnit}]` } },
                   }}
                 />
               ) : (
@@ -663,8 +664,8 @@ export function VisualisationSuite({
                   ]}
                   layout={{
                     title: { text: "Energy Imbalance ε_E(t) [%] (Autograd Flux N/A for Reference)", font: { size: 12 } },
-                    xaxis: { title: `t [${timeU}]` },
-                    yaxis: { title: "Imbalance [%]" },
+                    xaxis: { title: { text: `t [${timeU}]` } },
+                    yaxis: { title: { text: "Imbalance [%]" } },
                   }}
                 />
               )}

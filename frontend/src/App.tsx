@@ -1,6 +1,7 @@
 import { AlertCircle, RefreshCw, WifiOff, X } from "lucide-react";
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { ApiClientError, apiClient } from "./api/client";
+import { ContextStrip } from "./components/ContextStrip";
 import { Navbar, type ActiveTab } from "./components/Navbar";
 import { OverviewDashboard } from "./components/OverviewDashboard";
 import { PanelErrorBoundary } from "./components/PanelErrorBoundary";
@@ -800,6 +801,8 @@ export default function App() {
     }
   };
 
+  const activeRun = activeJob ? recentRuns.find((r) => r.simulation_id === activeJob.simulation_id) ?? null : null;
+
   return (
     <div className="min-h-screen" style={{ backgroundColor: "var(--bg-canvas)", color: "var(--text-primary)" }}>
       <Navbar
@@ -812,6 +815,13 @@ export default function App() {
         hasResults={results !== null}
         theme={theme}
         onToggleTheme={toggleTheme}
+      />
+      <ContextStrip
+        selectedCaseId={selectedCaseId}
+        activeJob={activeJob}
+        activeJobCaseId={activeRun?.case_id ?? null}
+        activeJobMode={activeRun?.execution_mode ?? null}
+        pollingState={pollingState}
       />
 
       <main className="mx-auto max-w-[1480px] px-4 py-6 sm:px-6">

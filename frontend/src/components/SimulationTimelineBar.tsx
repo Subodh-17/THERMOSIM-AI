@@ -114,7 +114,7 @@ export function SimulationTimelineBar({
           max={Math.max(0, nt - 1)}
           value={safeFrame}
           onChange={(e) => onSeekFrame(Number(e.target.value))}
-          className="h-1.5 w-full cursor-pointer accent-sky-500"
+          className="h-1.5 w-full cursor-pointer accent-[var(--accent-solid)]"
         />
       </div>
 

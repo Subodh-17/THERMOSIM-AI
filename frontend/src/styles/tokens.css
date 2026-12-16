@@ -1,118 +1,123 @@
-/* Precision Thermal Metrology Lab — Semantic Design Tokens (Dark & Light WCAG AA >= 4.5:1) */
+/* THERMOSIM AI design tokens v2 (TASK 011): graphite instrument surfaces, one steel-blue accent,
+   semantic status colours, and thermal (Inferno) colour reserved for data. Contrast is checked in
+   reports/TASK_011_ACCESSIBILITY_AND_RESPONSIVE_QA.md (all text tokens >= 4.5:1 on their surfaces). */
 
 :root,
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg-canvas: #080d16;
-  --bg-header: #0b1220;
-  --bg-surface: #0f1726;
-  --bg-elevated: #141f33;
-  --bg-subtle: #09101c;
-  --bg-input: #080d16;
+  --bg-canvas: #0d0f12;
+  --bg-header: #111418;
+  --bg-surface: #14181d;
+  --bg-elevated: #1a1f26;
+  --bg-subtle: #101317;
+  --bg-input: #0d0f12;
 
-  --border-subtle: #1e293b;
-  --border-strong: #334155;
+  --border-subtle: #252b33;
+  --border-strong: #3b4450;
 
-  --text-primary: #f1f5f9;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
+  --text-primary: #e9edf2;
+  --text-secondary: #bcc5d0;
+  --text-muted: #8e99a6;
 
-  --accent-bg: rgba(14, 165, 233, 0.14);
-  --accent-border: rgba(56, 189, 248, 0.45);
-  --accent-fg: #7dd3fc;
-  --accent-solid: #0284c7;
+  --accent-bg: rgba(122, 170, 224, 0.12);
+  --accent-border: rgba(122, 170, 224, 0.42);
+  --accent-fg: #a3c8f0;
+  --accent-solid: #3a74b4;
 
-  --pass-bg: rgba(16, 185, 129, 0.13);
-  --pass-border: rgba(16, 185, 129, 0.45);
-  --pass-fg: #6ee7b7;
+  --pass-bg: rgba(74, 186, 138, 0.12);
+  --pass-border: rgba(74, 186, 138, 0.42);
+  --pass-fg: #86d9b3;
 
-  --warn-bg: rgba(245, 158, 11, 0.14);
-  --warn-border: rgba(245, 158, 11, 0.48);
-  --warn-fg: #fcd34d;
+  --warn-bg: rgba(226, 168, 60, 0.13);
+  --warn-border: rgba(226, 168, 60, 0.45);
+  --warn-fg: #ecc87a;
 
-  --fail-bg: rgba(244, 63, 94, 0.14);
-  --fail-border: rgba(244, 63, 94, 0.5);
-  --fail-fg: #fda4af;
+  --fail-bg: rgba(232, 92, 104, 0.13);
+  --fail-border: rgba(232, 92, 104, 0.48);
+  --fail-fg: #f3a3aa;
 
-  --info-bg: rgba(56, 189, 248, 0.12);
-  --info-border: rgba(56, 189, 248, 0.45);
-  --info-fg: #bae6fd;
+  --info-bg: rgba(122, 170, 224, 0.1);
+  --info-border: rgba(122, 170, 224, 0.4);
+  --info-fg: #b9d5f2;
 
-  --neutral-bg: rgba(100, 116, 139, 0.14);
-  --neutral-border: #334155;
-  --neutral-fg: #cbd5e1;
+  --neutral-bg: rgba(142, 153, 166, 0.12);
+  --neutral-border: #3b4450;
+  --neutral-fg: #bcc5d0;
 
-  --chart-paper: #0f1726;
-  --chart-plot: #0b1220;
-  --chart-text: #cbd5e1;
-  --chart-grid: #1e293b;
-  --chart-line-primary: #38bdf8;
-  --chart-line-ref: #f59e0b;
-  --chart-line-muted: #94a3b8;
-  --chart-line-energy: #10b981;
-  --chart-line-error: #fb7185;
+  --chart-paper: #14181d;
+  --chart-plot: #101317;
+  --chart-text: #bcc5d0;
+  --chart-grid: #252b33;
+  --chart-line-primary: #7aaae0;
+  --chart-line-ref: #e0a85a;
+  --chart-line-muted: #8e99a6;
+  --chart-line-energy: #5cc69b;
+  --chart-line-error: #ef8790;
 
-  --focus-ring: #38bdf8;
-  --scrollbar-track: #080d16;
-  --scrollbar-thumb: #1e293b;
-  --scrollbar-thumb-hover: #334155;
+  --focus-ring: #7aaae0;
+  --scrollbar-track: #0d0f12;
+  --scrollbar-thumb: #252b33;
+  --scrollbar-thumb-hover: #3b4450;
+
+  /* Signature rule: the Inferno colour map used for temperature fields. */
+  --thermal-rule: linear-gradient(90deg, #1b0c41 0%, #6a176e 25%, #bb3754 50%, #f98c0a 75%, #fcffa4 100%);
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --bg-canvas: #f3f6fa;
+  --bg-canvas: #f3f4f6;
   --bg-header: #ffffff;
   --bg-surface: #ffffff;
-  --bg-elevated: #f8fafc;
-  --bg-subtle: #f1f5f9;
+  --bg-elevated: #f8f9fb;
+  --bg-subtle: #f1f3f6;
   --bg-input: #ffffff;
 
-  --border-subtle: #d6dee8;
-  --border-strong: #94a3b8;
+  --border-subtle: #dcdfe5;
+  --border-strong: #9aa2ad;
 
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #475569;
+  --text-primary: #13171c;
+  --text-secondary: #3a414b;
+  --text-muted: #586170;
 
-  --accent-bg: #e0f2fe;
-  --accent-border: #0284c7;
-  --accent-fg: #075985;
-  --accent-solid: #0369a1;
+  --accent-bg: #e8f0f9;
+  --accent-border: #2f6aa8;
+  --accent-fg: #1d5590;
+  --accent-solid: #1f5f9e;
 
-  --pass-bg: #ecfdf5;
-  --pass-border: #059669;
-  --pass-fg: #065f46;
+  --pass-bg: #eaf6f0;
+  --pass-border: #2f8a62;
+  --pass-fg: #1d5e41;
 
-  --warn-bg: #fffbeb;
-  --warn-border: #d97706;
-  --warn-fg: #92400e;
+  --warn-bg: #fbf3e2;
+  --warn-border: #b5801d;
+  --warn-fg: #7a5410;
 
-  --fail-bg: #fff1f2;
-  --fail-border: #e11d48;
-  --fail-fg: #9f1239;
+  --fail-bg: #fbecee;
+  --fail-border: #c4414e;
+  --fail-fg: #8f2330;
 
-  --info-bg: #f0f9ff;
-  --info-border: #0284c7;
-  --info-fg: #075985;
+  --info-bg: #edf3fa;
+  --info-border: #2f6aa8;
+  --info-fg: #1d5590;
 
-  --neutral-bg: #f1f5f9;
-  --neutral-border: #94a3b8;
-  --neutral-fg: #334155;
+  --neutral-bg: #f1f3f6;
+  --neutral-border: #9aa2ad;
+  --neutral-fg: #3a414b;
 
   --chart-paper: #ffffff;
-  --chart-plot: #f8fafc;
-  --chart-text: #1e293b;
-  --chart-grid: #dbe3ee;
-  --chart-line-primary: #0284c7;
-  --chart-line-ref: #b45309;
-  --chart-line-muted: #64748b;
-  --chart-line-energy: #047857;
-  --chart-line-error: #be123c;
+  --chart-plot: #fafbfc;
+  --chart-text: #2a3039;
+  --chart-grid: #e1e4ea;
+  --chart-line-primary: #1f5f9e;
+  --chart-line-ref: #a5620f;
+  --chart-line-muted: #6b7480;
+  --chart-line-energy: #2a7d58;
+  --chart-line-error: #b33a46;
 
-  --focus-ring: #0284c7;
-  --scrollbar-track: #f1f5f9;
-  --scrollbar-thumb: #cbd5e1;
-  --scrollbar-thumb-hover: #94a3b8;
+  --focus-ring: #1f5f9e;
+  --scrollbar-track: #f1f3f6;
+  --scrollbar-thumb: #cdd2d9;
+  --scrollbar-thumb-hover: #9aa2ad;
 }

@@ -1,26 +1,91 @@
 @import "tailwindcss";
 @import "./styles/tokens.css";
 
+/* Design system v2: flat instrument geometry (small radii), one type family with tabular figures. */
+@theme {
+  --radius-md: 0.25rem;
+  --radius-lg: 0.3125rem;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+}
+
 @layer base {
   body {
-    font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
     background-color: var(--bg-canvas);
     color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
   }
 
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.01em;
+  }
+
+  /* Numbers: tabular figures in the UI face, so values align without the "terminal" look. */
   .mono-num {
-    font-family: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+    font-family: inherit;
     font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  /* Identifiers (simulation IDs, SHA-256 digests) stay monospaced. */
+  .mono-id {
+    font-family: "Cascadia Mono", "Consolas", "SFMono-Regular", Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.95em;
   }
 
   input:focus-visible,
   select:focus-visible,
+  textarea:focus-visible,
   button:focus-visible,
   a:focus-visible,
   [tabindex]:focus-visible {
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }
+
+  /* Locked canonical parameters must look locked (TASK 011 A-L-2). */
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    background-color: var(--bg-subtle) !important;
+    border-style: dashed !important;
+    color: var(--text-secondary) !important;
+    cursor: not-allowed;
+    opacity: 1;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+.thermal-rule {
+  height: 2px;
+  background: var(--thermal-rule);
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }
 
 ::-webkit-scrollbar {
@@ -39,4 +104,21 @@
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--scrollbar-thumb-hover);
+}
+
+/* Button hierarchy: one solid primary action per view; everything else is outline or text. */
+.btn-primary {
+  background-color: var(--accent-solid);
+  border: 1px solid var(--accent-solid);
+  color: #ffffff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.btn-primary:disabled {
+  background-color: var(--bg-subtle);
+  border-color: var(--border-subtle);
+  color: var(--text-muted);
 }

@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useState } from "react";
 import type { ValidationAssessment, ValidationAxisStatus } from "../types/api";
+import { evidenceScopeLabel } from "../utils/formatting";
 import { axisTone, badgeStyleForTone } from "../utils/validationStyles";
 
 interface ValidationAssessmentPanelProps {
@@ -59,7 +60,7 @@ export function ValidationAssessmentPanel({ assessment }: ValidationAssessmentPa
             >
               <div className="flex items-center justify-between gap-1 text-[10px]">
                 <span className="font-medium">{title}</span>
-                <span className="mono-num uppercase">{axis.evidence_scope}</span>
+                <span title={`Evidence scope: ${axis.evidence_scope}`}>{evidenceScopeLabel(axis.evidence_scope)}</span>
               </div>
               <div className="mt-0.5 font-semibold leading-snug">{axis.label}</div>
               {expanded && (

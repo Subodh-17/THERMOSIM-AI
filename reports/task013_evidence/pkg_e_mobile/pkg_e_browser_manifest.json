@@ -1,0 +1,56 @@
+{
+  "run_dir": "F:\\wce 2027 thermosim AI\\test-artifacts\\task013_pkg_e\\20261216T114538Z-00001896ed40aaa0",
+  "axe": {
+    "mobile_390_dark": {
+      "violation_count": 0,
+      "blocking_count": 0
+    },
+    "mobile_390_light_benchmarks": {
+      "violation_count": 0,
+      "blocking_count": 0
+    },
+    "desktop_1280_dark_benchmarks": {
+      "violation_count": 0,
+      "blocking_count": 0
+    }
+  },
+  "probes": {
+    "mobile_390_dark": {
+      "clientWidth": 346,
+      "scrollWidth": 594,
+      "navBtnHeights": [
+        44,
+        44,
+        44,
+        44
+      ],
+      "themeBtnHeight": 44,
+      "themeBtnWidth": 44
+    },
+    "context_strip_after_bench": "Selected case Case-2B\nActive run 0528d95d\u2026 \u00b7 Case-1A \u00b7 Pretrained PINN\nStatus completed\nValidated, with limitations"
+  },
+  "build": {
+    "name": "vite-build",
+    "pid": 38412,
+    "create_time": 1797421538.168721,
+    "cmdline": [
+      "C:\\nvm4w\\nodejs\\node.EXE",
+      "F:\\wce 2027 thermosim AI\\frontend\\node_modules\\vite\\bin\\vite.js",
+      "build",
+      "--outDir",
+      "F:\\wce 2027 thermosim AI\\test-artifacts\\task013_pkg_e\\20261216T114538Z-00001896ed40aaa0\\dist",
+      "--emptyOutDir",
+      "--logLevel",
+      "warn"
+    ],
+    "started_utc": "2026-12-16T11:45:38+00:00",
+    "job_object": true,
+    "log": "F:\\wce 2027 thermosim AI\\test-artifacts\\task013_pkg_e\\20261216T114538Z-00001896ed40aaa0\\logs\\vite_build.log",
+    "descendant_pids": [],
+    "stopped_utc": "2026-12-16T11:45:56+00:00",
+    "returncode": 0,
+    "leaked_pids": [],
+    "elapsed_s": 17.95
+  },
+  "outcome": "passed"
+}

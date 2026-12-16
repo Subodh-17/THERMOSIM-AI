@@ -7,6 +7,7 @@ import type {
   ParallelBackend,
   RecentRunSummary,
   SimulationResultsResponse,
+  SimulationStatusResponse,
   SystemInfoResponse,
   ThemeMode,
 } from "../types/api";
@@ -17,12 +18,25 @@ import { getPlotlyPalette } from "../utils/theme";
 import { PanelErrorBoundary } from "./PanelErrorBoundary";
 import { PlotlyChart } from "./PlotlyChart";
 
+export interface BenchmarkJobContext {
+  caseId: string;
+  parallelBackend: ParallelBackend;
+  device: "cpu" | "cuda";
+  nx: number;
+  ny: number | null;
+  nt: number;
+}
+
 interface BenchmarkLabProps {
   cases: CaseSummaryResponse[];
   health: HealthResponse | null;
   systemInfo: SystemInfoResponse | null;
   recentRuns: RecentRunSummary[];
   theme: ThemeMode;
+  onBenchmarkStart?: () => void;
+  onBenchmarkJobUpdate?: (status: SimulationStatusResponse, context: BenchmarkJobContext) => void;
+  onBenchmarkJobResult?: (result: SimulationResultsResponse) => void;
+  onBenchmarkSuiteDone?: () => void;
 }
 
 interface BenchmarkMeasurement {
@@ -47,7 +61,17 @@ interface BenchRunSnapshot {
   measurements: BenchmarkMeasurement[];
 }
 
-export function BenchmarkLab({ cases, health, systemInfo, recentRuns, theme }: BenchmarkLabProps) {
+export function BenchmarkLab({
+  cases,
+  health,
+  systemInfo,
+  recentRuns,
+  theme,
+  onBenchmarkStart,
+  onBenchmarkJobUpdate,
+  onBenchmarkJobResult,
+  onBenchmarkSuiteDone,
+}: BenchmarkLabProps) {
   const pinnCases = useMemo(() => cases.filter((c) => c.checkpoint_available), [cases]);
   const [selectedCaseId, setSelectedCaseId] = useState<string>("Case-1A");
   const [gridPreset, setGridPreset] = useState<"standard" | "dense">("standard");
@@ -59,6 +83,11 @@ export function BenchmarkLab({ cases, health, systemInfo, recentRuns, theme }: B
   const genRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const activeSimRef = useRef<string | null>(null);
+  const activeContextRef = useRef<BenchmarkJobContext | null>(null);
+  const onJobUpdateRef = useRef(onBenchmarkJobUpdate);
+  onJobUpdateRef.current = onBenchmarkJobUpdate;
+  const onSuiteDoneRef = useRef(onBenchmarkSuiteDone);
+  onSuiteDoneRef.current = onBenchmarkSuiteDone;
 
   useEffect(() => {
     if (pinnCases.length > 0 && !pinnCases.some((c) => c.case_id === selectedCaseId)) {
@@ -71,7 +100,19 @@ export function BenchmarkLab({ cases, health, systemInfo, recentRuns, theme }: B
       genRef.current += 1;
       abortRef.current?.abort();
       if (activeSimRef.current) {
-        void apiClient.cancelSimulation(activeSimRef.current).catch(() => undefined);
+        const sid = activeSimRef.current;
+        const ctx = activeContextRef.current;
+        activeSimRef.current = null;
+        activeContextRef.current = null;
+        void apiClient
+          .cancelSimulation(sid)
+          .then((cancelled) => {
+            if (ctx) onJobUpdateRef.current?.(cancelled, ctx);
+          })
+          .catch(() => undefined)
+          .finally(() => {
+            onSuiteDoneRef.current?.();
+          });
       }
     };
   }, []);
@@ -91,33 +132,62 @@ export function BenchmarkLab({ cases, health, systemInfo, recentRuns, theme }: B
     genRef.current += 1;
     abortRef.current?.abort();
     const sid = activeSimRef.current;
+    const ctx = activeContextRef.current;
     activeSimRef.current = null;
+    activeContextRef.current = null;
     setIsRunning(false);
     setProgressText("Benchmark stopped by user.");
     if (sid) {
-      await apiClient.cancelSimulation(sid).catch(() => undefined);
+      const cancelled = await apiClient.cancelSimulation(sid).catch(() => null);
+      if (cancelled && ctx) {
+        onBenchmarkJobUpdate?.(cancelled, ctx);
+      }
+      onBenchmarkSuiteDone?.();
     }
   };
 
-  const pollUntilComplete = async (simId: string, myGen: number, signal: AbortSignal): Promise<SimulationResultsResponse> => {
+  const pollUntilComplete = async (
+    simId: string,
+    myGen: number,
+    signal: AbortSignal,
+    ctx: BenchmarkJobContext,
+  ): Promise<SimulationResultsResponse> => {
     while (true) {
       if (genRef.current !== myGen || signal.aborted) {
         throw new ApiClientError(0, "request_aborted", "Benchmark aborted.");
       }
       const st = await apiClient.getSimulationStatus(simId, { signal });
+      onBenchmarkJobUpdate?.(st, ctx);
       if (st.status === "completed") {
         // Request un-downsampled full grid in lossless float64 binary for exact parity verification
-        return apiClient.getSimulationResults(simId, {
+        const res = await apiClient.getSimulationResults(simId, {
           autoDownsample: false,
           encoding: "binary",
           dtype: "float64",
           signal,
         });
+        onBenchmarkJobResult?.(res);
+        return res;
       }
+
       if (st.status === "failed" || st.status === "cancelled") {
         throw new Error(st.error ? `${st.error.code}: ${st.error.message}` : `Job ${simId} ended as ${st.status}`);
       }
-      await new Promise((res) => window.setTimeout(res, 150));
+      await new Promise<void>((res) => {
+        if (signal.aborted) {
+          res();
+          return;
+        }
+        const onAbort = () => {
+          window.clearTimeout(timer);
+          res();
+        };
+        const timer = window.setTimeout(() => {
+          signal.removeEventListener("abort", onAbort);
+          res();
+        }, 150);
+        signal.addEventListener("abort", onAbort, { once: true });
+      });
     }
   };
 
@@ -138,6 +208,7 @@ export function BenchmarkLab({ cases, health, systemInfo, recentRuns, theme }: B
     const runGridSpec = { ...gridSpec };
     const runTotalPoints = totalPoints;
 
+    onBenchmarkStart?.();
     setIsRunning(true);
     setErrorText(null);
     setBenchRun(null);
@@ -176,9 +247,20 @@ export function BenchmarkLab({ cases, health, systemInfo, recentRuns, theme }: B
           void apiClient.cancelSimulation(submitted.simulation_id).catch(() => undefined);
           return;
         }
+        const jobCtx: BenchmarkJobContext = {
+          caseId: runCaseId,
+          parallelBackend: target.backend,
+          device: target.device,
+          nx: runGridSpec.nx,
+          ny: runGridSpec.ny,
+          nt: runGridSpec.nt,
+        };
         activeSimRef.current = submitted.simulation_id;
-        const res = await pollUntilComplete(submitted.simulation_id, myGen, controller.signal);
+        activeContextRef.current = jobCtx;
+        onBenchmarkJobUpdate?.(submitted, jobCtx);
+        const res = await pollUntilComplete(submitted.simulation_id, myGen, controller.signal, jobCtx);
         activeSimRef.current = null;
+        activeContextRef.current = null;
 
         if (!baselineResult) {
           baselineResult = res;
@@ -225,9 +307,11 @@ export function BenchmarkLab({ cases, health, systemInfo, recentRuns, theme }: B
       setErrorText(err instanceof Error ? err.message : "Live benchmark run failed.");
       setProgressText(null);
     } finally {
-      activeSimRef.current = null;
       if (genRef.current === myGen) {
+        activeSimRef.current = null;
+        activeContextRef.current = null;
         setIsRunning(false);
+        onBenchmarkSuiteDone?.();
       }
     }
   };

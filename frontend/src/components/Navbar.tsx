@@ -1,4 +1,5 @@
-import { Activity, Cpu, Flame, Gauge, Layers, Moon, SlidersHorizontal, Sun } from "lucide-react";
+import { Activity, ChevronLeft, ChevronRight, Cpu, Flame, Gauge, Layers, Moon, SlidersHorizontal, Sun } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { HealthResponse, SystemInfoResponse, ThemeMode } from "../types/api";
 
 export type ActiveTab = "overview" | "workspace" | "results" | "benchmarks";
@@ -34,6 +35,79 @@ export function Navbar({
   ];
 
   const isConnected = Boolean(health && !backendError);
+  const navRef = useRef<HTMLElement | null>(null);
+  const scrollTimerRef = useRef<number | null>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const updateScrollAffordance = useCallback(() => {
+    const el = navRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    setCanScrollLeft(el.scrollLeft > 2);
+    setCanScrollRight(maxScroll > 2 && el.scrollLeft < maxScroll - 2);
+  }, []);
+
+  useEffect(() => {
+    updateScrollAffordance();
+    const el = navRef.current;
+    if (!el) return;
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateScrollAffordance) : null;
+    ro?.observe(el);
+    window.addEventListener("resize", updateScrollAffordance);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", updateScrollAffordance);
+      if (scrollTimerRef.current !== null) {
+        window.clearTimeout(scrollTimerRef.current);
+      }
+    };
+  }, [updateScrollAffordance, hasResults]);
+
+  useEffect(() => {
+    const el = navRef.current;
+    if (!el) return;
+    const activeBtn = el.querySelector<HTMLElement>('[aria-current="page"]');
+    activeBtn?.scrollIntoView?.({ behavior: "smooth", block: "nearest", inline: "center" });
+    updateScrollAffordance();
+  }, [activeTab, updateScrollAffordance]);
+
+  const scrollTabsBy = (delta: number) => {
+    const el = navRef.current;
+    if (!el) return;
+    el.scrollBy?.({ left: delta, behavior: "smooth" });
+    if (typeof el.scrollBy !== "function") {
+      el.scrollLeft = Math.max(0, el.scrollLeft + delta);
+    }
+    if (scrollTimerRef.current !== null) {
+      window.clearTimeout(scrollTimerRef.current);
+    }
+    scrollTimerRef.current = window.setTimeout(() => {
+      scrollTimerRef.current = null;
+      updateScrollAffordance();
+    }, 180);
+  };
+
+  const handleNavKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    const el = navRef.current;
+    if (!el) return;
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft" && e.key !== "Home" && e.key !== "End") {
+      return;
+    }
+    const buttons = Array.from(el.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
+    if (buttons.length === 0) return;
+    const currentIdx = buttons.findIndex((btn) => btn === document.activeElement);
+    let nextIdx = currentIdx;
+    if (e.key === "ArrowRight") nextIdx = currentIdx < 0 ? 0 : (currentIdx + 1) % buttons.length;
+    else if (e.key === "ArrowLeft") nextIdx = currentIdx < 0 ? 0 : (currentIdx - 1 + buttons.length) % buttons.length;
+    else if (e.key === "Home") nextIdx = 0;
+    else if (e.key === "End") nextIdx = buttons.length - 1;
+    e.preventDefault();
+    const target = buttons[nextIdx];
+    target.focus();
+    target.scrollIntoView?.({ behavior: "smooth", block: "nearest", inline: "center" });
+    updateScrollAffordance();
+  };
 
   return (
     <header
@@ -64,11 +138,33 @@ export function Navbar({
           </div>
         </div>
 
-        <nav
-          aria-label="Main navigation"
-          className="scrollbar-none order-last -mx-4 flex w-[calc(100%+2rem)] items-stretch gap-1 overflow-x-auto border-t px-3 sm:-mx-6 sm:w-[calc(100%+3rem)] sm:px-5 lg:order-none lg:mx-0 lg:w-auto lg:flex-1 lg:border-t-0 lg:px-0"
+        <div
+          className="relative order-last -mx-4 flex w-[calc(100%+2rem)] min-w-0 items-center overflow-hidden border-t sm:-mx-6 sm:w-[calc(100%+3rem)] lg:order-none lg:mx-0 lg:w-auto lg:flex-1 lg:border-t-0"
           style={{ borderColor: "var(--border-subtle)" }}
         >
+          {canScrollLeft && (
+            <button
+              type="button"
+              data-testid="nav-scroll-left"
+              aria-label="Scroll navigation tabs left"
+              onClick={() => scrollTabsBy(-160)}
+              className="z-10 flex h-11 w-11 shrink-0 items-center justify-center border-r transition-colors lg:hidden"
+              style={{
+                backgroundColor: "var(--bg-header)",
+                borderColor: "var(--border-subtle)",
+                color: "var(--text-primary)",
+              }}
+            >
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+          <nav
+            ref={navRef}
+            aria-label="Main navigation"
+            onScroll={updateScrollAffordance}
+            onKeyDown={handleNavKeyDown}
+            className="scrollbar-none flex min-w-0 flex-1 items-stretch gap-1 overflow-x-auto px-3 sm:px-5 lg:px-0"
+          >
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -91,6 +187,24 @@ export function Navbar({
             );
           })}
         </nav>
+          {canScrollRight && (
+            <button
+              type="button"
+              data-testid="nav-scroll-right"
+              aria-label="Scroll navigation tabs right"
+              onClick={() => scrollTabsBy(160)}
+              className="z-10 flex h-11 w-11 shrink-0 items-center justify-center border-l transition-colors lg:hidden"
+              style={{
+                backgroundColor: "var(--bg-header)",
+                borderColor: "var(--border-subtle)",
+                color: "var(--text-primary)",
+                boxShadow: "-8px 0 12px -8px rgba(0,0,0,0.35)",
+              }}
+            >
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
 
         <div className="ml-auto flex h-14 items-center gap-2">
           {systemInfo && (
@@ -112,7 +226,7 @@ export function Navbar({
             onClick={onToggleTheme}
             aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
             data-testid="theme-toggle-button"
-            className="inline-flex h-8 items-center gap-1.5 rounded border px-2.5 text-xs font-medium transition-colors"
+            className="inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded border px-2.5 text-xs font-medium transition-colors sm:h-8 sm:min-w-0"
             style={{
               backgroundColor: "transparent",
               borderColor: "var(--border-subtle)",
@@ -136,7 +250,7 @@ export function Navbar({
             type="button"
             onClick={onRefreshHealth}
             title="Refresh backend connectivity status"
-            className="inline-flex h-8 items-center gap-2 rounded border px-2.5 text-xs font-medium transition-colors"
+            className="inline-flex h-11 items-center gap-2 rounded border px-2.5 text-xs font-medium transition-colors sm:h-8"
             style={
               isConnected
                 ? {

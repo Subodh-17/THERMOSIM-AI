@@ -40,7 +40,78 @@ const HISTORY_PAGE_SIZE = 25;
 const ALLOWED_TABS: readonly ActiveTab[] = ["overview", "workspace", "results", "benchmarks"];
 
 const LazyVisualisationSuite = lazy(() => import("./components/VisualisationSuite"));
+import type { BenchmarkJobContext } from "./components/BenchmarkLab";
 const LazyBenchmarkLab = lazy(() => import("./components/BenchmarkLab"));
+
+function upsertRecentRunFromStatus(
+  prev: RecentRunSummary[],
+  st: SimulationStatusResponse,
+  meta: {
+    caseId: string;
+    executionMode: RecentRunSummary["execution_mode"];
+    parallelBackend: RecentRunSummary["parallel_backend"];
+    modelType: string | null;
+    device: string;
+    nx: number | undefined;
+    ny: number | null;
+    nt: number;
+  },
+): RecentRunSummary[] {
+  const existing = prev.find((r) => r.simulation_id === st.simulation_id);
+  const nextItem: RecentRunSummary = {
+    ...(existing ?? {}),
+    simulation_id: st.simulation_id,
+    case_id: existing?.case_id ?? meta.caseId,
+    execution_mode: existing?.execution_mode ?? meta.executionMode,
+    parallel_backend: existing?.parallel_backend ?? meta.parallelBackend,
+    status: st.status,
+    stage: st.stage,
+    is_interrupted: existing?.is_interrupted ?? false,
+    is_canonical: st.is_canonical,
+    scientifically_validated: st.scientifically_validated,
+    validation_status: st.validation_status,
+    validation_label: st.validation_label,
+    model_type: existing?.model_type ?? meta.modelType,
+    compute_device: existing?.compute_device ?? meta.device,
+    execution_time_s: st.execution_time_s ?? existing?.execution_time_s ?? null,
+    nx: existing?.nx ?? meta.nx,
+    ny: existing?.ny ?? meta.ny,
+    nt: existing?.nt ?? meta.nt,
+    created_at_utc: existing?.created_at_utc ?? st.created_at_utc,
+    status_unavailable: false,
+    results_available: st.status === "completed",
+    results_status: st.status === "completed" ? "available" : st.status === "failed" || st.status === "cancelled" ? "unavailable" : "pending",
+  };
+  return [nextItem, ...prev.filter((r) => r.simulation_id !== st.simulation_id)];
+}
+
+function applyResultTimingsToRecentRuns(
+  prev: RecentRunSummary[],
+  res: SimulationResultsResponse,
+): RecentRunSummary[] {
+  const metaStatus = res.metadata.validation_assessment?.overall_status ?? "insufficient_evidence";
+  const metaLabel = res.metadata.validation_assessment?.overall_label ?? res.metadata.validation_disclaimer;
+  return prev.map((r) =>
+    r.simulation_id === res.simulation_id
+      ? {
+          ...r,
+          status: "completed",
+          status_unavailable: false,
+          results_available: true,
+          results_status: "available",
+          scientifically_validated: res.metadata.scientifically_validated,
+          validation_status: metaStatus,
+          validation_label: metaLabel,
+          model_type: res.metadata.model_type,
+          compute_device: res.metadata.compute_device,
+          execution_time_s: res.execution_timing.total_elapsed_s,
+          inference_or_solve_elapsed_s: res.execution_timing.inference_or_solve_elapsed_s,
+          model_load_elapsed_s: res.execution_timing.model_load_elapsed_s,
+          energy_audit_elapsed_s: res.execution_timing.energy_audit_elapsed_s,
+        }
+      : r,
+  );
+}
 
 function PanelLoadingFallback({ label }: { label: string }) {
   return (
@@ -259,30 +330,7 @@ export default function App() {
         if (opts?.switchTab !== false) {
           setActiveTab("results");
         }
-        const metaStatus = res.metadata.validation_assessment?.overall_status ?? "insufficient_evidence";
-        const metaLabel = res.metadata.validation_assessment?.overall_label ?? res.metadata.validation_disclaimer;
-        setRecentRuns((prev) =>
-          prev.map((r) =>
-            r.simulation_id === simId
-              ? {
-                  ...r,
-                  status: "completed",
-                  status_unavailable: false,
-                  results_available: true,
-                  results_status: "available",
-                  scientifically_validated: res.metadata.scientifically_validated,
-                  validation_status: metaStatus,
-                  validation_label: metaLabel,
-                  model_type: res.metadata.model_type,
-                  compute_device: res.metadata.compute_device,
-                  execution_time_s: res.execution_timing.total_elapsed_s,
-                  inference_or_solve_elapsed_s: res.execution_timing.inference_or_solve_elapsed_s,
-                  model_load_elapsed_s: res.execution_timing.model_load_elapsed_s,
-                  energy_audit_elapsed_s: res.execution_timing.energy_audit_elapsed_s,
-                }
-              : r,
-          ),
-        );
+        setRecentRuns((prev) => applyResultTimingsToRecentRuns(prev, res));
       } catch (err) {
         if (err instanceof ApiClientError && err.code === "request_aborted") {
           return;
@@ -628,34 +676,21 @@ export default function App() {
       writeStoredActiveSimulationId(st.simulation_id);
       sessionSubmittedIdsRef.current.add(st.simulation_id);
       if (historyOffsetRef.current === 0) {
-        setRecentRuns((prev) => [
-          {
-            simulation_id: st.simulation_id,
-            case_id: payload.case_id ?? "custom-problem",
-            execution_mode: payload.execution_mode,
-            parallel_backend: payload.parallel_backend,
-            status: st.status,
-            stage: st.stage,
-            is_interrupted: false,
-            is_canonical: st.is_canonical,
-            scientifically_validated: st.scientifically_validated,
-            validation_status: st.validation_status,
-            validation_label: st.validation_label,
-            model_type:
+        setRecentRuns((prev) =>
+          upsertRecentRunFromStatus(prev, st, {
+            caseId: payload.case_id ?? "custom-problem",
+            executionMode: payload.execution_mode,
+            parallelBackend: payload.parallel_backend,
+            modelType:
               payload.execution_mode === "pinn_train"
                 ? (payload.training_options?.model_type ?? null)
                 : null,
-            compute_device: payload.device,
-            execution_time_s: st.execution_time_s,
+            device: payload.device,
             nx: payload.nx ?? undefined,
             ny: payload.ny ?? null,
             nt: payload.nt,
-            created_at_utc: st.created_at_utc,
-            results_available: st.status === "completed",
-            results_status: st.status === "completed" ? "available" : "pending",
-          },
-          ...prev.filter((r) => r.simulation_id !== st.simulation_id),
-        ]);
+          }),
+        );
       }
       if (st.status === "completed") {
         await loadSimulationOutput(st.simulation_id);
@@ -988,6 +1023,37 @@ export default function App() {
                 systemInfo={systemInfo}
                 recentRuns={recentRuns}
                 theme={theme}
+                onBenchmarkStart={() => {
+                  stopPolling();
+                  invalidateComparison();
+                  setBannerError(null);
+                }}
+                onBenchmarkJobUpdate={(st: SimulationStatusResponse, ctx: BenchmarkJobContext) => {
+                  setActiveJob(st);
+                  writeStoredActiveSimulationId(st.simulation_id);
+                  sessionSubmittedIdsRef.current.add(st.simulation_id);
+                  if (historyOffsetRef.current === 0) {
+                    setRecentRuns((prev) =>
+                      upsertRecentRunFromStatus(prev, st, {
+                        caseId: ctx.caseId,
+                        executionMode: "pinn_pretrained",
+                        parallelBackend: ctx.parallelBackend,
+                        modelType: null,
+                        device: ctx.device,
+                        nx: ctx.nx,
+                        ny: ctx.ny,
+                        nt: ctx.nt,
+                      }),
+                    );
+                  }
+                }}
+                onBenchmarkJobResult={(res: SimulationResultsResponse) => {
+                  setRecentRuns((prev) => applyResultTimingsToRecentRuns(prev, res));
+                }}
+                onBenchmarkSuiteDone={() => {
+                  void refreshHistory({ offset: historyOffsetRef.current });
+                  void apiClient.getHealth().then(setHealth).catch(() => undefined);
+                }}
               />
             </Suspense>
           </PanelErrorBoundary>

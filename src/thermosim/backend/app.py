@@ -220,6 +220,7 @@ def create_app(
         from thermosim.pinn import enforce_tf32_off
 
         enforce_tf32_off()
+        torch.cuda.is_available()  # first call initialises the CUDA driver (~75 ms); keep it off the first /api/health
         if cfg.torch_threads is not None:
             torch.set_num_threads(cfg.torch_threads)
         from .services import SimulationManager

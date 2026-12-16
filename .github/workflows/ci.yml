@@ -21,6 +21,9 @@ jobs:
           PYTHONPATH=src python -c "import sys; sys.modules['torch'] = None; from thermosim.backend import core, schemas, auth, artifacts, hybrid_repo, hybrid_service, hybrid_api, problem_resolver; print('TORCH_FREE_CLOUD_IMPORT_OK')"
       - name: Run strictly torch-free Cloud API control-plane & auth tests
         run: PYTHONPATH=src pytest -v tests/test_hybrid/test_hybrid_cloud_control_plane.py tests/test_hybrid/test_auth_verification.py
+      # Core scientific claims (analytical + Crank-Nicolson references, First-Law energy, MMS convergence) need no torch.
+      - name: Run torch-free scientific core and CSP tests
+        run: PYTHONPATH=src pytest -v tests/test_analytical_and_crank_nicolson.py tests/test_energy_conservation.py tests/test_mms_and_convergence.py tests/test_frontend_csp.py
 
   frontend-build-and-test:
     runs-on: ubuntu-latest

@@ -447,6 +447,9 @@ class JobStore:
     def evict(self, *, max_results: int, max_history: int) -> dict[str, int]:
         results_evicted = 0
         rows_deleted = 0
+        # Unlink only after COMMIT: a crash mid-eviction then leaves orphan files (swept by recover()),
+        # never committed rows that point at deleted files (TASK 011 / Package 3 L-5).
+        doomed: list[str] = []
         with self._lock:
             with self._conn:
                 # 1. Evict excess result files while keeping metadata rows
@@ -461,7 +464,7 @@ class JobStore:
                 for old in res_rows[max(0, int(max_results)) :]:
                     rel = old["result_path"]
                     if rel:
-                        (self.runs_dir / rel).unlink(missing_ok=True)
+                        doomed.append(rel)
                     self._conn.execute(
                         "UPDATE jobs SET results_expired = 1, result_path = NULL WHERE simulation_id = ?",
                         (old["simulation_id"],),
@@ -485,10 +488,16 @@ class JobStore:
                     for old in old_rows:
                         rel = old["result_path"]
                         if rel:
-                            (self.runs_dir / rel).unlink(missing_ok=True)
+                            doomed.append(rel)
                         self._conn.execute(
                             "DELETE FROM jobs WHERE simulation_id = ?",
                             (old["simulation_id"],),
                         )
                         rows_deleted += 1
+            for rel in doomed:
+                # Best effort: the rows are committed; a file held open (Windows) is an orphan that recover() sweeps.
+                try:
+                    (self.runs_dir / rel).unlink(missing_ok=True)
+                except OSError:
+                    pass
         return {"results_evicted": results_evicted, "rows_deleted": rows_deleted}

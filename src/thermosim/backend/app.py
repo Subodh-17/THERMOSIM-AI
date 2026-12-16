@@ -109,21 +109,28 @@ def create_app(settings: BackendSettings | None = None) -> FastAPI:
         recovered_interrupted = 0
         if cfg.runs_dir is not None:
             store = JobStore.open(cfg.runs_dir)
-            rec = store.recover()
-            recovered_interrupted = rec["recovered_interrupted"]
-            if recovered_interrupted or rec["orphans_removed"]:
-                log.warning(
-                    "store_recovery recovered_interrupted=%d orphans_removed=%d runs_dir=%s",
-                    recovered_interrupted,
-                    rec["orphans_removed"],
-                    str(cfg.runs_dir),
-                )
-        runtime = BackendRuntime(cfg)
-        manager = SimulationManager(
-            runtime,
-            store=store,
-            recovered_interrupted_jobs=recovered_interrupted,
-        )
+        try:
+            if store is not None:
+                rec = store.recover()
+                recovered_interrupted = rec["recovered_interrupted"]
+                if recovered_interrupted or rec["orphans_removed"]:
+                    log.warning(
+                        "store_recovery recovered_interrupted=%d orphans_removed=%d runs_dir=%s",
+                        recovered_interrupted,
+                        rec["orphans_removed"],
+                        str(cfg.runs_dir),
+                    )
+            runtime = BackendRuntime(cfg)
+            manager = SimulationManager(
+                runtime,
+                store=store,
+                recovered_interrupted_jobs=recovered_interrupted,
+            )
+        except BaseException:
+            # Release the single-instance lock if startup fails after the store opened (Package 3 L-4).
+            if store is not None:
+                store.close()
+            raise
         app_inst.state.runtime = runtime
         app_inst.state.manager = manager
         log.info(

@@ -1,0 +1,13 @@
+# Torch-free Cloud API image and CI cloud job. Exact pins = the versions the TASK 020 gate ran with
+# (TASK 020 R1-INFRA-1: reproducible image builds). Bump deliberately and re-run the hybrid test suite.
+# cryptography 50.0.2: pip-audit found 7 advisories in 46.0.7 (fixed in 48.0.1-50.0.0).
+numpy==2.4.6
+scipy==1.17.1
+pydantic==2.13.5
+psutil==7.2.2
+fastapi==0.141.1
+uvicorn[standard]==0.52.4
+httpx==0.28.1
+psycopg[binary]==3.3.6
+PyJWT==2.15.1
+cryptography==50.0.2

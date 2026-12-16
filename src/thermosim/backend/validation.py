@@ -1154,3 +1154,42 @@ def build_validation_assessment(
         execution_status=exec_axis,
     )
     return assessment, scientifically_validated
+
+
+def build_compare_limitations(
+    *,
+    is_canonical: bool,
+    is_step_discontinuous: bool,
+    ref_cfg: dict[str, Any],
+    ref_quality_kind: str,
+    nx: int,
+    ny: int | None,
+    nt: int,
+    dt: float,
+    primary_is_prediction: bool,
+    du_rel_diff: float | None,
+) -> list[str]:
+    """Caveats for a live /compare, shared by local and hybrid mode so both disclose the same limits."""
+    grid = f"{nx}x{f'{ny}x' if ny is not None else ''}{nt}"
+    limitations: list[str] = []
+    if not is_canonical:
+        limitations.append("Custom configuration: reference comparison measures numerical parity on the selected grid only; canonical acceptance gates do not apply.")
+    if is_step_discontinuous:
+        limitations.append("Step-discontinuous boundary data: energy imbalance comparison uses post-step window t > 0 to exclude t^{-1/2} startup singularity quadrature artifact (ADR-020).")
+    if ref_cfg.get("interpolated_to_request_grid"):
+        limitations.append(
+            f"Validated 101x101x201 Crank-Nicolson reference was mapped onto request grid {nx}x{ny}x{nt} via {ref_cfg['interpolation_method']}; see coarse_reference_comparison for on-grid CN sensitivity."
+        )
+    if ref_quality_kind == "coarse_on_grid_cn":
+        limitations.append(
+            f"Coarse/on-grid Crank-Nicolson reference ({grid}, dt={dt:.2f}s) includes discretization error and is NOT the validated canonical benchmark."
+        )
+    elif ref_quality_kind in ("non_authoritative_high_nt_cn", "unsupported_high_nt"):
+        limitations.append(
+            f"High-Nt comparison ({grid}, dt={dt:.2f}s) exceeds canonical 101x101x201 (dt=5.0s) validated methodology; solved CN directly at requested nt to avoid up to 25 K wall-step temporal interpolation error, and verdict is non-authoritative."
+        )
+    if not primary_is_prediction:
+        limitations.append("Primary simulation itself was produced by a reference solver rather than a neural network prediction.")
+    if du_rel_diff is None:
+        limitations.append("delta_u_rel_diff_at_final is null because net stored-energy change of the reference is ~0 (adiabatic redistribution).")
+    return limitations

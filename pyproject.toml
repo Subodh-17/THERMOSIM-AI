@@ -27,15 +27,22 @@ backend = [
     "uvicorn>=0.52,<1",
     "httpx>=0.28,<1",
 ]
+cloud = [
+    "psycopg>=3.3,<4",
+    "psycopg-binary>=3.3,<4",
+    "PyJWT>=2.15,<3",
+    "cryptography>=50.0.2,<51",
+]
 e2e = [
     "playwright>=1.63,<2",
 ]
 all = [
-    "thermosim[dev,backend,e2e]",
+    "thermosim[dev,backend,cloud,e2e]",
 ]
 
 [project.scripts]
 thermosim-backend = "thermosim.backend.app:main"
+thermosim-worker = "thermosim.worker.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

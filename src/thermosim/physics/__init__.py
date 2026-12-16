@@ -17,6 +17,7 @@ from .conservation import (
 )
 from .metrics import ErrorMetrics, compute_error_metrics
 from .problem import BoundaryCondition, MaterialProperties, ProblemSpec, ScalingInfo
+from .step_specs import StepLiftParams, energy_window_start, resolve_step_lift_params, validation_axes
 
 __all__ = [
     "BoundaryCondition",
@@ -25,9 +26,11 @@ __all__ = [
     "MaterialProperties",
     "ProblemSpec",
     "ScalingInfo",
+    "StepLiftParams",
     "audit_energy_conservation",
     "compute_boundary_flux_mismatch",
     "compute_error_metrics",
+    "energy_window_start",
     "get_canonical_case",
     "list_canonical_cases",
     "make_case_0",
@@ -36,4 +39,6 @@ __all__ = [
     "make_case_1c",
     "make_case_2a",
     "make_case_2b",
+    "resolve_step_lift_params",
+    "validation_axes",
 ]

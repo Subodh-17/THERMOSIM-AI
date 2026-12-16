@@ -7,13 +7,11 @@ import math
 from typing import Any
 
 import numpy as np
-import torch
 
-from thermosim.physics import BoundaryCondition, MaterialProperties, ProblemSpec, get_canonical_case
-from thermosim.pinn import resolve_step_lift_params
+from thermosim.physics import BoundaryCondition, MaterialProperties, ProblemSpec, get_canonical_case, resolve_step_lift_params
 from thermosim.reference import ANALYTICAL_CASE_IDS
 
-from .core import BackendError, BackendSettings, CheckpointCache, estimate_job_memory_mb
+from .core import BackendError, BackendSettings, CapabilityProvider, CheckpointCache, LocalCapabilityProvider, estimate_job_memory_mb
 from .schemas import BoundaryConditionInput, InitialConditionInput, SimulationRunRequest
 
 
@@ -118,9 +116,20 @@ def bc_to_domain(bc_in: BoundaryConditionInput, is_si: bool) -> BoundaryConditio
 class ProblemResolver:
     """Stateless problem builder and execution admission validator."""
 
-    def __init__(self, settings: BackendSettings, checkpoint_cache: CheckpointCache) -> None:
+    def __init__(
+        self,
+        settings: BackendSettings,
+        checkpoint_cache: CheckpointCache | None = None,
+        capability: CapabilityProvider | None = None,
+    ) -> None:
         self.settings = settings
         self.checkpoint_cache = checkpoint_cache
+        if capability is not None:
+            self.capability: CapabilityProvider = capability
+        elif checkpoint_cache is not None:
+            self.capability = LocalCapabilityProvider(checkpoint_cache)
+        else:
+            raise ValueError("ProblemResolver requires checkpoint_cache or capability.")
 
     def build_problem_spec(self, req: SimulationRunRequest) -> tuple[ProblemSpec, bool]:
         """Reconstruct validated physical ProblemSpec and canonical flag without hardware/resource admission gates."""
@@ -297,10 +306,10 @@ class ProblemResolver:
             )
             raise BackendError(422, "resource_limit_exceeded", msg)
 
-        if req.device == "cuda" and not torch.cuda.is_available():
+        if req.device == "cuda" and not self.capability.cuda_available():
             raise BackendError(422, "cuda_unavailable", "CUDA device requested, but CUDA is not available.")
-        if req.parallel_backend == "cuda_gpu" and not torch.cuda.is_available():
-            raise BackendError(422, "cuda_unavailable", "cuda_gpu parallel_backend requested, but CUDA is unavailable.")
+        if req.parallel_backend == "cuda_gpu" and not self.capability.cuda_available():
+            raise BackendError(422, "cuda_unavailable", "cuda_gpu parallel_backend requested, but CUDA is not available.")
         if req.parallel_backend == "cuda_gpu" and req.device == "cpu":
             raise BackendError(422, "conflicting_device", "Cannot combine device='cpu' with parallel_backend='cuda_gpu'.")
         if req.parallel_backend in ("seq_cpu", "thread_cpu") and req.device == "cuda":
@@ -309,7 +318,7 @@ class ProblemResolver:
         target_device = (
             "cuda"
             if (req.device == "cuda" or req.parallel_backend == "cuda_gpu")
-            else ("cpu" if (req.device == "cpu" or req.parallel_backend in ("seq_cpu", "thread_cpu") or exec_mode == "reference") else ("cuda" if torch.cuda.is_available() else "cpu"))
+            else ("cpu" if (req.device == "cpu" or req.parallel_backend in ("seq_cpu", "thread_cpu") or exec_mode == "reference") else ("cuda" if self.capability.cuda_available() else "cpu"))
         )
 
         if exec_mode == "pinn_pretrained":
@@ -319,7 +328,7 @@ class ProblemResolver:
                     "custom_pretrained_mismatch",
                     "Canonical pretrained weights cannot be applied to modified physical inputs; use execution_mode='pinn_train' or 'reference'.",
                 )
-            if not self.checkpoint_cache.checkpoint_exists(prob.case_id):
+            if not self.capability.checkpoint_exists(prob.case_id):
                 raise BackendError(
                     422,
                     "checkpoint_unavailable",

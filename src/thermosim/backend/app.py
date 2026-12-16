@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 from collections.abc import Sequence
 from contextlib import asynccontextmanager
 from dataclasses import replace
@@ -12,15 +13,15 @@ import os
 import sys
 import time
 from typing import Any
+
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-import torch
 
-from .api import router
 from .core import (
+    BackendError,
     BackendRuntime,
     BackendSettings,
     is_loopback_host,
@@ -28,8 +29,6 @@ from .core import (
     validate_bind_host,
 )
 from .schemas import ErrorDetail, ErrorResponse
-from .services import BackendError, SimulationManager
-from .store import JobStore
 
 log = logging.getLogger("thermosim.backend")
 
@@ -71,17 +70,69 @@ def _configure_backend_logging(level_name: str) -> None:
         log.addHandler(handler)
 
 
-def create_app(settings: BackendSettings | None = None) -> FastAPI:
-    """Create configured FastAPI app bound to a managed BackendRuntime and SimulationManager."""
+def _build_hybrid_dependencies(
+    cfg: BackendSettings,
+    *,
+    hybrid_repo: Any | None,
+    artifact_store: Any | None,
+    oidc_verifier: Any | None,
+) -> tuple[Any, Any, Any]:
+    """Fail-closed construction of Postgres repo, R2 store, and OIDC verifier for hybrid_api mode."""
+    from .artifacts import R2ArtifactStore
+    from .auth import OIDCVerifier
+    from .hybrid_repo import PostgresHybridRepository
+
+    repo = hybrid_repo
+    if repo is None:
+        if not cfg.database_url:
+            raise ValueError("hybrid_api mode fails closed: database_url is required.")
+        repo = PostgresHybridRepository(cfg.database_url)
+
+    store_obj = artifact_store
+    if store_obj is None:
+        if not (cfg.r2_endpoint_url and cfg.r2_bucket and cfg.r2_access_key_id and cfg.r2_secret_access_key):
+            raise ValueError("hybrid_api mode fails closed: R2 object storage credentials are required.")
+        store_obj = R2ArtifactStore(
+            endpoint_url=cfg.r2_endpoint_url,
+            bucket=cfg.r2_bucket,
+            access_key_id=cfg.r2_access_key_id,
+            secret_access_key=cfg.r2_secret_access_key,
+        )
+
+    verifier = oidc_verifier
+    if verifier is None:
+        if not (cfg.oidc_issuer and cfg.oidc_audience and cfg.oidc_jwks_url):
+            raise ValueError("hybrid_api mode fails closed: OIDC issuer, audience, and jwks_url are required.")
+        verifier = OIDCVerifier(
+            issuer=cfg.oidc_issuer,
+            audience=cfg.oidc_audience,
+            jwks_url=cfg.oidc_jwks_url,
+            default_role=cfg.oidc_default_role,
+        )
+    return repo, store_obj, verifier
+
+
+def create_app(
+    settings: BackendSettings | None = None,
+    *,
+    hybrid_repo: Any | None = None,
+    artifact_store: Any | None = None,
+    oidc_verifier: Any | None = None,
+    worker_verifier: Any | None = None,
+    reaper_interval_s: float = 10.0,
+) -> FastAPI:
+    """Create configured FastAPI app bound to local SimulationManager or hybrid Cloud API plane."""
     cfg = settings or BackendSettings()
+    is_hybrid = cfg.deployment_mode == "hybrid_api"
 
     @asynccontextmanager
     async def lifespan(app_inst: FastAPI):
         _configure_backend_logging(cfg.log_level)
         allow_remote_effective = cfg.allow_remote or parse_allow_remote_env(os.environ.get("THERMOSIM_ALLOW_REMOTE"))
+        effective_allow = allow_remote_effective or is_hybrid
         effective_bind_host = validate_bind_host(
             cfg.bind_host,
-            allow_remote=allow_remote_effective,
+            allow_remote=effective_allow,
             source="bind_host",
         )
         uv_cfg = _detect_uvicorn_server_config()
@@ -89,12 +140,73 @@ def create_app(settings: BackendSettings | None = None) -> FastAPI:
             try:
                 effective_bind_host = validate_bind_host(
                     str(uv_cfg.host),
-                    allow_remote=allow_remote_effective,
+                    allow_remote=effective_allow,
                     source="uvicorn Server host",
                 )
             except ValueError as exc:
                 log.error("bind_guard_blocked error=%s", exc)
                 raise
+
+        if is_hybrid:
+            from .hybrid_service import HybridSimulationService
+
+            repo, art_store, oidc = _build_hybrid_dependencies(
+                cfg,
+                hybrid_repo=hybrid_repo,
+                artifact_store=artifact_store,
+                oidc_verifier=oidc_verifier,
+            )
+            runtime = BackendRuntime(cfg)
+            svc = HybridSimulationService(
+                runtime=runtime,
+                repo=repo,
+                artifact_store=art_store,
+                oidc_verifier=oidc,
+                worker_verifier=worker_verifier,
+            )
+            app_inst.state.runtime = runtime
+            app_inst.state.hybrid_service = svc
+
+            stop_reaper = asyncio.Event()
+
+            def _reap_once() -> None:
+                reap_res = repo.reap_expired()
+                for orphan_key in reap_res.get("orphan_object_keys", ()):
+                    try:
+                        art_store.delete_object(str(orphan_key))
+                    except Exception:
+                        log.warning("hybrid_orphan_cleanup_failed object_key=%s", orphan_key)
+
+            async def _reaper_loop() -> None:
+                while not stop_reaper.is_set():
+                    try:
+                        await asyncio.wait_for(stop_reaper.wait(), timeout=max(0.5, float(reaper_interval_s)))
+                        break
+                    except asyncio.TimeoutError:
+                        try:
+                            # Blocking DB + object-store I/O: keep it off the event loop (TASK 020 R1-ARCH-2).
+                            await asyncio.to_thread(_reap_once)
+                        except Exception:
+                            log.exception("hybrid_reaper_error")
+
+            reaper_task = asyncio.create_task(_reaper_loop())
+            log.info(
+                "hybrid_api_startup app_name=%r version=%s bind_host=%s max_queued=%d max_user_active=%d",
+                cfg.app_name,
+                cfg.app_version,
+                effective_bind_host,
+                cfg.max_queued_jobs,
+                cfg.max_user_active_jobs,
+            )
+            try:
+                yield
+            finally:
+                stop_reaper.set()
+                await reaper_task
+                runtime.shutdown()
+                if hybrid_repo is None:
+                    repo.close()
+            return
 
         if not is_loopback_host(effective_bind_host):
             log.warning(
@@ -103,8 +215,16 @@ def create_app(settings: BackendSettings | None = None) -> FastAPI:
                 effective_bind_host,
             )
 
+        # Pre-warm local torch/PINN runtime during startup so tight first-request timeouts never pay cold DLL import cost
+        import torch
+        from thermosim.pinn import enforce_tf32_off
+
+        enforce_tf32_off()
         if cfg.torch_threads is not None:
             torch.set_num_threads(cfg.torch_threads)
+        from .services import SimulationManager
+        from .store import JobStore
+
         store: JobStore | None = None
         recovered_interrupted = 0
         if cfg.runs_dir is not None:
@@ -181,12 +301,46 @@ def create_app(settings: BackendSettings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
 
+    @app_inst.middleware("http")
+    async def _body_size_guard(request: Request, call_next: Any) -> Any:
+        raw_cl = request.headers.get("content-length")
+        if raw_cl is not None:
+            try:
+                cl = int(raw_cl)
+            except ValueError:
+                cl = 0
+            if cl > cfg.max_request_body_bytes:
+                body = ErrorResponse(
+                    error=ErrorDetail(
+                        code="payload_too_large",
+                        message=f"Request body exceeds max_request_body_bytes={cfg.max_request_body_bytes}.",
+                    )
+                )
+                return JSONResponse(status_code=413, content=body.model_dump())
+        if request.method in ("POST", "PUT", "PATCH"):
+            # Stream-check chunks without buffering unbounded chunked payloads into RAM
+            chunks: list[bytes] = []
+            total = 0
+            async for chunk in request.stream():
+                total += len(chunk)
+                if total > cfg.max_request_body_bytes:
+                    body = ErrorResponse(
+                        error=ErrorDetail(
+                            code="payload_too_large",
+                            message=f"Request body exceeds max_request_body_bytes={cfg.max_request_body_bytes}.",
+                        )
+                    )
+                    return JSONResponse(status_code=413, content=body.model_dump())
+                chunks.append(chunk)
+            request._body = b"".join(chunks)
+        return await call_next(request)
+
     app_inst.add_middleware(
         CORSMiddleware,
         allow_origins=list(cfg.cors_origins),
         allow_credentials=False,
         allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["*"],
+        allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
         expose_headers=["X-ThermoSim-Encoding"],
     )
 
@@ -223,7 +377,14 @@ def create_app(settings: BackendSettings | None = None) -> FastAPI:
         )
         return JSONResponse(status_code=500, content=body.model_dump())
 
-    app_inst.include_router(router)
+    if is_hybrid:
+        from .hybrid_api import hybrid_router
+
+        app_inst.include_router(hybrid_router)
+    else:
+        from .api import router
+
+        app_inst.include_router(router)
     return app_inst
 
 
@@ -239,7 +400,7 @@ def serve(
         raise ValueError(f"port must be an integer in [1, 65535], got {port!r}.")
 
     cfg = settings or BackendSettings.from_env()
-    target_host = cfg.bind_host if host is None else validate_bind_host(host, allow_remote=cfg.allow_remote, source="--host")
+    target_host = cfg.bind_host if host is None else validate_bind_host(host, allow_remote=cfg.allow_remote or cfg.deployment_mode == "hybrid_api", source="--host")
     effective_log_level = cfg.log_level if log_level is None else log_level.strip().upper()
     effective_cfg = replace(cfg, bind_host=target_host, log_level=effective_log_level)
 

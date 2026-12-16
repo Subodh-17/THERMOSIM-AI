@@ -13,38 +13,24 @@ import logging
 import math
 import threading
 import time
-from typing import Any, Iterator, Literal
+from typing import TYPE_CHECKING, Any, Iterator, Literal
 import uuid
 
 import numpy as np
 from scipy.interpolate import RegularGridInterpolator
-import torch
 
-from thermosim.parallel import (
-    detect_cpu_topology,
-    predict_cuda_gpu,
-    predict_seq_cpu,
-    predict_thread_cpu,
-)
 from thermosim.physics import (
     ProblemSpec,
     audit_energy_conservation,
     compute_boundary_flux_mismatch,
     compute_error_metrics,
-)
-from thermosim.pinn import (
-    PINNConfig,
-    PINNModel,
-    compute_pinn_losses,
     energy_window_start,
-    enforce_tf32_off,
-    eval_boundary_normal_derivs,
-    predict_T_grid,
-    sample_collocation_batch,
-    train_pinn,
     validation_axes,
 )
 from thermosim.reference import ANALYTICAL_CASE_IDS, evaluate_analytical, solve_reference
+
+if TYPE_CHECKING:
+    from thermosim.pinn import PINNModel
 from .core import BackendError, BackendRuntime, BackendSettings, BoundedFieldCache, CANONICAL_VALIDATED_RESOLUTIONS
 from .binary_protocol import DTypeName, encode_binary_envelope
 from .problem_resolver import (
@@ -81,6 +67,7 @@ from .schemas import (
     TemperatureFieldPayload,
 )
 from .validation import (
+    build_compare_limitations,
     AUTHORITATIVE_REFERENCE_KINDS,
     CANONICAL_THRESHOLDS,
     METRIC_DEFINITIONS,
@@ -240,6 +227,8 @@ class SimulationManager:
         log.info("shutdown_completed duration_s=%.6f", time.perf_counter() - t_sd0)
 
     def health(self) -> HealthResponse:
+        import torch
+
         acquired = self._jobs_lock.acquire(timeout=0.01)
         if acquired:
             try:
@@ -267,6 +256,8 @@ class SimulationManager:
 
     def system_info(self) -> SystemInfoResponse:
         import sys
+        import torch
+        from thermosim.parallel import detect_cpu_topology
 
         topo = detect_cpu_topology()
         cuda_ok = torch.cuda.is_available()
@@ -486,7 +477,10 @@ class SimulationManager:
             self.runtime.gpu_lock.release()
 
     def _execute_job(self, job: _SimulationJob, req: SimulationRunRequest, res: _ResolvedProblem) -> None:
-        enforce_tf32_off()
+        if res.exec_mode != "reference":
+            from thermosim.pinn import enforce_tf32_off
+
+            enforce_tf32_off()
         self._worker_local.job = job
         t_start = time.perf_counter()
         self._transition(
@@ -540,6 +534,8 @@ class SimulationManager:
                 source_label = f"PINN Prediction ({type(model).__name__})"
 
             elif res.exec_mode == "pinn_train":
+                from thermosim.pinn import PINNConfig, train_pinn
+
                 self._transition(job, stage="training_pinn")
                 topts = req.training_options
                 mtype = topts.model_type if topts else "mlp"
@@ -604,6 +600,8 @@ class SimulationManager:
             t_e0 = time.perf_counter()
             dT_dn_bdry = None
             if model is not None:
+                from thermosim.pinn import eval_boundary_normal_derivs
+
                 dev = next(model.parameters()).device
                 dtp = next(model.parameters()).dtype
                 if dev.type == "cuda":
@@ -640,6 +638,8 @@ class SimulationManager:
             live_pde_res: float | None = None
             live_bc_res: float | None = None
             if res.exec_mode == "pinn_train" and model is not None:
+                from thermosim.pinn import PINNConfig, compute_pinn_losses, sample_collocation_batch
+
                 dev_m = next(model.parameters()).device
                 dtp_m = next(model.parameters()).dtype
                 hold_cfg = PINNConfig.for_problem(
@@ -984,6 +984,9 @@ class SimulationManager:
         target_device: str,
         parallel_backend: str,
     ) -> np.ndarray:
+        from thermosim.parallel import predict_cuda_gpu, predict_seq_cpu, predict_thread_cpu
+        from thermosim.pinn import predict_T_grid
+
         sc = prob.compute_scaling()
         if parallel_backend == "auto":
             dev = next(model.parameters()).device
@@ -2108,27 +2111,18 @@ class SimulationManager:
             else None
         )
 
-        limitations: list[str] = []
-        if not snap_is_canonical:
-            limitations.append("Custom configuration: reference comparison measures numerical parity on the selected grid only; canonical acceptance gates do not apply.")
-        if prob.is_step_discontinuous:
-            limitations.append("Step-discontinuous boundary data: energy imbalance comparison uses post-step window t > 0 to exclude t^{-1/2} startup singularity quadrature artifact (ADR-020).")
-        if ref_cfg.get("interpolated_to_request_grid"):
-            limitations.append(
-                f"Validated 101x101x201 Crank-Nicolson reference was mapped onto request grid {x.shape[0]}x{y.shape[0]}x{t.shape[0]} via {ref_cfg['interpolation_method']}; see coarse_reference_comparison for on-grid CN sensitivity."
-            )
-        if ref_quality_kind == "coarse_on_grid_cn":
-            limitations.append(
-                f"Coarse/on-grid Crank-Nicolson reference ({x.shape[0]}x{f'{y.shape[0]}x' if y is not None else ''}{t.shape[0]}, dt={float(t[1] - t[0]):.2f}s) includes discretization error and is NOT the validated canonical benchmark."
-            )
-        elif ref_quality_kind in ("non_authoritative_high_nt_cn", "unsupported_high_nt"):
-            limitations.append(
-                f"High-Nt comparison ({x.shape[0]}x{f'{y.shape[0]}x' if y is not None else ''}{t.shape[0]}, dt={float(t[1] - t[0]):.2f}s) exceeds canonical 101x101x201 (dt=5.0s) validated methodology; solved CN directly at requested nt to avoid up to 25 K wall-step temporal interpolation error, and verdict is non-authoritative."
-            )
-        if not snap_prov.is_prediction:
-            limitations.append("Primary simulation itself was produced by a reference solver rather than a neural network prediction.")
-        if du_rel_diff is None:
-            limitations.append("delta_u_rel_diff_at_final is null because net stored-energy change of the reference is ~0 (adiabatic redistribution).")
+        limitations = build_compare_limitations(
+            is_canonical=snap_is_canonical,
+            is_step_discontinuous=prob.is_step_discontinuous,
+            ref_cfg=ref_cfg,
+            ref_quality_kind=ref_quality_kind,
+            nx=int(x.shape[0]),
+            ny=int(y.shape[0]) if y is not None else None,
+            nt=int(t.shape[0]),
+            dt=float(t[1] - t[0]),
+            primary_is_prediction=bool(snap_prov.is_prediction),
+            du_rel_diff=du_rel_diff,
+        )
 
         # Historical canonical baseline artifact (distinct from live comparison!)
         canon_baseline: CanonicalValidationBaseline | None = None

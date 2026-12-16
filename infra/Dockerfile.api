@@ -1,0 +1,44 @@
+# Torch-Free Cloud Control & Read Plane Container (Phase B — CPU-Only, Non-Root)
+FROM python:3.11-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    THERMOSIM_DEPLOYMENT_MODE=hybrid_api \
+    THERMOSIM_HOST=0.0.0.0 \
+    THERMOSIM_LOG_LEVEL=INFO \
+    THERMOSIM_MAX_CONCURRENT_COMPARES=1
+
+WORKDIR /app
+
+# Create unprivileged runtime user
+RUN groupadd --gid 10001 thermosim \
+    && useradd --uid 10001 --gid thermosim --shell /usr/sbin/nologin --create-home thermosim
+
+COPY infra/requirements-cloud.txt /app/infra/requirements-cloud.txt
+RUN pip install --upgrade pip \
+    && pip install -r /app/infra/requirements-cloud.txt
+
+# Copy only torch-free runtime source + lightweight canonical JSON metadata (<100 KB; zero .pt/.npz/candidates)
+COPY pyproject.toml /app/pyproject.toml
+COPY src/thermosim/__init__.py /app/src/thermosim/__init__.py
+COPY src/thermosim/physics /app/src/thermosim/physics
+COPY src/thermosim/reference /app/src/thermosim/reference
+COPY src/thermosim/backend /app/src/thermosim/backend
+COPY experiments/pinn/outputs/Case-0/manifest.json experiments/pinn/outputs/Case-0/metrics.json experiments/pinn/outputs/Case-0/eval_manifest.json /app/experiments/pinn/outputs/Case-0/
+COPY experiments/pinn/outputs/Case-1A/manifest.json experiments/pinn/outputs/Case-1A/metrics.json experiments/pinn/outputs/Case-1A/eval_manifest.json /app/experiments/pinn/outputs/Case-1A/
+COPY experiments/pinn/outputs/Case-1B/manifest.json experiments/pinn/outputs/Case-1B/metrics.json experiments/pinn/outputs/Case-1B/eval_manifest.json /app/experiments/pinn/outputs/Case-1B/
+COPY experiments/pinn/outputs/Case-2A/manifest.json experiments/pinn/outputs/Case-2A/metrics.json experiments/pinn/outputs/Case-2A/eval_manifest.json /app/experiments/pinn/outputs/Case-2A/
+COPY experiments/pinn/outputs/Case-2B/manifest.json experiments/pinn/outputs/Case-2B/metrics.json experiments/pinn/outputs/Case-2B/eval_manifest.json /app/experiments/pinn/outputs/Case-2B/
+
+ENV PYTHONPATH=/app/src
+
+RUN chown -R thermosim:thermosim /app
+USER thermosim
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD python -c "import urllib.request; import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/api/health/live' % os.environ.get('PORT', '8000'), timeout=3)" || exit 1
+
+CMD ["sh", "-c", "uvicorn thermosim.backend.app:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers"]

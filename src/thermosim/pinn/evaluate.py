@@ -131,22 +131,7 @@ def eval_boundary_normal_derivs(
     return out
 
 
-def validation_axes(
-    problem: ProblemSpec, nx: int | None, ny: int | None, nt: int
-) -> tuple[np.ndarray, np.ndarray | None, np.ndarray]:
-    """Odd-count uniform (x, y, t) validation axes required by Simpson energy quadrature."""
-    nx_val = (201 if problem.dimension == 1 else 101) if nx is None else nx
-    ny_val = (101 if ny is None else ny) if problem.dimension == 2 else None
-    if nx_val < 3 or nx_val % 2 == 0:
-        raise ValueError(f"nx must be odd >= 3 for Simpson energy quadrature, got {nx_val}.")
-    if ny_val is not None and (ny_val < 3 or ny_val % 2 == 0):
-        raise ValueError(f"ny must be odd >= 3 for Simpson energy quadrature, got {ny_val}.")
-    if nt < 3 or nt % 2 == 0:
-        raise ValueError(f"nt must be odd >= 3 for Simpson energy quadrature, got {nt}.")
-    x = np.linspace(0.0, problem.Lx, nx_val, dtype=np.float64)
-    y = np.linspace(0.0, float(problem.Ly), ny_val, dtype=np.float64) if ny_val is not None else None
-    t = np.linspace(0.0, problem.t_max, nt, dtype=np.float64)
-    return x, y, t
+from thermosim.physics.step_specs import energy_window_start, validation_axes
 
 
 def predict_T_grid(
@@ -170,19 +155,6 @@ def predict_T_grid(
         shape = (t.shape[0], x.shape[0], y.shape[0])
     theta = _predict_grid_chunked(model, z_grid, device, dtype).reshape(shape)
     return sc.T_ref + sc.Delta_T_ref * theta
-
-
-def energy_window_start(problem: ProblemSpec, t: np.ndarray) -> tuple[int, str]:
-    """Start index of the gated energy window: post-step (odd length) for step-Dirichlet cases, else 0."""
-    nt = t.shape[0]
-    has_dirichlet = any(bc.kind == "dirichlet" for bc in problem.bcs.values())
-    if not (problem.is_step_discontinuous and has_dirichlet):
-        return 0, f"Full interval t in [0, {problem.t_max}]s"
-    t_cut = 1.0 if problem.dimension == 1 else 20.0
-    start_idx = min(int(np.searchsorted(t, t_cut)), nt - 3)
-    if (nt - start_idx) % 2 == 0:
-        start_idx = max(0, start_idx - 1) if start_idx + 1 > nt - 3 else start_idx + 1
-    return start_idx, f"Post-step window t >= {t[start_idx]:.2f}s (odd Nt={nt - start_idx})"
 
 
 # Backward-compatible private aliases

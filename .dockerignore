@@ -1,0 +1,15 @@
+.git
+.venv
+runs
+deliverables
+frontend
+tests
+reports
+experiments/benchmarks
+experiments/pinn/outputs/candidates_*
+experiments/pinn/outputs/**/ablation_*
+**/*.pt
+**/*.npz
+**/*.png
+**/__pycache__
+*.pyc

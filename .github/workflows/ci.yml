@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  cloud-api-torch-free:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Verify torch-free Cloud API startup boundary
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r infra/requirements-cloud.txt pytest pytest-asyncio
+          PYTHONPATH=src python -c "import sys; sys.modules['torch'] = None; from thermosim.backend import core, schemas, auth, artifacts, hybrid_repo, hybrid_service, hybrid_api, problem_resolver; print('TORCH_FREE_CLOUD_IMPORT_OK')"
+      - name: Run strictly torch-free Cloud API control-plane & auth tests
+        run: PYTHONPATH=src pytest -v tests/test_hybrid/test_hybrid_cloud_control_plane.py tests/test_hybrid/test_auth_verification.py
+
+  frontend-build-and-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test -- --run
+      - run: npm run build

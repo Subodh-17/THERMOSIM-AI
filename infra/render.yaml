@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: thermosim-cloud-api
+    runtime: docker
+    dockerfilePath: ./infra/Dockerfile.api
+    dockerContext: .
+    plan: free # Note: use Starter/Standard (>=1 GB RAM) for production demos to eliminate 15-min idle sleep
+    healthCheckPath: /api/health/ready
+    envVars:
+      - key: THERMOSIM_DEPLOYMENT_MODE
+        value: hybrid_api
+      - key: THERMOSIM_HOST
+        value: 0.0.0.0
+      - key: THERMOSIM_MAX_CONCURRENT_COMPARES
+        value: "1"
+      - key: THERMOSIM_CORS_ORIGINS
+        sync: false
+      - key: THERMOSIM_DATABASE_URL
+        sync: false
+      - key: THERMOSIM_OIDC_ISSUER
+        sync: false
+      - key: THERMOSIM_OIDC_AUDIENCE
+        sync: false
+      - key: THERMOSIM_OIDC_JWKS_URL
+        sync: false
+      - key: THERMOSIM_OIDC_DEFAULT_ROLE
+        value: viewer
+      - key: THERMOSIM_R2_ENDPOINT_URL
+        sync: false
+      - key: THERMOSIM_R2_BUCKET
+        sync: false
+      - key: THERMOSIM_R2_ACCESS_KEY_ID
+        sync: false
+      - key: THERMOSIM_R2_SECRET_ACCESS_KEY
+        sync: false

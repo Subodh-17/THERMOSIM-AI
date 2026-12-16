@@ -58,6 +58,7 @@ def test_pyproject_dependency_groups_cleanly_separated() -> None:
 
     dev_reqs = {canonicalize_name(Requirement(r).name): Requirement(r) for r in opt["dev"]}
     backend_reqs = {canonicalize_name(Requirement(r).name): Requirement(r) for r in opt["backend"]}
+    cloud_reqs = {canonicalize_name(Requirement(r).name): Requirement(r) for r in opt["cloud"]}
     e2e_reqs = {canonicalize_name(Requirement(r).name): Requirement(r) for r in opt["e2e"]}
 
     # Runtime core stays clean (no test/web/E2E leakage) and avoids hardcoding +cu130 local tag
@@ -68,24 +69,23 @@ def test_pyproject_dependency_groups_cleanly_separated() -> None:
     assert "playwright" not in runtime_reqs
     assert "+cu" not in str(runtime_reqs["torch"].specifier)
 
-    # Extras declare Hypothesis in dev, FastAPI/Uvicorn/httpx in backend, Playwright in e2e
+    # Extras declare Hypothesis in dev, FastAPI/Uvicorn/httpx in backend, Postgres/JWT/Ed25519 in cloud, Playwright in e2e
     assert {"pytest", "hypothesis"} <= set(dev_reqs)
     assert {"fastapi", "uvicorn", "httpx"} <= set(backend_reqs)
+    assert {"psycopg", "psycopg-binary", "pyjwt", "cryptography"} <= set(cloud_reqs)
     assert {"playwright"} <= set(e2e_reqs)
-    assert set(runtime_reqs).isdisjoint(dev_reqs)
-    assert set(runtime_reqs).isdisjoint(backend_reqs)
-    assert set(runtime_reqs).isdisjoint(e2e_reqs)
-    assert set(dev_reqs).isdisjoint(backend_reqs)
-    assert set(dev_reqs).isdisjoint(e2e_reqs)
-    assert set(backend_reqs).isdisjoint(e2e_reqs)
-    assert any("thermosim[dev,backend,e2e]" in item for item in opt["all"])
+    groups = (runtime_reqs, dev_reqs, backend_reqs, cloud_reqs, e2e_reqs)
+    for i, gi in enumerate(groups):
+        for gj in groups[i + 1 :]:
+            assert set(gi).isdisjoint(gj)
+    assert any("thermosim[dev,backend,cloud,e2e]" in item for item in opt["all"])
 
 
 def test_lockfile_pins_all_direct_transitive_and_env_versions() -> None:
     data = tomllib.loads(PYPROJECT_PATH.read_text(encoding="utf-8"))
     project = data["project"]
     all_direct_strs = list(project["dependencies"])
-    for group in ("dev", "backend", "e2e"):
+    for group in ("dev", "backend", "cloud", "e2e"):
         all_direct_strs.extend(project["optional-dependencies"][group])
     direct_reqs = {canonicalize_name(Requirement(r).name): Requirement(r) for r in all_direct_strs}
 
@@ -146,20 +146,24 @@ def test_repo_third_party_imports_are_declared_and_locked() -> None:
             data["project"]["dependencies"]
             + data["project"]["optional-dependencies"]["dev"]
             + data["project"]["optional-dependencies"]["backend"]
+            + data["project"]["optional-dependencies"]["cloud"]
             + data["project"]["optional-dependencies"]["e2e"]
         )
     }
     _, pins, _ = _parse_lockfile(LOCK_PATH)
 
     import_to_dist = {
+        "cryptography": "cryptography",
         "fastapi": "fastapi",
         "httpx": "httpx",
         "hypothesis": "hypothesis",
+        "jwt": "pyjwt",
         "matplotlib": "matplotlib",
         "numpy": "numpy",
         "packaging": "packaging",
         "playwright": "playwright",
         "psutil": "psutil",
+        "psycopg": "psycopg",
         "pydantic": "pydantic",
         "pytest": "pytest",
         "scipy": "scipy",

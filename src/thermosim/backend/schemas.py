@@ -34,6 +34,88 @@ class HealthResponse(BaseModel):
     compares_in_flight: int = 0
     store: Literal["ok", "disabled", "error"] = "disabled"
     recovered_interrupted_jobs: int = 0
+    deployment_mode: str = "local"
+    worker_status: str = "local"
+    active_workers: int = 0
+    worker_cuda_available: bool | None = None
+
+
+class HybridReadinessResponse(BaseModel):
+    status: Literal["ready", "not_ready"]
+    deployment_mode: str
+    database: Literal["ok", "error"]
+    artifact_store: Literal["ok", "error"]
+    worker_status: str
+    active_workers: int
+
+
+class WorkerRegisterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    worker_id: str = Field(..., min_length=3, max_length=128)
+    display_name: str = Field(..., min_length=1, max_length=128)
+    public_key_pem: str = Field(..., min_length=32, max_length=4096)
+
+
+class WorkerHeartbeatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    worker_id: str = Field(..., min_length=3, max_length=128)
+    cuda_available: bool
+    gpu_name: str | None = None
+    vram_total_mb: int | None = Field(default=None, ge=0)
+    checkpoint_hashes: dict[str, str] = Field(default_factory=dict)
+    active_job_id: str | None = None
+    active_attempt: int | None = Field(default=None, ge=1)
+    stage: str = Field(default="idle", min_length=1, max_length=64)
+
+
+class WorkerHeartbeatResponse(BaseModel):
+    cancel_requested: bool
+    checkpoints_valid: bool
+
+
+class WorkerClaimResponse(BaseModel):
+    job: dict[str, Any] | None = None
+
+
+class WorkerUploadUrlRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    attempt: int = Field(..., ge=1)
+    result_bytes: int = Field(..., ge=1, le=33_554_432)
+    result_sha256: str = Field(..., min_length=64, max_length=64)
+
+
+class WorkerUploadUrlResponse(BaseModel):
+    put_url: str
+    headers: dict[str, str]
+    object_key: str
+    expires_in_s: int
+
+
+class WorkerCompleteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    attempt: int = Field(..., ge=1)
+    result_sha256: str = Field(..., min_length=64, max_length=64)
+    result_bytes: int = Field(..., ge=1, le=33_554_432)
+    execution_time_s: float = Field(..., ge=0.0)
+    validation_status: str = Field(..., min_length=1, max_length=64)
+    validation_label: str = Field(..., min_length=1, max_length=256)
+    scientifically_validated: bool
+    metadata_json: dict[str, Any]
+    snapshot_json: dict[str, Any]
+
+
+class WorkerFailRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    attempt: int = Field(..., ge=1)
+    error_code: str = Field(..., min_length=1, max_length=64)
+    error_message: str = Field(..., min_length=1, max_length=512)
+    execution_time_s: float | None = Field(default=None, ge=0.0)
+    cancelled: bool = False
 
 
 class ResourceLimitsInfo(BaseModel):
@@ -55,7 +137,7 @@ class SystemInfoResponse(BaseModel):
     app_name: str
     app_version: str
     python_version: str
-    torch_version: str
+    torch_version: str | None = None
     cuda_available: bool
     cuda_device_name: str | None
     cpu_physical_cores: int
@@ -65,6 +147,8 @@ class SystemInfoResponse(BaseModel):
     supported_execution_modes: list[str]
     allow_tf32: bool
     resource_limits: ResourceLimitsInfo
+    deployment_mode: str = "local"
+    worker_status: str = "local"
 
 
 class MaterialInput(BaseModel):

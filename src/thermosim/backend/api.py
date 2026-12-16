@@ -52,6 +52,11 @@ async def get_health(manager: SimulationManager = Depends(get_manager)) -> Healt
     return await _run_in_pool(manager.runtime.telemetry_executor, manager.health)
 
 
+@router.get("/health/live", summary="Process liveness probe")
+async def get_health_live() -> dict[str, str]:
+    return {"status": "ok"}
+
+
 @router.get("/system/info", response_model=SystemInfoResponse, summary="Compute capability & resource bounds")
 async def get_system_info(manager: SimulationManager = Depends(get_manager)) -> SystemInfoResponse:
     return await _run_in_pool(manager.runtime.telemetry_executor, manager.system_info)

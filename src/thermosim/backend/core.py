@@ -18,21 +18,14 @@ from pathlib import Path
 import re
 import sys
 import threading
-from typing import Any
+from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 import numpy as np
-import torch
 
-from thermosim.physics import ProblemSpec, get_canonical_case
-from thermosim.pinn import (
-    PINNConfig,
-    PINNModel,
-    StepLiftedHeatPINN,
-    build_pinn_model,
-    clone_pinn_model,
-    enforce_tf32_off,
-    resolve_step_lift_params,
-)
+from thermosim.physics import ProblemSpec, get_canonical_case, resolve_step_lift_params
+
+if TYPE_CHECKING:
+    from thermosim.pinn import PINNConfig, PINNModel
 
 
 def _default_repo_root() -> Path:
@@ -265,10 +258,11 @@ def estimate_job_memory_mb(
 
 @dataclass(frozen=True)
 class BackendSettings:
-    """Resource caps, directory paths, CORS policy, and concurrency bounds."""
+    """Resource caps, directory paths, CORS policy, deployment mode, and concurrency bounds."""
 
     app_name: str = "THERMOSIM AI Scientific Backend"
     app_version: str = "0.2.0"
+    deployment_mode: Literal["local", "hybrid_api", "worker"] = "local"
     outputs_dir: Path = field(default_factory=lambda: _default_repo_root() / "experiments" / "pinn" / "outputs")
     runs_dir: Path | None = None
     cors_origins: tuple[str, ...] = field(default_factory=_parse_cors_origins)
@@ -293,8 +287,26 @@ class BackendSettings:
     log_level: str = "INFO"
     bind_host: str = "127.0.0.1"
     allow_remote: bool = False
+    # Hybrid Cloud API configuration (unused in local mode)
+    database_url: str | None = None
+    oidc_issuer: str | None = None
+    oidc_audience: str | None = None
+    oidc_jwks_url: str | None = None
+    oidc_default_role: str = "viewer"
+    r2_endpoint_url: str | None = None
+    r2_bucket: str | None = None
+    r2_access_key_id: str | None = None
+    r2_secret_access_key: str | None = None
+    max_request_body_bytes: int = 262_144
+    max_user_active_jobs: int = 4
+    worker_stale_after_s: float = 20.0
+    worker_offline_after_s: float = 60.0
+    worker_lease_s: float = 30.0
+    allow_unconfigured_hybrid_for_tests: bool = False
 
     def __post_init__(self) -> None:
+        if self.deployment_mode not in ("local", "hybrid_api", "worker"):
+            raise ValueError(f"Unsupported deployment_mode: {self.deployment_mode!r}.")
         if self.max_workers < 1:
             raise ValueError(f"max_workers must be >= 1, got {self.max_workers}.")
         if self.max_queued_jobs < 1:
@@ -317,7 +329,17 @@ class BackendSettings:
             raise ValueError(
                 f"max_result_cache_mb must be finite and >= 0, got {self.max_result_cache_mb}."
             )
-        validate_bind_host(self.bind_host, allow_remote=self.allow_remote, source="bind_host")
+        if self.max_request_body_bytes < 1024:
+            raise ValueError("max_request_body_bytes must be >= 1024.")
+        if self.max_user_active_jobs < 1:
+            raise ValueError("max_user_active_jobs must be >= 1.")
+        # Local mode keeps strict loopback-only protection unless THERMOSIM_ALLOW_REMOTE=1;
+        # hybrid_api deploys behind TLS proxy on container 0.0.0.0 with mandatory OIDC auth.
+        validate_bind_host(
+            self.bind_host,
+            allow_remote=self.allow_remote or (self.deployment_mode == "hybrid_api"),
+            source="bind_host",
+        )
         norm_level = self.log_level.strip().upper()
         if norm_level not in _VALID_LOG_LEVELS:
             raise ValueError(f"log_level must be one of {sorted(_VALID_LOG_LEVELS)}, got {self.log_level!r}.")
@@ -330,28 +352,33 @@ class BackendSettings:
     @classmethod
     def from_env(cls) -> "BackendSettings":
         """Load settings from THERMOSIM_* environment variables with strict startup validation."""
+        raw_mode = os.environ.get("THERMOSIM_DEPLOYMENT_MODE", "local").strip().lower()
+        if raw_mode not in ("local", "hybrid_api", "worker"):
+            raise ValueError(f"THERMOSIM_DEPLOYMENT_MODE must be local|hybrid_api|worker, got {raw_mode!r}.")
+        deployment_mode: Literal["local", "hybrid_api", "worker"] = raw_mode  # type: ignore[assignment]
         allow_remote = parse_allow_remote_env(os.environ.get("THERMOSIM_ALLOW_REMOTE"))
+        effective_allow_remote = allow_remote or (deployment_mode == "hybrid_api")
 
         raw_host = os.environ.get("THERMOSIM_HOST")
-        bind_host = "127.0.0.1"
+        bind_host = "0.0.0.0" if deployment_mode == "hybrid_api" else "127.0.0.1"
         if raw_host is not None:
             s_host = raw_host.strip()
             if not s_host:
                 raise ValueError("THERMOSIM_HOST must not be empty when set.")
-            bind_host = validate_bind_host(s_host, allow_remote=allow_remote, source="THERMOSIM_HOST")
+            bind_host = validate_bind_host(s_host, allow_remote=effective_allow_remote, source="THERMOSIM_HOST")
 
         raw_uv_host = os.environ.get("UVICORN_HOST")
         if raw_uv_host is not None:
             s_uv_host = raw_uv_host.strip()
             if not s_uv_host:
                 raise ValueError("UVICORN_HOST must not be empty when set.")
-            uv_validated = validate_bind_host(s_uv_host, allow_remote=allow_remote, source="UVICORN_HOST")
+            uv_validated = validate_bind_host(s_uv_host, allow_remote=effective_allow_remote, source="UVICORN_HOST")
             if raw_host is None:
                 bind_host = uv_validated
 
         cli_host = extract_uvicorn_cli_host()
         if cli_host is not None:
-            cli_validated = validate_bind_host(cli_host, allow_remote=allow_remote, source="uvicorn --host")
+            cli_validated = validate_bind_host(cli_host, allow_remote=effective_allow_remote, source="uvicorn --host")
             bind_host = cli_validated
 
         raw_outputs = os.environ.get("THERMOSIM_OUTPUTS_DIR")
@@ -363,14 +390,16 @@ class BackendSettings:
                 raise ValueError("THERMOSIM_OUTPUTS_DIR must not be empty when set.")
             outputs_dir = Path(s_out).expanduser().resolve()
 
-        if not _has_any_checkpoint(outputs_dir):
+        if deployment_mode != "hybrid_api" and not _has_any_checkpoint(outputs_dir):
             raise ValueError(
                 f"THERMOSIM_OUTPUTS_DIR ({outputs_dir}) does not exist or contains no canonical checkpoints."
             )
 
         raw_runs = os.environ.get("THERMOSIM_RUNS_DIR")
-        if raw_runs is None:
-            runs_dir: Path | None = (_default_repo_root() / "runs" / "backend").resolve()
+        if deployment_mode == "hybrid_api":
+            runs_dir = None
+        elif raw_runs is None:
+            runs_dir = (_default_repo_root() / "runs" / "backend").resolve()
         elif not raw_runs.strip():
             runs_dir = None
         else:
@@ -390,7 +419,45 @@ class BackendSettings:
                 f"THERMOSIM_LOG_LEVEL must be one of {sorted(_VALID_LOG_LEVELS)}, got {raw_lvl!r}."
             )
 
+        def _opt_env(name: str) -> str | None:
+            val = os.environ.get(name)
+            return val.strip() if val and val.strip() else None
+
+        database_url = _opt_env("THERMOSIM_DATABASE_URL")
+        oidc_issuer = _opt_env("THERMOSIM_OIDC_ISSUER")
+        oidc_audience = _opt_env("THERMOSIM_OIDC_AUDIENCE")
+        oidc_jwks_url = _opt_env("THERMOSIM_OIDC_JWKS_URL")
+        oidc_default_role = (_opt_env("THERMOSIM_OIDC_DEFAULT_ROLE") or "viewer").lower()
+        if oidc_default_role not in ("viewer", "runner", "admin"):
+            raise ValueError(f"THERMOSIM_OIDC_DEFAULT_ROLE must be viewer, runner or admin, got {oidc_default_role!r}.")
+        r2_endpoint_url = _opt_env("THERMOSIM_R2_ENDPOINT_URL")
+        r2_bucket = _opt_env("THERMOSIM_R2_BUCKET")
+        r2_access_key_id = _opt_env("THERMOSIM_R2_ACCESS_KEY_ID")
+        r2_secret_access_key = _opt_env("THERMOSIM_R2_SECRET_ACCESS_KEY")
+
+        if deployment_mode == "hybrid_api":
+            missing = [
+                env_name
+                for env_name, val in (
+                    ("THERMOSIM_DATABASE_URL", database_url),
+                    ("THERMOSIM_OIDC_ISSUER", oidc_issuer),
+                    ("THERMOSIM_OIDC_AUDIENCE", oidc_audience),
+                    ("THERMOSIM_OIDC_JWKS_URL", oidc_jwks_url),
+                    ("THERMOSIM_R2_ENDPOINT_URL", r2_endpoint_url),
+                    ("THERMOSIM_R2_BUCKET", r2_bucket),
+                    ("THERMOSIM_R2_ACCESS_KEY_ID", r2_access_key_id),
+                    ("THERMOSIM_R2_SECRET_ACCESS_KEY", r2_secret_access_key),
+                )
+                if val is None
+            ]
+            if missing:
+                raise ValueError(
+                    "hybrid_api mode fails closed without required security/database/storage env vars: "
+                    + ", ".join(missing)
+                )
+
         return cls(
+            deployment_mode=deployment_mode,
             outputs_dir=outputs_dir,
             runs_dir=runs_dir,
             cors_origins=_parse_cors_origins(),
@@ -406,6 +473,20 @@ class BackendSettings:
             log_level=norm_lvl,
             bind_host=bind_host,
             allow_remote=allow_remote,
+            database_url=database_url,
+            oidc_issuer=oidc_issuer,
+            oidc_audience=oidc_audience,
+            oidc_jwks_url=oidc_jwks_url,
+            oidc_default_role=oidc_default_role,
+            r2_endpoint_url=r2_endpoint_url,
+            r2_bucket=r2_bucket,
+            r2_access_key_id=r2_access_key_id,
+            r2_secret_access_key=r2_secret_access_key,
+            max_request_body_bytes=_parse_env_int("THERMOSIM_MAX_REQUEST_BODY_BYTES", 262_144, min_value=1024),
+            max_user_active_jobs=_parse_env_int("THERMOSIM_MAX_USER_ACTIVE_JOBS", 4, min_value=1),
+            worker_stale_after_s=_parse_env_float("THERMOSIM_WORKER_STALE_AFTER_S", 20.0, min_value=1.0, allow_equal=True),
+            worker_offline_after_s=_parse_env_float("THERMOSIM_WORKER_OFFLINE_AFTER_S", 60.0, min_value=1.0, allow_equal=True),
+            worker_lease_s=_parse_env_float("THERMOSIM_WORKER_LEASE_S", 30.0, min_value=5.0, allow_equal=True),
         )
 
 
@@ -444,6 +525,9 @@ class CheckpointCache:
         source_label: str,
     ) -> tuple[PINNModel, PINNConfig, dict[str, Any]]:
         """Deserialize model & manifest strictly from one immutable in-memory byte snapshot (no re-open)."""
+        import torch
+        from thermosim.pinn import PINNConfig, StepLiftedHeatPINN, build_pinn_model
+
         manifest = json.loads(man_bytes.decode("utf-8"))
         if not isinstance(manifest, dict):
             raise ValueError(f"Manifest JSON in {source_label} must be an object.")
@@ -553,6 +637,9 @@ class CheckpointCache:
         problem: ProblemSpec | None = None,
     ) -> CachedCheckpoint:
         """Load or retrieve cached canonical model on target_device ('cpu' or 'cuda') without TOCTOU."""
+        import torch
+        from thermosim.pinn import clone_pinn_model, enforce_tf32_off
+
         if target_device not in ("cpu", "cuda"):
             raise ValueError(f"Unsupported checkpoint target_device '{target_device}'.")
         if target_device == "cuda" and not torch.cuda.is_available():
@@ -632,8 +719,67 @@ class CheckpointCache:
         with self._lock:
             self._device_entries.clear()
             self._cpu_entries.clear()
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
+        torch_mod = sys.modules.get("torch")
+        if torch_mod is not None and torch_mod.cuda.is_available():
+            torch_mod.cuda.empty_cache()
+
+
+class CapabilityProvider(Protocol):
+    """Abstract compute & checkpoint capability probe (local CUDA vs remote worker registry)."""
+
+    def cuda_available(self) -> bool: ...
+
+    def cuda_device_name(self) -> str | None: ...
+
+    def checkpoint_exists(self, case_id: str) -> bool: ...
+
+
+class LocalCapabilityProvider:
+    """Workstation capability probe inspecting local PyTorch CUDA & local CheckpointCache."""
+
+    def __init__(self, checkpoint_cache: CheckpointCache) -> None:
+        self._checkpoint_cache = checkpoint_cache
+
+    def cuda_available(self) -> bool:
+        import torch
+
+        return bool(torch.cuda.is_available())
+
+    def cuda_device_name(self) -> str | None:
+        import torch
+
+        return torch.cuda.get_device_name(0) if torch.cuda.is_available() else None
+
+    def checkpoint_exists(self, case_id: str) -> bool:
+        return self._checkpoint_cache.checkpoint_exists(case_id)
+
+
+CANONICAL_CHECKPOINT_CASES = frozenset({"Case-0", "Case-1A", "Case-1B", "Case-2A", "Case-2B"})
+
+
+class WorkerCapabilityProvider:
+    """Cloud API capability probe backed by live PostgreSQL worker fleet heartbeats (zero torch import)."""
+
+    def __init__(self, get_fleet_status: Any) -> None:
+        self._get_fleet_status = get_fleet_status
+
+    def cuda_available(self) -> bool:
+        fleet = self._get_fleet_status()
+        return bool(fleet.get("worker_cuda_available", False))
+
+    def cuda_device_name(self) -> str | None:
+        fleet = self._get_fleet_status()
+        name = fleet.get("worker_gpu_name")
+        return str(name) if name is not None else None
+
+    def checkpoint_exists(self, case_id: str) -> bool:
+        if case_id not in CANONICAL_CHECKPOINT_CASES:
+            return False
+        fleet = self._get_fleet_status()
+        # Allow catalog validation if no worker is connected yet, or enforce checkpoints_valid when active
+        if fleet.get("active_workers", 0) == 0:
+            return True
+        return bool(fleet.get("checkpoints_valid", False))
 
 
 @dataclass(frozen=True)

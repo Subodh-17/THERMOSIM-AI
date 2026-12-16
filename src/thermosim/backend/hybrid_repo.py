@@ -1,0 +1,1442 @@
+"""Durable hybrid coordination repositories (PostgreSQL 16 for production, SQLite relational harness for controlled tests)."""
+
+from __future__ import annotations
+
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+import json
+from pathlib import Path
+import sqlite3
+import threading
+from typing import Any, Callable, Iterator, Protocol
+import uuid
+
+from .core import BackendError
+
+ACTIVE_JOB_STATUSES = ("queued", "claimed", "running", "uploading")
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _iso_utc(dt: datetime | None) -> str | None:
+    if dt is None:
+        return None
+    return dt.astimezone(timezone.utc).isoformat(timespec="seconds")
+
+
+def _parse_iso(raw: str | None) -> datetime | None:
+    if not raw:
+        return None
+    dt = datetime.fromisoformat(raw)
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def project_public_status(db_status: str) -> str:
+    """Map internal DB lease states ('claimed', 'uploading') onto existing public API status literals."""
+    if db_status in ("claimed", "uploading"):
+        return "running"
+    return db_status
+
+
+class HybridJobRepository(Protocol):
+    """Abstract durable coordination store for hybrid Cloud API mode."""
+
+    def close(self) -> None: ...
+    def ping(self) -> bool: ...
+    def count_jobs(self) -> tuple[int, int]: ...
+    def register_worker(
+        self,
+        *,
+        worker_id: str,
+        display_name: str,
+        public_key_pem: str,
+        initial_status: str = "pending",
+    ) -> dict[str, Any]: ...
+    def set_worker_status(self, worker_id: str, status: str) -> dict[str, Any]: ...
+    def get_worker(self, worker_id: str) -> dict[str, Any] | None: ...
+    def consume_worker_nonce(self, worker_id: str, nonce: str, ttl_s: int = 90) -> bool: ...
+    def record_heartbeat(
+        self,
+        *,
+        worker_id: str,
+        cuda_available: bool,
+        gpu_name: str | None,
+        vram_total_mb: int | None,
+        checkpoint_hashes: dict[str, str],
+        checkpoints_valid: bool,
+        active_job_id: str | None,
+        active_attempt: int | None,
+        stage: str,
+        lease_s: float = 30.0,
+    ) -> dict[str, Any]: ...
+    def get_worker_fleet_status(
+        self,
+        *,
+        stale_after_s: float = 20.0,
+        offline_after_s: float = 60.0,
+    ) -> dict[str, Any]: ...
+    def enqueue_job(
+        self,
+        *,
+        simulation_id: str,
+        owner_sub: str,
+        idempotency_key: str | None,
+        is_canonical: bool,
+        request_json: dict[str, Any],
+        max_user_active: int = 4,
+        max_global_active: int = 16,
+        max_attempts: int = 2,
+    ) -> tuple[dict[str, Any], bool]: ...
+    def claim_next_job(self, worker_id: str, *, lease_s: float = 30.0) -> dict[str, Any] | None: ...
+    def get_job_for_worker(self, simulation_id: str, worker_id: str) -> dict[str, Any] | None: ...
+    def get_job_for_owner(self, simulation_id: str, owner_sub: str) -> dict[str, Any] | None: ...
+    def list_jobs_for_owner(self, owner_sub: str, *, limit: int = 25, offset: int = 0) -> tuple[list[dict[str, Any]], int]: ...
+    def request_cancel(self, simulation_id: str, owner_sub: str) -> dict[str, Any]: ...
+    def mark_uploading(
+        self,
+        *,
+        simulation_id: str,
+        worker_id: str,
+        attempt: int,
+        object_key: str,
+        lease_s: float = 30.0,
+    ) -> dict[str, Any]: ...
+    def complete_job(
+        self,
+        *,
+        simulation_id: str,
+        worker_id: str,
+        attempt: int,
+        object_key: str,
+        result_sha256: str,
+        result_bytes: int,
+        execution_time_s: float,
+        validation_status: str,
+        validation_label: str,
+        scientifically_validated: bool,
+        metadata_json: dict[str, Any],
+        snapshot_json: dict[str, Any],
+    ) -> dict[str, Any]: ...
+    def fail_job(
+        self,
+        *,
+        simulation_id: str,
+        worker_id: str,
+        attempt: int,
+        error_code: str,
+        error_message: str,
+        execution_time_s: float | None,
+        cancelled: bool = False,
+    ) -> dict[str, Any]: ...
+    def reap_expired(self) -> dict[str, int]: ...
+    def list_audit_events(self, *, target_id: str | None = None, limit: int = 100) -> list[dict[str, Any]]: ...
+
+
+class PostgresHybridRepository:
+    """Production PostgreSQL 16 (Supabase/Render) durable repository using psycopg3."""
+
+    def __init__(self, dsn: str, *, now_fn: Callable[[], datetime] | None = None) -> None:
+        if not dsn or not dsn.strip():
+            raise ValueError("PostgresHybridRepository requires non-empty DATABASE_URL DSN.")
+        self._dsn = dsn.strip()
+        self._now = now_fn or _utc_now
+        self._lock = threading.Lock()
+        self._conn: Any = None
+
+    def _get_conn(self) -> Any:
+        import psycopg
+        from psycopg.rows import dict_row
+
+        if self._conn is None or self._conn.closed or getattr(self._conn, "broken", False):
+            # prepare_threshold=None disables server-side prepared statements for Supabase/Supavisor pooler safety
+            # Bounded waits (TASK 020 R1-ARCH-3): every API request shares this one connection behind a lock, so a
+            # hung connect or query must fail fast instead of stalling the whole Cloud API.
+            self._conn = psycopg.connect(
+                self._dsn,
+                row_factory=dict_row,
+                prepare_threshold=None,
+                autocommit=False,
+                connect_timeout=10,
+            )
+            self._conn.execute("SET statement_timeout = '15s'")
+            self._conn.execute("SET lock_timeout = '10s'")
+            self._conn.commit()
+        return self._conn
+
+    def close(self) -> None:
+        with self._lock:
+            if self._conn is not None and not self._conn.closed:
+                self._conn.close()
+                self._conn = None
+
+    @contextmanager
+    def _tx(self) -> Iterator[Any]:
+        """Serialize Postgres transaction with automatic rollback and broken-connection reset on error."""
+        with self._lock:
+            conn = self._get_conn()
+            try:
+                with conn.cursor() as cur:
+                    yield cur
+                conn.commit()
+            except BaseException:
+                try:
+                    if not conn.closed and not getattr(conn, "broken", False):
+                        conn.rollback()
+                    else:
+                        self._conn = None
+                except Exception:
+                    self._conn = None
+                if getattr(conn, "broken", False) or conn.closed:
+                    self._conn = None
+                raise
+
+    def count_jobs(self) -> tuple[int, int]:
+        """(queued, active) across all owners, for /api/health."""
+        with self._tx() as cur:
+            cur.execute("SELECT COUNT(*) FILTER (WHERE status = 'queued') AS queued, COUNT(*) FILTER (WHERE status IN ('claimed', 'running', 'uploading')) AS active FROM jobs")
+            row = cur.fetchone()
+        return int(row["queued"]), int(row["active"])
+
+    def ping(self) -> bool:
+        try:
+            with self._tx() as cur:
+                cur.execute("SELECT 1")
+                cur.fetchone()
+            return True
+        except Exception:
+            with self._lock:
+                self._conn = None
+            return False
+
+    def _audit(self, cur: Any, actor_type: str, actor_id: str, action: str, target_id: str | None, outcome: str, details: dict[str, Any] | None = None) -> None:
+        cur.execute(
+            """
+            INSERT INTO audit_log (actor_type, actor_id, action, target_id, outcome, details_json)
+            VALUES (%s, %s, %s, %s, %s, %s::jsonb)
+            """,
+            (actor_type, actor_id, action, target_id, outcome, json.dumps(details or {})),
+        )
+
+    def register_worker(
+        self,
+        *,
+        worker_id: str,
+        display_name: str,
+        public_key_pem: str,
+        initial_status: str = "pending",
+    ) -> dict[str, Any]:
+        if initial_status not in ("pending", "active", "revoked"):
+            raise ValueError(f"Invalid worker status '{initial_status}'.")
+        with self._tx() as cur:
+            cur.execute(
+                """
+                INSERT INTO workers (worker_id, display_name, public_key_pem, status)
+                VALUES (%s, %s, %s, %s)
+                ON CONFLICT (worker_id) DO UPDATE
+                SET display_name = EXCLUDED.display_name,
+                    public_key_pem = EXCLUDED.public_key_pem
+                RETURNING *
+                """,
+                (worker_id, display_name, public_key_pem, initial_status),
+            )
+            row = dict(cur.fetchone())
+            self._audit(cur, "system", "control_plane", "worker_registered", worker_id, "ok", {"status": row["status"]})
+            return row
+
+    def set_worker_status(self, worker_id: str, status: str) -> dict[str, Any]:
+        if status not in ("pending", "active", "revoked"):
+            raise ValueError(f"Invalid worker status '{status}'.")
+        with self._tx() as cur:
+            cur.execute("UPDATE workers SET status = %s WHERE worker_id = %s RETURNING *", (status, worker_id))
+            row = cur.fetchone()
+            if row is None:
+                raise BackendError(404, "worker_unknown", f"Unknown worker '{worker_id}'.")
+            self._audit(cur, "system", "operator", "worker_status_changed", worker_id, status, {})
+            return dict(row)
+
+    def get_worker(self, worker_id: str) -> dict[str, Any] | None:
+        with self._tx() as cur:
+            cur.execute("SELECT * FROM workers WHERE worker_id = %s", (worker_id,))
+            row = cur.fetchone()
+            return dict(row) if row is not None else None
+
+    def consume_worker_nonce(self, worker_id: str, nonce: str, ttl_s: int = 90) -> bool:
+        expires = self._now() + timedelta(seconds=max(1, int(ttl_s)))
+        with self._tx() as cur:
+            cur.execute(
+                """
+                INSERT INTO worker_nonces (worker_id, nonce, expires_at)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (worker_id, nonce) DO NOTHING
+                """,
+                (worker_id, nonce, expires),
+            )
+            return cur.rowcount == 1
+
+    def record_heartbeat(
+        self,
+        *,
+        worker_id: str,
+        cuda_available: bool,
+        gpu_name: str | None,
+        vram_total_mb: int | None,
+        checkpoint_hashes: dict[str, str],
+        checkpoints_valid: bool,
+        active_job_id: str | None,
+        active_attempt: int | None,
+        stage: str,
+        lease_s: float = 30.0,
+    ) -> dict[str, Any]:
+        now = self._now()
+        lease_until = now + timedelta(seconds=float(lease_s))
+        with self._tx() as cur:
+            cur.execute(
+                """
+                UPDATE workers
+                SET cuda_available = %s,
+                    gpu_name = %s,
+                    vram_total_mb = %s,
+                    checkpoint_hashes = %s::jsonb,
+                    checkpoints_valid = %s,
+                    last_heartbeat_at = %s,
+                    active_job_id = %s
+                WHERE worker_id = %s AND status = 'active'
+                RETURNING checkpoints_valid
+                """,
+                (
+                    bool(cuda_available),
+                    gpu_name,
+                    vram_total_mb,
+                    json.dumps(checkpoint_hashes),
+                    bool(checkpoints_valid),
+                    now,
+                    active_job_id,
+                    worker_id,
+                ),
+            )
+            wrow = cur.fetchone()
+            if wrow is None:
+                raise BackendError(403, "worker_not_active", f"Worker '{worker_id}' is not active.")
+            cancel_requested = False
+            if active_job_id and active_attempt is not None:
+                cur.execute(
+                    """
+                    UPDATE jobs
+                    SET status = CASE WHEN status = 'claimed' THEN 'running' ELSE status END,
+                        stage = %s,
+                        lease_expires_at = %s,
+                        heartbeat_at = %s
+                    WHERE simulation_id = %s
+                      AND claimed_by_worker_id = %s
+                      AND attempt = %s
+                      AND status IN ('claimed', 'running', 'uploading')
+                    RETURNING cancel_requested_at IS NOT NULL AS cancel_requested
+                    """,
+                    (stage, lease_until, now, active_job_id, worker_id, int(active_attempt)),
+                )
+                jrow = cur.fetchone()
+                if jrow is not None:
+                    cancel_requested = bool(jrow["cancel_requested"])
+            return {"cancel_requested": cancel_requested, "checkpoints_valid": bool(checkpoints_valid)}
+
+    def get_worker_fleet_status(
+        self,
+        *,
+        stale_after_s: float = 20.0,
+        offline_after_s: float = 60.0,
+    ) -> dict[str, Any]:
+        now = self._now()
+        with self._tx() as cur:
+            cur.execute("SELECT * FROM workers WHERE status = 'active' ORDER BY last_heartbeat_at DESC NULLS LAST")
+            rows = [dict(r) for r in cur.fetchall()]
+        return _summarize_fleet(rows, now=now, stale_after_s=stale_after_s, offline_after_s=offline_after_s)
+
+    def enqueue_job(
+        self,
+        *,
+        simulation_id: str,
+        owner_sub: str,
+        idempotency_key: str | None,
+        is_canonical: bool,
+        request_json: dict[str, Any],
+        max_user_active: int = 4,
+        max_global_active: int = 16,
+        max_attempts: int = 2,
+    ) -> tuple[dict[str, Any], bool]:
+        now = self._now()
+        with self._tx() as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext('thermosim_enqueue'))")
+            if idempotency_key:
+                cur.execute(
+                    "SELECT * FROM jobs WHERE owner_sub = %s AND idempotency_key = %s",
+                    (owner_sub, idempotency_key),
+                )
+                existing = cur.fetchone()
+                if existing is not None:
+                    return dict(existing), False
+
+            cur.execute("SELECT COUNT(*) AS cnt FROM jobs WHERE status IN ('queued', 'claimed', 'running', 'uploading')")
+            if int(cur.fetchone()["cnt"]) >= int(max_global_active):
+                raise BackendError(429, "queue_full", f"Global queue limit ({max_global_active}) reached.")
+
+            cur.execute(
+                "SELECT COUNT(*) AS cnt FROM jobs WHERE owner_sub = %s AND status IN ('queued', 'claimed', 'running', 'uploading')",
+                (owner_sub,),
+            )
+            if int(cur.fetchone()["cnt"]) >= int(max_user_active):
+                raise BackendError(429, "user_quota_exceeded", f"Per-user active job quota ({max_user_active}) reached.")
+
+            cur.execute(
+                """
+                INSERT INTO jobs (
+                    simulation_id, owner_sub, idempotency_key, status, stage, attempt, max_attempts,
+                    created_at_utc, validation_status, validation_label, scientifically_validated,
+                    is_canonical, request_json
+                )
+                VALUES (%s, %s, %s, 'queued', 'queued', 0, %s, %s, 'pending', 'Pending Execution Completion', FALSE, %s, %s::jsonb)
+                RETURNING *
+                """,
+                (simulation_id, owner_sub, idempotency_key, int(max_attempts), now, bool(is_canonical), json.dumps(request_json)),
+            )
+            row = dict(cur.fetchone())
+            self._audit(cur, "user", owner_sub, "job_enqueued", simulation_id, "queued", {"is_canonical": is_canonical})
+            return row, True
+
+    def claim_next_job(self, worker_id: str, *, lease_s: float = 30.0) -> dict[str, Any] | None:
+        now = self._now()
+        lease_until = now + timedelta(seconds=float(lease_s))
+        with self._tx() as cur:
+            cur.execute("SELECT status, checkpoints_valid FROM workers WHERE worker_id = %s", (worker_id,))
+            w = cur.fetchone()
+            if w is None or w["status"] != "active":
+                raise BackendError(403, "worker_not_active", f"Worker '{worker_id}' is not active.")
+            cur.execute(
+                """
+                WITH next_job AS (
+                    SELECT j.simulation_id
+                    FROM jobs j
+                    JOIN workers w ON w.worker_id = %s AND w.status = 'active'
+                    WHERE j.status = 'queued'
+                      AND j.cancel_requested_at IS NULL
+                      AND j.attempt < j.max_attempts
+                      AND (
+                          (j.request_json->>'execution_mode') <> 'pinn_pretrained'
+                          OR w.checkpoints_valid = TRUE
+                      )
+                    ORDER BY j.seq ASC
+                    FOR UPDATE OF j SKIP LOCKED
+                    LIMIT 1
+                )
+                UPDATE jobs j
+                SET status = 'claimed',
+                    stage = 'claimed',
+                    claimed_by_worker_id = %s,
+                    attempt = j.attempt + 1,
+                    lease_expires_at = %s,
+                    heartbeat_at = %s,
+                    started_at_utc = COALESCE(j.started_at_utc, %s)
+                FROM next_job
+                WHERE j.simulation_id = next_job.simulation_id
+                RETURNING j.*
+                """,
+                (worker_id, worker_id, lease_until, now, now),
+            )
+            row = cur.fetchone()
+            if row is not None:
+                cur.execute("UPDATE workers SET active_job_id = %s WHERE worker_id = %s", (row["simulation_id"], worker_id))
+                self._audit(cur, "worker", worker_id, "job_claimed", row["simulation_id"], "claimed", {"attempt": row["attempt"]})
+            return dict(row) if row is not None else None
+
+    def get_job_for_worker(self, simulation_id: str, worker_id: str) -> dict[str, Any] | None:
+        with self._tx() as cur:
+            cur.execute(
+                "SELECT * FROM jobs WHERE simulation_id = %s AND claimed_by_worker_id = %s",
+                (simulation_id, worker_id),
+            )
+            row = cur.fetchone()
+            return dict(row) if row is not None else None
+
+    def get_job_for_owner(self, simulation_id: str, owner_sub: str) -> dict[str, Any] | None:
+        with self._tx() as cur:
+            cur.execute("SELECT * FROM jobs WHERE simulation_id = %s AND owner_sub = %s", (simulation_id, owner_sub))
+            row = cur.fetchone()
+            return dict(row) if row is not None else None
+
+    def list_jobs_for_owner(self, owner_sub: str, *, limit: int = 25, offset: int = 0) -> tuple[list[dict[str, Any]], int]:
+        with self._tx() as cur:
+            cur.execute("SELECT COUNT(*) AS cnt FROM jobs WHERE owner_sub = %s", (owner_sub,))
+            total = int(cur.fetchone()["cnt"])
+            cur.execute(
+                "SELECT * FROM jobs WHERE owner_sub = %s ORDER BY seq DESC LIMIT %s OFFSET %s",
+                (owner_sub, int(limit), int(offset)),
+            )
+            return [dict(r) for r in cur.fetchall()], total
+
+    def request_cancel(self, simulation_id: str, owner_sub: str) -> dict[str, Any]:
+        now = self._now()
+        with self._tx() as cur:
+            cur.execute("SELECT * FROM jobs WHERE simulation_id = %s AND owner_sub = %s FOR UPDATE", (simulation_id, owner_sub))
+            row = cur.fetchone()
+            if row is None:
+                raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{simulation_id}'.")
+            st = str(row["status"])
+            if st == "queued":
+                err_json = json.dumps({"code": "simulation_cancelled", "message": "Simulation cancelled by user request."})
+                cur.execute(
+                    """
+                    UPDATE jobs
+                    SET status = 'cancelled', stage = 'cancelled', cancel_requested_at = %s,
+                        completed_at_utc = %s, validation_status = 'fail',
+                        validation_label = 'Not Validated (Execution Cancelled)',
+                        scientifically_validated = FALSE, error_json = %s::jsonb
+                    WHERE simulation_id = %s
+                    RETURNING *
+                    """,
+                    (now, now, err_json, simulation_id),
+                )
+                updated = dict(cur.fetchone())
+            elif st in ("claimed", "running", "uploading"):
+                cur.execute(
+                    "UPDATE jobs SET cancel_requested_at = COALESCE(cancel_requested_at, %s) WHERE simulation_id = %s RETURNING *",
+                    (now, simulation_id),
+                )
+                updated = dict(cur.fetchone())
+            else:
+                updated = dict(row)
+            self._audit(cur, "user", owner_sub, "cancel_requested", simulation_id, str(updated["status"]), {})
+            return updated
+
+    def mark_uploading(
+        self,
+        *,
+        simulation_id: str,
+        worker_id: str,
+        attempt: int,
+        object_key: str,
+        lease_s: float = 30.0,
+    ) -> dict[str, Any]:
+        now = self._now()
+        lease_until = now + timedelta(seconds=float(lease_s))
+        with self._tx() as cur:
+            cur.execute("SELECT * FROM jobs WHERE simulation_id = %s FOR UPDATE", (simulation_id,))
+            row = cur.fetchone()
+            if row is None:
+                raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{simulation_id}'.")
+            if row["claimed_by_worker_id"] != worker_id or int(row["attempt"]) != int(attempt) or row["status"] not in ("claimed", "running", "uploading"):
+                raise BackendError(409, "lease_lost", "Worker no longer holds active lease for upload.")
+            if row["cancel_requested_at"] is not None:
+                raise BackendError(409, "simulation_cancelled", "Cancellation requested; aborting upload.")
+            cur.execute(
+                """
+                UPDATE jobs
+                SET status = 'uploading', stage = 'uploading', lease_expires_at = %s, heartbeat_at = %s, result_object_key = %s
+                WHERE simulation_id = %s
+                RETURNING *
+                """,
+                (lease_until, now, object_key, simulation_id),
+            )
+            return dict(cur.fetchone())
+
+    def complete_job(
+        self,
+        *,
+        simulation_id: str,
+        worker_id: str,
+        attempt: int,
+        object_key: str,
+        result_sha256: str,
+        result_bytes: int,
+        execution_time_s: float,
+        validation_status: str,
+        validation_label: str,
+        scientifically_validated: bool,
+        metadata_json: dict[str, Any],
+        snapshot_json: dict[str, Any],
+    ) -> dict[str, Any]:
+        now = self._now()
+        with self._tx() as cur:
+            cur.execute("SELECT * FROM jobs WHERE simulation_id = %s FOR UPDATE", (simulation_id,))
+            row = cur.fetchone()
+            if row is None:
+                raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{simulation_id}'.")
+            if (
+                row["status"] == "completed"
+                and row["claimed_by_worker_id"] == worker_id
+                and int(row["attempt"]) == int(attempt)
+                and row["result_object_key"] == object_key
+                and row["result_sha256"] == result_sha256
+                and int(row["result_bytes"] or -1) == int(result_bytes)
+            ):
+                return dict(row)
+            if row["claimed_by_worker_id"] != worker_id or int(row["attempt"]) != int(attempt) or row["status"] != "uploading":
+                raise BackendError(409, "lease_lost", "Worker does not hold active 'uploading' lease.")
+            if row["cancel_requested_at"] is not None:
+                err_json = json.dumps({"code": "simulation_cancelled", "message": "Simulation cancelled prior to commit."})
+                cur.execute(
+                    """
+                    UPDATE jobs
+                    SET status = 'cancelled', stage = 'cancelled', completed_at_utc = %s,
+                        validation_status = 'fail', validation_label = 'Not Validated (Execution Cancelled)',
+                        scientifically_validated = FALSE, error_json = %s::jsonb
+                    WHERE simulation_id = %s
+                    """,
+                    (now, err_json, simulation_id),
+                )
+                cur.execute("UPDATE workers SET active_job_id = NULL WHERE worker_id = %s AND active_job_id = %s", (worker_id, simulation_id))
+                # Do not roll back the cancellation state update before returning 409
+                cur.connection.commit()
+                raise BackendError(409, "simulation_cancelled", "Simulation cancelled before completion commit.")
+            cur.execute(
+                """
+                UPDATE jobs
+                SET status = 'completed', stage = 'completed', completed_at_utc = %s,
+                    execution_time_s = %s, validation_status = %s, validation_label = %s,
+                    scientifically_validated = %s, metadata_json = %s::jsonb,
+                    snapshot_json = %s::jsonb, result_object_key = %s, result_sha256 = %s,
+                    result_bytes = %s, error_json = NULL
+                WHERE simulation_id = %s
+                RETURNING *
+                """,
+                (
+                    now,
+                    float(execution_time_s),
+                    validation_status,
+                    validation_label,
+                    bool(scientifically_validated),
+                    json.dumps(metadata_json),
+                    json.dumps(snapshot_json),
+                    object_key,
+                    result_sha256,
+                    int(result_bytes),
+                    simulation_id,
+                ),
+            )
+            updated = dict(cur.fetchone())
+            cur.execute("UPDATE workers SET active_job_id = NULL WHERE worker_id = %s AND active_job_id = %s", (worker_id, simulation_id))
+            self._audit(cur, "worker", worker_id, "job_completed", simulation_id, "completed", {"attempt": attempt, "result_bytes": result_bytes})
+            return updated
+
+    def fail_job(
+        self,
+        *,
+        simulation_id: str,
+        worker_id: str,
+        attempt: int,
+        error_code: str,
+        error_message: str,
+        execution_time_s: float | None,
+        cancelled: bool = False,
+    ) -> dict[str, Any]:
+        now = self._now()
+        with self._tx() as cur:
+            cur.execute("SELECT * FROM jobs WHERE simulation_id = %s FOR UPDATE", (simulation_id,))
+            row = cur.fetchone()
+            if row is None:
+                raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{simulation_id}'.")
+            if row["claimed_by_worker_id"] != worker_id or int(row["attempt"]) != int(attempt) or row["status"] not in ("claimed", "running", "uploading"):
+                raise BackendError(409, "lease_lost", "Worker does not hold active lease to report failure.")
+            is_cancel = bool(cancelled or row["cancel_requested_at"] is not None)
+            status = "cancelled" if is_cancel else "failed"
+            val_label = "Not Validated (Execution Cancelled)" if is_cancel else "Not Validated (Execution Failed)"
+            err_json = json.dumps({"code": "simulation_cancelled" if is_cancel else error_code, "message": error_message})
+            cur.execute(
+                """
+                UPDATE jobs
+                SET status = %s, stage = %s, completed_at_utc = %s,
+                    execution_time_s = %s, validation_status = 'fail',
+                    validation_label = %s, scientifically_validated = FALSE,
+                    error_json = %s::jsonb
+                WHERE simulation_id = %s
+                RETURNING *
+                """,
+                (status, status, now, execution_time_s, val_label, err_json, simulation_id),
+            )
+            updated = dict(cur.fetchone())
+            cur.execute("UPDATE workers SET active_job_id = NULL WHERE worker_id = %s AND active_job_id = %s", (worker_id, simulation_id))
+            self._audit(cur, "worker", worker_id, "job_failed", simulation_id, status, {"code": error_code})
+            return updated
+
+    def reap_expired(self) -> dict[str, Any]:
+        now = self._now()
+        requeued = 0
+        failed_lost = 0
+        cancelled = 0
+        orphan_object_keys: list[str] = []
+        with self._tx() as cur:
+            cur.execute("DELETE FROM worker_nonces WHERE expires_at < %s", (now,))
+            nonces_purged = max(0, int(cur.rowcount))
+            cur.execute(
+                """
+                SELECT * FROM jobs
+                WHERE status IN ('claimed', 'running', 'uploading')
+                  AND lease_expires_at < %s
+                FOR UPDATE
+                """,
+                (now,),
+            )
+            expired = [dict(r) for r in cur.fetchall()]
+            for row in expired:
+                sid = row["simulation_id"]
+                wid = row["claimed_by_worker_id"]
+                obj_key = row.get("result_object_key")
+                if obj_key:
+                    orphan_object_keys.append(str(obj_key))
+                if row["cancel_requested_at"] is not None:
+                    err_json = json.dumps({"code": "simulation_cancelled", "message": "Simulation cancelled while worker lease expired."})
+                    cur.execute(
+                        """
+                        UPDATE jobs
+                        SET status = 'cancelled', stage = 'cancelled', completed_at_utc = %s,
+                            validation_status = 'fail', validation_label = 'Not Validated (Execution Cancelled)',
+                            scientifically_validated = FALSE, error_json = %s::jsonb, result_object_key = NULL
+                        WHERE simulation_id = %s
+                        """,
+                        (now, err_json, sid),
+                    )
+                    cancelled += 1
+                elif int(row["attempt"]) < int(row["max_attempts"]):
+                    cur.execute(
+                        """
+                        UPDATE jobs
+                        SET status = 'queued', stage = 'queued', claimed_by_worker_id = NULL,
+                            lease_expires_at = NULL, heartbeat_at = NULL, result_object_key = NULL
+                        WHERE simulation_id = %s
+                        """,
+                        (sid,),
+                    )
+                    requeued += 1
+                    self._audit(cur, "system", "reaper", "lease_requeued", sid, "queued", {"attempt": row["attempt"]})
+                else:
+                    err_json = json.dumps({"code": "worker_lost", "message": "GPU worker lease expired (workstation offline or slept)."})
+                    cur.execute(
+                        """
+                        UPDATE jobs
+                        SET status = 'failed', stage = 'worker_lost', completed_at_utc = %s,
+                            validation_status = 'fail', validation_label = 'Not Validated (Execution Failed)',
+                            scientifically_validated = FALSE, error_json = %s::jsonb, result_object_key = NULL
+                        WHERE simulation_id = %s
+                        """,
+                        (now, err_json, sid),
+                    )
+                    failed_lost += 1
+                    self._audit(cur, "system", "reaper", "lease_expired", sid, "failed", {"worker_id": wid})
+                if wid:
+                    cur.execute("UPDATE workers SET active_job_id = NULL WHERE worker_id = %s AND active_job_id = %s", (wid, sid))
+        return {
+            "nonces_purged": nonces_purged,
+            "requeued": requeued,
+            "failed_lost": failed_lost,
+            "cancelled": cancelled,
+            "orphan_object_keys": orphan_object_keys,
+        }
+
+    def list_audit_events(self, *, target_id: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
+        with self._tx() as cur:
+            if target_id:
+                cur.execute("SELECT * FROM audit_log WHERE target_id = %s ORDER BY id DESC LIMIT %s", (target_id, int(limit)))
+            else:
+                cur.execute("SELECT * FROM audit_log ORDER BY id DESC LIMIT %s", (int(limit),))
+            return [dict(r) for r in cur.fetchall()]
+
+
+def _summarize_fleet(
+    rows: list[dict[str, Any]],
+    *,
+    now: datetime,
+    stale_after_s: float,
+    offline_after_s: float,
+) -> dict[str, Any]:
+    online_workers = 0
+    stale_workers = 0
+    cuda_available = False
+    checkpoints_valid = False
+    gpu_name: str | None = None
+    vram_total_mb: int | None = None
+
+    for row in rows:
+        hb = row.get("last_heartbeat_at")
+        if isinstance(hb, str):
+            hb = _parse_iso(hb)
+        if hb is None:
+            continue
+        age_s = max(0.0, (now - hb).total_seconds())
+        if age_s <= offline_after_s:
+            if age_s <= stale_after_s:
+                online_workers += 1
+            else:
+                stale_workers += 1
+            if bool(row.get("cuda_available")):
+                cuda_available = True
+                if gpu_name is None:
+                    gpu_name = row.get("gpu_name")
+                    vram_total_mb = row.get("vram_total_mb")
+            if bool(row.get("checkpoints_valid")):
+                checkpoints_valid = True
+
+    if online_workers > 0:
+        fleet_status = "online"
+    elif stale_workers > 0:
+        fleet_status = "stale"
+    else:
+        fleet_status = "offline"
+
+    return {
+        "worker_status": fleet_status,
+        "active_workers": online_workers + stale_workers,
+        "online_workers": online_workers,
+        "stale_workers": stale_workers,
+        "worker_cuda_available": cuda_available,
+        "worker_gpu_name": gpu_name,
+        "worker_vram_total_mb": vram_total_mb,
+        "checkpoints_valid": checkpoints_valid,
+    }
+
+
+class SQLiteHybridRepository:
+    """Thread-safe SQLite relational repository implementing exact Postgres SCHEMA_VERSION=2 semantics for local/CI tests."""
+
+    def __init__(
+        self,
+        db_path: Path | str = ":memory:",
+        *,
+        now_fn: Callable[[], datetime] | None = None,
+    ) -> None:
+        self._lock = threading.Lock()
+        self._now = now_fn or _utc_now
+        self._conn = sqlite3.connect(str(db_path), check_same_thread=False, timeout=30.0)
+        self._conn.row_factory = sqlite3.Row
+        self._conn.execute("PRAGMA foreign_keys = ON")
+        self._conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS workers (
+                worker_id          TEXT PRIMARY KEY,
+                display_name       TEXT NOT NULL,
+                public_key_pem     TEXT NOT NULL,
+                status             TEXT NOT NULL CHECK (status IN ('pending', 'active', 'revoked')),
+                cuda_available     INTEGER NOT NULL DEFAULT 0,
+                gpu_name           TEXT,
+                vram_total_mb      INTEGER,
+                checkpoint_hashes  TEXT NOT NULL DEFAULT '{}',
+                checkpoints_valid  INTEGER NOT NULL DEFAULT 0,
+                last_heartbeat_at  TEXT,
+                active_job_id      TEXT,
+                created_at_utc     TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS jobs (
+                seq                      INTEGER PRIMARY KEY AUTOINCREMENT,
+                simulation_id            TEXT NOT NULL UNIQUE,
+                owner_sub                TEXT NOT NULL,
+                idempotency_key          TEXT,
+                status                   TEXT NOT NULL CHECK (status IN (
+                                             'queued', 'claimed', 'running', 'uploading',
+                                             'completed', 'failed', 'cancelled'
+                                         )),
+                stage                    TEXT NOT NULL,
+                attempt                  INTEGER NOT NULL DEFAULT 0,
+                max_attempts             INTEGER NOT NULL DEFAULT 2,
+                claimed_by_worker_id     TEXT REFERENCES workers(worker_id),
+                lease_expires_at         TEXT,
+                heartbeat_at             TEXT,
+                cancel_requested_at      TEXT,
+                created_at_utc           TEXT NOT NULL,
+                started_at_utc           TEXT,
+                completed_at_utc         TEXT,
+                execution_time_s         REAL,
+                error_json               TEXT,
+                validation_status        TEXT NOT NULL,
+                validation_label         TEXT NOT NULL,
+                scientifically_validated INTEGER NOT NULL DEFAULT 0,
+                is_canonical             INTEGER NOT NULL DEFAULT 0,
+                request_json             TEXT NOT NULL,
+                metadata_json            TEXT,
+                snapshot_json            TEXT,
+                result_object_key        TEXT,
+                result_sha256            TEXT,
+                result_bytes             INTEGER,
+                results_expired          INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_jobs_owner_idempotency
+                ON jobs (owner_sub, idempotency_key)
+                WHERE idempotency_key IS NOT NULL;
+            CREATE TABLE IF NOT EXISTS worker_nonces (
+                worker_id   TEXT NOT NULL REFERENCES workers(worker_id) ON DELETE CASCADE,
+                nonce       TEXT NOT NULL,
+                expires_at  TEXT NOT NULL,
+                PRIMARY KEY (worker_id, nonce)
+            );
+            CREATE TABLE IF NOT EXISTS audit_log (
+                id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                occurred_at   TEXT NOT NULL,
+                actor_type    TEXT NOT NULL CHECK (actor_type IN ('user', 'worker', 'system')),
+                actor_id      TEXT NOT NULL,
+                action        TEXT NOT NULL,
+                target_id     TEXT,
+                source_ip     TEXT,
+                outcome       TEXT NOT NULL,
+                details_json  TEXT
+            );
+            """
+        )
+        self._conn.commit()
+
+    def close(self) -> None:
+        with self._lock:
+            self._conn.close()
+
+    def count_jobs(self) -> tuple[int, int]:
+        """(queued, active) across all owners, for /api/health."""
+        with self._lock:
+            queued, active = self._conn.execute("SELECT SUM(status = 'queued'), SUM(status IN ('claimed', 'running', 'uploading')) FROM jobs").fetchone()
+        return int(queued or 0), int(active or 0)
+
+    def ping(self) -> bool:
+        try:
+            with self._lock:
+                self._conn.execute("SELECT 1").fetchone()
+            return True
+        except Exception:
+            return False
+
+    @staticmethod
+    def _decode_job(row: sqlite3.Row | None) -> dict[str, Any] | None:
+        if row is None:
+            return None
+        d = dict(row)
+        d["scientifically_validated"] = bool(d["scientifically_validated"])
+        d["is_canonical"] = bool(d["is_canonical"])
+        d["results_expired"] = bool(d["results_expired"])
+        for jfield in ("request_json", "metadata_json", "snapshot_json", "error_json"):
+            if isinstance(d.get(jfield), str):
+                d[jfield] = json.loads(d[jfield])
+        return d
+
+    @staticmethod
+    def _decode_worker(row: sqlite3.Row | None) -> dict[str, Any] | None:
+        if row is None:
+            return None
+        d = dict(row)
+        d["cuda_available"] = bool(d["cuda_available"])
+        d["checkpoints_valid"] = bool(d["checkpoints_valid"])
+        if isinstance(d.get("checkpoint_hashes"), str):
+            d["checkpoint_hashes"] = json.loads(d["checkpoint_hashes"])
+        return d
+
+    def _audit(self, actor_type: str, actor_id: str, action: str, target_id: str | None, outcome: str, details: dict[str, Any] | None = None) -> None:
+        self._conn.execute(
+            "INSERT INTO audit_log (occurred_at, actor_type, actor_id, action, target_id, outcome, details_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (_iso_utc(self._now()), actor_type, actor_id, action, target_id, outcome, json.dumps(details or {})),
+        )
+
+    def register_worker(
+        self,
+        *,
+        worker_id: str,
+        display_name: str,
+        public_key_pem: str,
+        initial_status: str = "pending",
+    ) -> dict[str, Any]:
+        if initial_status not in ("pending", "active", "revoked"):
+            raise ValueError(f"Invalid worker status '{initial_status}'.")
+        now_s = _iso_utc(self._now())
+        with self._lock:
+            with self._conn:
+                self._conn.execute(
+                    """
+                    INSERT INTO workers (worker_id, display_name, public_key_pem, status, created_at_utc)
+                    VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT(worker_id) DO UPDATE SET
+                        display_name = excluded.display_name,
+                        public_key_pem = excluded.public_key_pem
+                    """,
+                    (worker_id, display_name, public_key_pem, initial_status, now_s),
+                )
+                row = self._decode_worker(self._conn.execute("SELECT * FROM workers WHERE worker_id = ?", (worker_id,)).fetchone())
+                assert row is not None
+                self._audit("system", "control_plane", "worker_registered", worker_id, "ok", {"status": row["status"]})
+                return row
+
+    def set_worker_status(self, worker_id: str, status: str) -> dict[str, Any]:
+        if status not in ("pending", "active", "revoked"):
+            raise ValueError(f"Invalid worker status '{status}'.")
+        with self._lock:
+            with self._conn:
+                cur = self._conn.execute("UPDATE workers SET status = ? WHERE worker_id = ?", (status, worker_id))
+                if cur.rowcount == 0:
+                    raise BackendError(404, "worker_unknown", f"Unknown worker '{worker_id}'.")
+                row = self._decode_worker(self._conn.execute("SELECT * FROM workers WHERE worker_id = ?", (worker_id,)).fetchone())
+                self._audit("system", "operator", "worker_status_changed", worker_id, status, {})
+                assert row is not None
+                return row
+
+    def get_worker(self, worker_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            return self._decode_worker(self._conn.execute("SELECT * FROM workers WHERE worker_id = ?", (worker_id,)).fetchone())
+
+    def consume_worker_nonce(self, worker_id: str, nonce: str, ttl_s: int = 90) -> bool:
+        exp_s = _iso_utc(self._now() + timedelta(seconds=max(1, int(ttl_s))))
+        with self._lock:
+            with self._conn:
+                cur = self._conn.execute(
+                    "INSERT OR IGNORE INTO worker_nonces (worker_id, nonce, expires_at) VALUES (?, ?, ?)",
+                    (worker_id, nonce, exp_s),
+                )
+                return cur.rowcount == 1
+
+    def record_heartbeat(
+        self,
+        *,
+        worker_id: str,
+        cuda_available: bool,
+        gpu_name: str | None,
+        vram_total_mb: int | None,
+        checkpoint_hashes: dict[str, str],
+        checkpoints_valid: bool,
+        active_job_id: str | None,
+        active_attempt: int | None,
+        stage: str,
+        lease_s: float = 30.0,
+    ) -> dict[str, Any]:
+        now = self._now()
+        now_s = _iso_utc(now)
+        lease_s_str = _iso_utc(now + timedelta(seconds=float(lease_s)))
+        with self._lock:
+            with self._conn:
+                cur = self._conn.execute(
+                    """
+                    UPDATE workers
+                    SET cuda_available = ?, gpu_name = ?, vram_total_mb = ?, checkpoint_hashes = ?,
+                        checkpoints_valid = ?, last_heartbeat_at = ?, active_job_id = ?
+                    WHERE worker_id = ? AND status = 'active'
+                    """,
+                    (
+                        int(bool(cuda_available)),
+                        gpu_name,
+                        vram_total_mb,
+                        json.dumps(checkpoint_hashes),
+                        int(bool(checkpoints_valid)),
+                        now_s,
+                        active_job_id,
+                        worker_id,
+                    ),
+                )
+                if cur.rowcount == 0:
+                    raise BackendError(403, "worker_not_active", f"Worker '{worker_id}' is not active.")
+                cancel_requested = False
+                if active_job_id and active_attempt is not None:
+                    self._conn.execute(
+                        """
+                        UPDATE jobs
+                        SET status = CASE WHEN status = 'claimed' THEN 'running' ELSE status END,
+                            stage = ?,
+                            lease_expires_at = ?,
+                            heartbeat_at = ?
+                        WHERE simulation_id = ?
+                          AND claimed_by_worker_id = ?
+                          AND attempt = ?
+                          AND status IN ('claimed', 'running', 'uploading')
+                        """,
+                        (stage, lease_s_str, now_s, active_job_id, worker_id, int(active_attempt)),
+                    )
+                    jrow = self._conn.execute("SELECT cancel_requested_at FROM jobs WHERE simulation_id = ?", (active_job_id,)).fetchone()
+                    if jrow is not None and jrow["cancel_requested_at"] is not None:
+                        cancel_requested = True
+                return {"cancel_requested": cancel_requested, "checkpoints_valid": bool(checkpoints_valid)}
+
+    def get_worker_fleet_status(
+        self,
+        *,
+        stale_after_s: float = 20.0,
+        offline_after_s: float = 60.0,
+    ) -> dict[str, Any]:
+        now = self._now()
+        with self._lock:
+            rows = [
+                self._decode_worker(r)
+                for r in self._conn.execute("SELECT * FROM workers WHERE status = 'active' ORDER BY last_heartbeat_at DESC").fetchall()
+            ]
+        return _summarize_fleet([r for r in rows if r is not None], now=now, stale_after_s=stale_after_s, offline_after_s=offline_after_s)
+
+    def enqueue_job(
+        self,
+        *,
+        simulation_id: str,
+        owner_sub: str,
+        idempotency_key: str | None,
+        is_canonical: bool,
+        request_json: dict[str, Any],
+        max_user_active: int = 4,
+        max_global_active: int = 16,
+        max_attempts: int = 2,
+    ) -> tuple[dict[str, Any], bool]:
+        now_s = _iso_utc(self._now())
+        with self._lock:
+            with self._conn:
+                if idempotency_key:
+                    existing = self._decode_job(
+                        self._conn.execute("SELECT * FROM jobs WHERE owner_sub = ? AND idempotency_key = ?", (owner_sub, idempotency_key)).fetchone()
+                    )
+                    if existing is not None:
+                        return existing, False
+                g_cnt = int(
+                    self._conn.execute("SELECT COUNT(*) FROM jobs WHERE status IN ('queued', 'claimed', 'running', 'uploading')").fetchone()[0]
+                )
+                if g_cnt >= int(max_global_active):
+                    raise BackendError(429, "queue_full", f"Global queue limit ({max_global_active}) reached.")
+                u_cnt = int(
+                    self._conn.execute(
+                        "SELECT COUNT(*) FROM jobs WHERE owner_sub = ? AND status IN ('queued', 'claimed', 'running', 'uploading')",
+                        (owner_sub,),
+                    ).fetchone()[0]
+                )
+                if u_cnt >= int(max_user_active):
+                    raise BackendError(429, "user_quota_exceeded", f"Per-user active job quota ({max_user_active}) reached.")
+                self._conn.execute(
+                    """
+                    INSERT INTO jobs (
+                        simulation_id, owner_sub, idempotency_key, status, stage, attempt, max_attempts,
+                        created_at_utc, validation_status, validation_label, scientifically_validated,
+                        is_canonical, request_json
+                    )
+                    VALUES (?, ?, ?, 'queued', 'queued', 0, ?, ?, 'pending', 'Pending Execution Completion', 0, ?, ?)
+                    """,
+                    (simulation_id, owner_sub, idempotency_key, int(max_attempts), now_s, int(bool(is_canonical)), json.dumps(request_json)),
+                )
+                self._audit("user", owner_sub, "job_enqueued", simulation_id, "queued", {"is_canonical": is_canonical})
+                row = self._decode_job(self._conn.execute("SELECT * FROM jobs WHERE simulation_id = ?", (simulation_id,)).fetchone())
+                assert row is not None
+                return row, True
+
+    def claim_next_job(self, worker_id: str, *, lease_s: float = 30.0) -> dict[str, Any] | None:
+        now = self._now()
+        now_s = _iso_utc(now)
+        lease_s_str = _iso_utc(now + timedelta(seconds=float(lease_s)))
+        with self._lock:
+            with self._conn:
+                w = self._conn.execute("SELECT status, checkpoints_valid FROM workers WHERE worker_id = ?", (worker_id,)).fetchone()
+                if w is None or w["status"] != "active":
+                    raise BackendError(403, "worker_not_active", f"Worker '{worker_id}' is not active.")
+                ckpt_ok = bool(w["checkpoints_valid"])
+                candidates = self._conn.execute(
+                    "SELECT * FROM jobs WHERE status = 'queued' AND cancel_requested_at IS NULL AND attempt < max_attempts ORDER BY seq ASC"
+                ).fetchall()
+                chosen: sqlite3.Row | None = None
+                for cand in candidates:
+                    req = json.loads(cand["request_json"])
+                    if req.get("execution_mode") == "pinn_pretrained" and not ckpt_ok:
+                        continue
+                    chosen = cand
+                    break
+                if chosen is None:
+                    return None
+                sid = chosen["simulation_id"]
+                new_attempt = int(chosen["attempt"]) + 1
+                self._conn.execute(
+                    """
+                    UPDATE jobs
+                    SET status = 'claimed', stage = 'claimed', claimed_by_worker_id = ?,
+                        attempt = ?, lease_expires_at = ?, heartbeat_at = ?,
+                        started_at_utc = COALESCE(started_at_utc, ?)
+                    WHERE simulation_id = ? AND status = 'queued'
+                    """,
+                    (worker_id, new_attempt, lease_s_str, now_s, now_s, sid),
+                )
+                self._conn.execute("UPDATE workers SET active_job_id = ? WHERE worker_id = ?", (sid, worker_id))
+                self._audit("worker", worker_id, "job_claimed", sid, "claimed", {"attempt": new_attempt})
+                return self._decode_job(self._conn.execute("SELECT * FROM jobs WHERE simulation_id = ?", (sid,)).fetchone())
+
+    def get_job_for_worker(self, simulation_id: str, worker_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            return self._decode_job(
+                self._conn.execute(
+                    "SELECT * FROM jobs WHERE simulation_id = ? AND claimed_by_worker_id = ?",
+                    (simulation_id, worker_id),
+                ).fetchone()
+            )
+
+    def get_job_for_owner(self, simulation_id: str, owner_sub: str) -> dict[str, Any] | None:
+        with self._lock:
+            return self._decode_job(
+                self._conn.execute("SELECT * FROM jobs WHERE simulation_id = ? AND owner_sub = ?", (simulation_id, owner_sub)).fetchone()
+            )
+
+    def list_jobs_for_owner(self, owner_sub: str, *, limit: int = 25, offset: int = 0) -> tuple[list[dict[str, Any]], int]:
+        with self._lock:
+            total = int(self._conn.execute("SELECT COUNT(*) FROM jobs WHERE owner_sub = ?", (owner_sub,)).fetchone()[0])
+            rows = [
+                self._decode_job(r)
+                for r in self._conn.execute(
+                    "SELECT * FROM jobs WHERE owner_sub = ? ORDER BY seq DESC LIMIT ? OFFSET ?",
+                    (owner_sub, int(limit), int(offset)),
+                ).fetchall()
+            ]
+            return [r for r in rows if r is not None], total
+
+    def request_cancel(self, simulation_id: str, owner_sub: str) -> dict[str, Any]:
+        now_s = _iso_utc(self._now())
+        with self._lock:
+            with self._conn:
+                row = self._decode_job(
+                    self._conn.execute("SELECT * FROM jobs WHERE simulation_id = ? AND owner_sub = ?", (simulation_id, owner_sub)).fetchone()
+                )
+                if row is None:
+                    raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{simulation_id}'.")
+                st = row["status"]
+                if st == "queued":
+                    err_json = json.dumps({"code": "simulation_cancelled", "message": "Simulation cancelled by user request."})
+                    self._conn.execute(
+                        """
+                        UPDATE jobs
+                        SET status = 'cancelled', stage = 'cancelled', cancel_requested_at = ?,
+                            completed_at_utc = ?, validation_status = 'fail',
+                            validation_label = 'Not Validated (Execution Cancelled)',
+                            scientifically_validated = 0, error_json = ?
+                        WHERE simulation_id = ?
+                        """,
+                        (now_s, now_s, err_json, simulation_id),
+                    )
+                elif st in ("claimed", "running", "uploading"):
+                    self._conn.execute(
+                        "UPDATE jobs SET cancel_requested_at = COALESCE(cancel_requested_at, ?) WHERE simulation_id = ?",
+                        (now_s, simulation_id),
+                    )
+                updated = self._decode_job(self._conn.execute("SELECT * FROM jobs WHERE simulation_id = ?", (simulation_id,)).fetchone())
+                assert updated is not None
+                self._audit("user", owner_sub, "cancel_requested", simulation_id, updated["status"], {})
+                return updated
+
+    def mark_uploading(
+        self,
+        *,
+        simulation_id: str,
+        worker_id: str,
+        attempt: int,
+        object_key: str,
+        lease_s: float = 30.0,
+    ) -> dict[str, Any]:
+        now = self._now()
+        now_s = _iso_utc(now)
+        lease_s_str = _iso_utc(now + timedelta(seconds=float(lease_s)))
+        with self._lock:
+            with self._conn:
+                row = self._decode_job(self._conn.execute("SELECT * FROM jobs WHERE simulation_id = ?", (simulation_id,)).fetchone())
+                if row is None:
+                    raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{simulation_id}'.")
+                if row["claimed_by_worker_id"] != worker_id or int(row["attempt"]) != int(attempt) or row["status"] not in ("claimed", "running", "uploading"):
+                    raise BackendError(409, "lease_lost", "Worker no longer holds active lease for upload.")
+                if row["cancel_requested_at"] is not None:
+                    raise BackendError(409, "simulation_cancelled", "Cancellation requested; aborting upload.")
+                self._conn.execute(
+                    """
+                    UPDATE jobs
+                    SET status = 'uploading', stage = 'uploading', lease_expires_at = ?, heartbeat_at = ?, result_object_key = ?
+                    WHERE simulation_id = ?
+                    """,
+                    (lease_s_str, now_s, object_key, simulation_id),
+                )
+                updated = self._decode_job(self._conn.execute("SELECT * FROM jobs WHERE simulation_id = ?", (simulation_id,)).fetchone())
+                assert updated is not None
+                return updated
+
+    def complete_job(
+        self,
+        *,
+        simulation_id: str,
+        worker_id: str,
+        attempt: int,
+        object_key: str,
+        result_sha256: str,
+        result_bytes: int,
+        execution_time_s: float,
+        validation_status: str,
+        validation_label: str,
+        scientifically_validated: bool,
+        metadata_json: dict[str, Any],
+        snapshot_json: dict[str, Any],
+    ) -> dict[str, Any]:
+        now_s = _iso_utc(self._now())
+        with self._lock:
+            with self._conn:
+                row = self._decode_job(self._conn.execute("SELECT * FROM jobs WHERE simulation_id = ?", (simulation_id,)).fetchone())
+                if row is None:
+                    raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{simulation_id}'.")
+                if (
+                    row["status"] == "completed"
+                    and row["claimed_by_worker_id"] == worker_id
+                    and int(row["attempt"]) == int(attempt)
+                    and row["result_object_key"] == object_key
+                    and row["result_sha256"] == result_sha256
+                    and int(row["result_bytes"] or -1) == int(result_bytes)
+                ):
+                    return row
+                if row["claimed_by_worker_id"] != worker_id or int(row["attempt"]) != int(attempt) or row["status"] != "uploading":
+                    raise BackendError(409, "lease_lost", "Worker does not hold active 'uploading' lease.")
+                if row["cancel_requested_at"] is not None:
+                    err_json = json.dumps({"code": "simulation_cancelled", "message": "Simulation cancelled prior to commit."})
+                    self._conn.execute(
+                        """
+                        UPDATE jobs
+                        SET status = 'cancelled', stage = 'cancelled', completed_at_utc = ?,
+                            validation_status = 'fail', validation_label = 'Not Validated (Execution Cancelled)',
+                            scientifically_validated = 0, error_json = ?
+                        WHERE simulation_id = ?
+                        """,
+                        (now_s, err_json, simulation_id),
+                    )
+                    self._conn.execute("UPDATE workers SET active_job_id = NULL WHERE worker_id = ? AND active_job_id = ?", (worker_id, simulation_id))
+                    raise BackendError(409, "simulation_cancelled", "Simulation cancelled before completion commit.")
+                self._conn.execute(
+                    """
+                    UPDATE jobs
+                    SET status = 'completed', stage = 'completed', completed_at_utc = ?,
+                        execution_time_s = ?, validation_status = ?, validation_label = ?,
+                        scientifically_validated = ?, metadata_json = ?, snapshot_json = ?,
+                        result_object_key = ?, result_sha256 = ?, result_bytes = ?, error_json = NULL
+                    WHERE simulation_id = ?
+                    """,
+                    (
+                        now_s,
+                        float(execution_time_s),
+                        validation_status,
+                        validation_label,
+                        int(bool(scientifically_validated)),
+                        json.dumps(metadata_json),
+                        json.dumps(snapshot_json),
+                        object_key,
+                        result_sha256,
+                        int(result_bytes),
+                        simulation_id,
+                    ),
+                )
+                self._conn.execute("UPDATE workers SET active_job_id = NULL WHERE worker_id = ? AND active_job_id = ?", (worker_id, simulation_id))
+                self._audit("worker", worker_id, "job_completed", simulation_id, "completed", {"attempt": attempt, "result_bytes": result_bytes})
+                updated = self._decode_job(self._conn.execute("SELECT * FROM jobs WHERE simulation_id = ?", (simulation_id,)).fetchone())
+                assert updated is not None
+                return updated
+
+    def fail_job(
+        self,
+        *,
+        simulation_id: str,
+        worker_id: str,
+        attempt: int,
+        error_code: str,
+        error_message: str,
+        execution_time_s: float | None,
+        cancelled: bool = False,
+    ) -> dict[str, Any]:
+        now_s = _iso_utc(self._now())
+        with self._lock:
+            with self._conn:
+                row = self._decode_job(self._conn.execute("SELECT * FROM jobs WHERE simulation_id = ?", (simulation_id,)).fetchone())
+                if row is None:
+                    raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{simulation_id}'.")
+                if row["claimed_by_worker_id"] != worker_id or int(row["attempt"]) != int(attempt) or row["status"] not in ("claimed", "running", "uploading"):
+                    raise BackendError(409, "lease_lost", "Worker does not hold active lease to report failure.")
+                is_cancel = bool(cancelled or row["cancel_requested_at"] is not None)
+                status = "cancelled" if is_cancel else "failed"
+                val_label = "Not Validated (Execution Cancelled)" if is_cancel else "Not Validated (Execution Failed)"
+                err_json = json.dumps({"code": "simulation_cancelled" if is_cancel else error_code, "message": error_message})
+                self._conn.execute(
+                    """
+                    UPDATE jobs
+                    SET status = ?, stage = ?, completed_at_utc = ?, execution_time_s = ?,
+                        validation_status = 'fail', validation_label = ?, scientifically_validated = 0,
+                        error_json = ?
+                    WHERE simulation_id = ?
+                    """,
+                    (status, status, now_s, execution_time_s, val_label, err_json, simulation_id),
+                )
+                self._conn.execute("UPDATE workers SET active_job_id = NULL WHERE worker_id = ? AND active_job_id = ?", (worker_id, simulation_id))
+                self._audit("worker", worker_id, "job_failed", simulation_id, status, {"code": error_code})
+                updated = self._decode_job(self._conn.execute("SELECT * FROM jobs WHERE simulation_id = ?", (simulation_id,)).fetchone())
+                assert updated is not None
+                return updated
+
+    def reap_expired(self) -> dict[str, Any]:
+        now = self._now()
+        now_s = _iso_utc(now)
+        requeued = 0
+        failed_lost = 0
+        cancelled = 0
+        orphan_object_keys: list[str] = []
+        with self._lock:
+            with self._conn:
+                all_nonces = self._conn.execute("SELECT worker_id, nonce, expires_at FROM worker_nonces").fetchall()
+                nonces_purged = 0
+                for n in all_nonces:
+                    exp_dt = _parse_iso(n["expires_at"])
+                    if exp_dt is not None and exp_dt < now:
+                        self._conn.execute("DELETE FROM worker_nonces WHERE worker_id = ? AND nonce = ?", (n["worker_id"], n["nonce"]))
+                        nonces_purged += 1
+
+                active_rows = self._conn.execute(
+                    "SELECT * FROM jobs WHERE status IN ('claimed', 'running', 'uploading')"
+                ).fetchall()
+                for row in active_rows:
+                    exp_dt = _parse_iso(row["lease_expires_at"])
+                    if exp_dt is None or exp_dt >= now:
+                        continue
+                    sid = row["simulation_id"]
+                    wid = row["claimed_by_worker_id"]
+                    if row["result_object_key"]:
+                        orphan_object_keys.append(str(row["result_object_key"]))
+                    if row["cancel_requested_at"] is not None:
+                        err_json = json.dumps({"code": "simulation_cancelled", "message": "Simulation cancelled while worker lease expired."})
+                        self._conn.execute(
+                            """
+                            UPDATE jobs
+                            SET status = 'cancelled', stage = 'cancelled', completed_at_utc = ?,
+                                validation_status = 'fail', validation_label = 'Not Validated (Execution Cancelled)',
+                                scientifically_validated = 0, error_json = ?, result_object_key = NULL
+                            WHERE simulation_id = ?
+                            """,
+                            (now_s, err_json, sid),
+                        )
+                        cancelled += 1
+                    elif int(row["attempt"]) < int(row["max_attempts"]):
+                        self._conn.execute(
+                            """
+                            UPDATE jobs
+                            SET status = 'queued', stage = 'queued', claimed_by_worker_id = NULL,
+                                lease_expires_at = NULL, heartbeat_at = NULL, result_object_key = NULL
+                            WHERE simulation_id = ?
+                            """,
+                            (sid,),
+                        )
+                        requeued += 1
+                        self._audit("system", "reaper", "lease_requeued", sid, "queued", {"attempt": row["attempt"]})
+                    else:
+                        err_json = json.dumps({"code": "worker_lost", "message": "GPU worker lease expired (workstation offline or slept)."})
+                        self._conn.execute(
+                            """
+                            UPDATE jobs
+                            SET status = 'failed', stage = 'worker_lost', completed_at_utc = ?,
+                                validation_status = 'fail', validation_label = 'Not Validated (Execution Failed)',
+                                scientifically_validated = 0, error_json = ?, result_object_key = NULL
+                            WHERE simulation_id = ?
+                            """,
+                            (now_s, err_json, sid),
+                        )
+                        failed_lost += 1
+                        self._audit("system", "reaper", "lease_expired", sid, "failed", {"worker_id": wid})
+                    if wid:
+                        self._conn.execute("UPDATE workers SET active_job_id = NULL WHERE worker_id = ? AND active_job_id = ?", (wid, sid))
+        return {
+            "nonces_purged": nonces_purged,
+            "requeued": requeued,
+            "failed_lost": failed_lost,
+            "cancelled": cancelled,
+            "orphan_object_keys": orphan_object_keys,
+        }
+
+    def list_audit_events(self, *, target_id: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
+        with self._lock:
+            if target_id:
+                rows = self._conn.execute("SELECT * FROM audit_log WHERE target_id = ? ORDER BY id DESC LIMIT ?", (target_id, int(limit))).fetchall()
+            else:
+                rows = self._conn.execute("SELECT * FROM audit_log ORDER BY id DESC LIMIT ?", (int(limit),)).fetchall()
+            return [dict(r) for r in rows]

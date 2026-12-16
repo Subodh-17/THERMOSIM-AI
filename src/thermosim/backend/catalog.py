@@ -32,8 +32,9 @@ class _InspectedCase:
 class CanonicalCaseCatalog:
     """Thread-safe registry for canonical cases, checkpoint digests, and evidence caching."""
 
-    def __init__(self, outputs_dir: Path) -> None:
+    def __init__(self, outputs_dir: Path, *, require_weights_on_disk: bool = True) -> None:
         self.outputs_dir = Path(outputs_dir)
+        self.require_weights_on_disk = bool(require_weights_on_disk)
         self._evidence_lock = threading.Lock()
         # Content-addressed cache keyed on ((len, sha256) of metrics, (len, sha256) of eval_manifest)
         self._canonical_metrics_cache: dict[
@@ -136,7 +137,13 @@ class CanonicalCaseCatalog:
         cdir = self.outputs_dir / case_id
         man_p = cdir / "manifest.json"
         pt_p = cdir / "model.pt"
-        if not (man_p.is_file() and pt_p.is_file()):
+        eval_p = cdir / "eval_manifest.json"
+        if not man_p.is_file():
+            return False, None, None, None
+        has_pt = pt_p.is_file()
+        if self.require_weights_on_disk and not has_pt:
+            return False, None, None, None
+        if not has_pt and not eval_p.is_file():
             return False, None, None, None
         try:
             manifest = json.loads(man_p.read_text(encoding="utf-8"))
@@ -146,7 +153,14 @@ class CanonicalCaseCatalog:
             if not isinstance(pinn_cfg, dict):
                 pinn_cfg = {}
             mtype = str(pinn_cfg.get("model_type", "mlp"))
-            sha = hashlib.sha256(pt_p.read_bytes()).hexdigest()
+            if has_pt:
+                sha = hashlib.sha256(pt_p.read_bytes()).hexdigest()
+            else:
+                ev_data = json.loads(eval_p.read_text(encoding="utf-8"))
+                sha_raw = ev_data.get("checkpoint_sha256") if isinstance(ev_data, dict) else None
+                sha = str(sha_raw) if isinstance(sha_raw, str) and sha_raw else None
+                if sha is None:
+                    return False, None, None, None
             return True, mtype, sha, pinn_cfg
         except (OSError, json.JSONDecodeError, ValueError):
             return False, None, None, None

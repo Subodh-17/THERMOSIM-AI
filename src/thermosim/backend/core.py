@@ -893,6 +893,19 @@ class BackendRuntime:
             max_workers=max(1, self.settings.max_workers),
             thread_name_prefix="thermosim-sim",
         )
+        # Isolated bounded request executors keep FastAPI's event loop & /health unblocked under SQLite/I/O load.
+        self.telemetry_executor = ThreadPoolExecutor(
+            max_workers=4,
+            thread_name_prefix="thermosim-telemetry",
+        )
+        self.control_executor = ThreadPoolExecutor(
+            max_workers=8,
+            thread_name_prefix="thermosim-control",
+        )
+        self.data_executor = ThreadPoolExecutor(
+            max_workers=4,
+            thread_name_prefix="thermosim-data",
+        )
 
     def try_acquire_compare(self) -> bool:
         if not self.compare_slots.acquire(blocking=False):
@@ -918,6 +931,9 @@ class BackendRuntime:
     ) -> None:
         timeout = self.settings.shutdown_grace_s if grace_s is None else max(0.0, float(grace_s))
         self.executor.shutdown(wait=False, cancel_futures=True)
+        self.telemetry_executor.shutdown(wait=False, cancel_futures=True)
+        self.control_executor.shutdown(wait=False, cancel_futures=True)
+        self.data_executor.shutdown(wait=False, cancel_futures=True)
         if running_futures:
             concurrent.futures.wait(running_futures, timeout=timeout)
         self.field_cache.clear()

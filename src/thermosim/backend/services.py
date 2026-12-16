@@ -284,6 +284,7 @@ class SimulationManager:
         self._jobs_lock = threading.Lock()
         self._worker_local = threading.local()
         self._jobs: dict[str, _SimulationJob] = {}
+        self._last_queue_counts: tuple[int, int] = (0, 0)
         self._evidence_lock = threading.Lock()
         # Content-addressed cache keyed on ((len, sha256) of metrics, (len, sha256) of eval_manifest)
         self._canonical_metrics_cache: dict[
@@ -447,16 +448,19 @@ class SimulationManager:
         log.info("shutdown_completed duration_s=%.6f", time.perf_counter() - t_sd0)
 
     def health(self) -> HealthResponse:
-        with self._jobs_lock:
-            active = sum(1 for j in self._jobs.values() if j.status == "running")
-            queued = sum(1 for j in self._jobs.values() if j.status == "queued")
+        acquired = self._jobs_lock.acquire(timeout=0.01)
+        if acquired:
+            try:
+                active = sum(1 for j in self._jobs.values() if j.status == "running")
+                queued = sum(1 for j in self._jobs.values() if j.status == "queued")
+                self._last_queue_counts = (active, queued)
+            finally:
+                self._jobs_lock.release()
+        else:
+            active, queued = self._last_queue_counts
         store_state: Literal["ok", "disabled", "error"] = "disabled"
         if self.store is not None:
-            try:
-                self.store.list(limit=1, offset=0)
-                store_state = "ok"
-            except Exception:
-                store_state = "error"
+            store_state = self.store.ping_status()  # type: ignore[assignment]
         return HealthResponse(
             status="ok",
             app_name=self.settings.app_name,
@@ -1613,6 +1617,10 @@ class SimulationManager:
         sol = solve_reference(prob, nx=nx, ny=ny, nt=nt)
         return sol.T, str(sol.metadata["solver"])
 
+    def _get_job_or_none(self, simulation_id: str) -> _SimulationJob | None:
+        with self._jobs_lock:
+            return self._jobs.get(simulation_id)
+
     async def wait_for(
         self,
         simulation_id: str,
@@ -1621,18 +1629,18 @@ class SimulationManager:
         poll_interval_s: float = 0.05,
     ) -> SimulationStatusResponse:
         """Wait asynchronously for a submitted job to reach completion or timeout_s."""
-        with self._jobs_lock:
-            job = self._jobs.get(simulation_id)
+        loop = asyncio.get_running_loop()
+        job = await loop.run_in_executor(self.runtime.control_executor, self._get_job_or_none, simulation_id)
         if job is None:
-            return self.get_status(simulation_id)
+            return await loop.run_in_executor(self.runtime.control_executor, self.get_status, simulation_id)
         wait_bound = self.settings.job_timeout_s if timeout_s is None else max(0.0, float(timeout_s))
-        wait_deadline = asyncio.get_running_loop().time() + wait_bound
+        wait_deadline = loop.time() + wait_bound
         while not job.done_event.is_set():
-            remaining = wait_deadline - asyncio.get_running_loop().time()
+            remaining = wait_deadline - loop.time()
             if remaining <= 0.0:
                 break
             await asyncio.sleep(min(poll_interval_s, remaining))
-        return self.get_status(simulation_id)
+        return await loop.run_in_executor(self.runtime.control_executor, self.get_status, simulation_id)
 
     def _get_job(self, sim_id: str) -> _SimulationJob:
         with self._jobs_lock:
@@ -1960,30 +1968,27 @@ class SimulationManager:
         evict_after = False
         with self._jobs_lock:
             job = self._jobs.get(sim_id)
-            if job is None:
-                if self.store is not None and self.store.get(sim_id) is not None:
-                    return self.get_status(sim_id)
-                raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{sim_id}'.")
-            if job.status in ("queued", "running") and job.abort_reason in (None, "timeout"):
-                job.abort_reason = "cancel"
-            job.cancel_event.set()
-            if job.status == "queued" and job.future is not None and job.future.cancel():
-                self._transition_locked(
-                    job,
-                    status="cancelled",
-                    stage="cancelled",
-                    scientifically_validated=False,
-                    validation_status="fail",
-                    validation_label="Not Validated (Execution Cancelled)",
-                    completed_at_utc=_utc_now_iso(),
-                    error=ErrorDetail(code="simulation_cancelled", message="Cancelled before execution."),
-                )
-                job.done_event.set()
-                evict_after = True
-                log.info(
-                    "job_cancelled job_id=%s stage=cancelled status=cancelled duration_s=0.0 error_code=simulation_cancelled",
-                    job.simulation_id,
-                )
+            if job is not None:
+                if job.status in ("queued", "running") and job.abort_reason in (None, "timeout"):
+                    job.abort_reason = "cancel"
+                job.cancel_event.set()
+                if job.status == "queued" and job.future is not None and job.future.cancel():
+                    self._transition_locked(
+                        job,
+                        status="cancelled",
+                        stage="cancelled",
+                        scientifically_validated=False,
+                        validation_status="fail",
+                        validation_label="Not Validated (Execution Cancelled)",
+                        completed_at_utc=_utc_now_iso(),
+                        error=ErrorDetail(code="simulation_cancelled", message="Cancelled before execution."),
+                    )
+                    job.done_event.set()
+                    evict_after = True
+                    log.info(
+                        "job_cancelled job_id=%s stage=cancelled status=cancelled duration_s=0.0 error_code=simulation_cancelled",
+                        job.simulation_id,
+                    )
         if evict_after:
             self._evict_store()
         return self.get_status(sim_id)

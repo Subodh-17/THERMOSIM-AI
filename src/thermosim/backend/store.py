@@ -100,6 +100,8 @@ class JobStore:
         self._conn = conn
         self._lock_fh = lock_fh
         self._lock = threading.Lock()
+        self._closed = False
+        self._healthy = True
 
     @classmethod
     def open(cls, runs_dir: Path) -> "JobStore":
@@ -161,6 +163,9 @@ class JobStore:
         return cls(root, conn, lock_fh)
 
     def close(self) -> None:
+        self._closed = True
+        self._healthy = False
+
         with self._lock:
             if self._conn is not None:
                 try:
@@ -170,6 +175,27 @@ class JobStore:
             if self._lock_fh is not None:
                 _release_os_lock(self._lock_fh)
                 self._lock_fh = None
+
+    def ping_status(self) -> str:
+        """Non-contending health probe returning 'ok' or 'error' without stalling behind slow SQLite writes."""
+        if self._closed or self._conn is None:
+            return "error"
+        if not self._lock.acquire(blocking=False):
+            return "ok" if (self._healthy and not self._closed) else "error"
+        try:
+            if self._closed or self._conn is None:
+                return "error"
+            self._conn.execute("SELECT 1").fetchone()
+            if self._closed:
+                self._healthy = False
+                return "error"
+            self._healthy = True
+            return "ok"
+        except Exception:
+            self._healthy = False
+            return "error"
+        finally:
+            self._lock.release()
 
     def insert_job(self, record: dict[str, Any]) -> None:
         with self._lock:

@@ -66,6 +66,17 @@ def _sanitize_for_error(raw: str, max_len: int = 64) -> str:
     return cleaned
 
 
+class BackendError(Exception):
+    """Structured API error carrying HTTP status code and JSON error envelope."""
+
+    def __init__(self, status_code: int, code: str, message: str, details: Any | None = None) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+        self.code = code
+        self.message = message
+        self.details = details
+
+
 def is_loopback_host(host: str) -> bool:
     """Validate bind host syntax and return True iff host resolves exclusively to loopback."""
     if not isinstance(host, str) or not host or host != host.strip():

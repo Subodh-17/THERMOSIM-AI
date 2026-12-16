@@ -10,20 +10,32 @@ import type {
   CaseSummaryResponse,
   CompareResponse,
   HealthResponse,
+  HistoryLoadState,
   PollingStatusState,
   RecentRunSummary,
   ReferenceSolverChoice,
+  ResultsAvailabilityStatus,
   SimulationResultsResponse,
   SimulationRunRequest,
   SimulationStatusResponse,
   SystemInfoResponse,
   ThemeMode,
 } from "./types/api";
+import {
+  isTerminalJobStatus,
+  mergeHistoryWithLiveRuns,
+  readStoredActiveSimulationId,
+  readStoredActiveTab,
+  writeStoredActiveSimulationId,
+  writeStoredActiveTab,
+} from "./utils/historyState";
 import { applyTheme, readInitialTheme } from "./utils/theme";
 
 // Bounded exponential backoff: 250ms..4s cap across 11 retries (~31.75s total), spanning >=20s backend restarts.
 const POLL_BACKOFF_SCHEDULE_MS = [250, 500, 1000, 2000, 4000, 4000, 4000, 4000, 4000, 4000, 4000];
 const HEALTH_RECOVERY_INTERVAL_MS = 2500;
+const HISTORY_PAGE_SIZE = 25;
+const ALLOWED_TABS: readonly ActiveTab[] = ["overview", "workspace", "results", "benchmarks"];
 
 const LazyVisualisationSuite = lazy(() => import("./components/VisualisationSuite"));
 const LazyBenchmarkLab = lazy(() => import("./components/BenchmarkLab"));
@@ -47,7 +59,9 @@ function PanelLoadingFallback({ label }: { label: string }) {
 
 export default function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => readInitialTheme());
-  const [activeTab, setActiveTab] = useState<ActiveTab>("overview");
+  const [activeTab, setActiveTab] = useState<ActiveTab>(
+    () => readStoredActiveTab(ALLOWED_TABS) ?? "overview",
+  );
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [systemInfo, setSystemInfo] = useState<SystemInfoResponse | null>(null);
   const [cases, setCases] = useState<CaseSummaryResponse[]>([]);
@@ -56,6 +70,11 @@ export default function App() {
   const [isLoadingCaseDetail, setIsLoadingCaseDetail] = useState(false);
 
   const [recentRuns, setRecentRuns] = useState<RecentRunSummary[]>([]);
+  const [historyTotal, setHistoryTotal] = useState<number>(0);
+  const [historyOffset, setHistoryOffset] = useState<number>(0);
+  const [historyHasMore, setHistoryHasMore] = useState<boolean>(false);
+  const [historyStore, setHistoryStore] = useState<"ok" | "disabled" | null>(null);
+  const [historyState, setHistoryState] = useState<HistoryLoadState>({ phase: "loading" });
   const [activeJob, setActiveJob] = useState<SimulationStatusResponse | null>(null);
   const [results, setResults] = useState<SimulationResultsResponse | null>(null);
   const [comparison, setComparison] = useState<CompareResponse | null>(null);
@@ -75,6 +94,17 @@ export default function App() {
   pollingStateRef.current = pollingState;
   const resumePollRef = useRef<((simId: string) => void) | null>(null);
 
+  const activeTabRef = useRef<ActiveTab>(activeTab);
+  activeTabRef.current = activeTab;
+  const recentRunsRef = useRef<RecentRunSummary[]>([]);
+  recentRunsRef.current = recentRuns;
+  const historyOffsetRef = useRef<number>(0);
+  const historyGenRef = useRef<number>(0);
+  const historyAbortRef = useRef<AbortController | null>(null);
+  const restoredSessionRef = useRef<boolean>(false);
+  const sessionSubmittedIdsRef = useRef<Set<string>>(new Set());
+  const knownUnretrievableRef = useRef<Map<string, Extract<ResultsAvailabilityStatus, "corrupt" | "expired">>>(new Map());
+
   const activeResultSimIdRef = useRef<string | null>(null);
   const bootstrapGenRef = useRef<number>(0);
   const loadGenRef = useRef<number>(0);
@@ -87,6 +117,10 @@ export default function App() {
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
+
+  useEffect(() => {
+    writeStoredActiveTab(activeTab);
+  }, [activeTab]);
 
   const toggleTheme = () => {
     setTheme((prev) => (prev === "dark" ? "light" : "dark"));
@@ -124,9 +158,175 @@ export default function App() {
     setPollingState(nextState);
   }, []);
 
+  const refreshHistory = useCallback(
+    async (opts?: { offset?: number; showLoading?: boolean }) => {
+      const targetOffset = Math.max(0, opts?.offset ?? historyOffsetRef.current);
+      historyOffsetRef.current = targetOffset;
+      const myHistoryGen = ++historyGenRef.current;
+      if (historyAbortRef.current) {
+        historyAbortRef.current.abort();
+      }
+      const controller = new AbortController();
+      historyAbortRef.current = controller;
+      if (opts?.showLoading || recentRunsRef.current.length === 0) {
+        setHistoryState({ phase: "loading" });
+      }
+      try {
+        const resp = await apiClient.listSimulations({
+          limit: HISTORY_PAGE_SIZE,
+          offset: targetOffset,
+          signal: controller.signal,
+        });
+        if (historyGenRef.current !== myHistoryGen) {
+          return;
+        }
+        // Any ID returned by backend history is confirmed server-persisted; stop holding it in session fallback.
+        for (const item of resp.items) {
+          sessionSubmittedIdsRef.current.delete(item.simulation_id);
+        }
+        setRecentRuns((prev) =>
+          mergeHistoryWithLiveRuns({
+            serverItems: resp.items,
+            currentRuns: prev,
+            offset: resp.offset,
+            preserveSessionIds: sessionSubmittedIdsRef.current,
+            knownUnretrievable: knownUnretrievableRef.current,
+          }),
+        );
+        setHistoryTotal(resp.total);
+        setHistoryOffset(resp.offset);
+        historyOffsetRef.current = resp.offset;
+        setHistoryHasMore(resp.has_more);
+        setHistoryStore(resp.store);
+        setHistoryState({ phase: "ready" });
+      } catch (err) {
+        if (err instanceof ApiClientError && err.code === "request_aborted") {
+          return;
+        }
+        if (historyGenRef.current !== myHistoryGen) {
+          return;
+        }
+        const msg = err instanceof Error ? err.message : "Failed to load simulation history.";
+        if (err instanceof ApiClientError && err.code === "network_unreachable") {
+          setHistoryState({ phase: "reconnecting", message: msg });
+        } else if (err instanceof ApiClientError && err.status >= 500) {
+          setHistoryState({ phase: "unavailable", message: msg });
+        } else {
+          setHistoryState({ phase: "error", message: msg });
+        }
+      }
+    },
+    [],
+  );
+
+  const loadSimulationOutput = useCallback(
+    async (simId: string, opts?: { autoDownsample?: boolean; switchTab?: boolean; silentOnUnavailable?: boolean }) => {
+      const myLoadGen = ++loadGenRef.current;
+      activeLoadIdRef.current = simId;
+      if (resultsAbortRef.current) {
+        resultsAbortRef.current.abort();
+      }
+      const controller = new AbortController();
+      resultsAbortRef.current = controller;
+      invalidateComparison();
+      try {
+        const res = await apiClient.getSimulationResults(simId, {
+          autoDownsample: opts?.autoDownsample ?? true,
+          signal: controller.signal,
+        });
+        if (
+          loadGenRef.current !== myLoadGen ||
+          activeLoadIdRef.current !== simId ||
+          res.simulation_id !== simId
+        ) {
+          return;
+        }
+        activeResultSimIdRef.current = res.simulation_id;
+        writeStoredActiveSimulationId(res.simulation_id);
+        invalidateComparison();
+        setResults(res);
+        if (opts?.switchTab !== false) {
+          setActiveTab("results");
+        }
+        const metaStatus = res.metadata.validation_assessment?.overall_status ?? "insufficient_evidence";
+        const metaLabel = res.metadata.validation_assessment?.overall_label ?? res.metadata.validation_disclaimer;
+        setRecentRuns((prev) =>
+          prev.map((r) =>
+            r.simulation_id === simId
+              ? {
+                  ...r,
+                  status: "completed",
+                  status_unavailable: false,
+                  results_available: true,
+                  results_status: "available",
+                  scientifically_validated: res.metadata.scientifically_validated,
+                  validation_status: metaStatus,
+                  validation_label: metaLabel,
+                  model_type: res.metadata.model_type,
+                  compute_device: res.metadata.compute_device,
+                  execution_time_s: res.execution_timing.total_elapsed_s,
+                  inference_or_solve_elapsed_s: res.execution_timing.inference_or_solve_elapsed_s,
+                  model_load_elapsed_s: res.execution_timing.model_load_elapsed_s,
+                  energy_audit_elapsed_s: res.execution_timing.energy_audit_elapsed_s,
+                }
+              : r,
+          ),
+        );
+      } catch (err) {
+        if (err instanceof ApiClientError && err.code === "request_aborted") {
+          return;
+        }
+        if (loadGenRef.current !== myLoadGen || activeLoadIdRef.current !== simId) {
+          return;
+        }
+        if (
+          err instanceof ApiClientError &&
+          (err.status === 410 || err.status === 409 || err.status === 404)
+        ) {
+          const nextResStatus =
+            err.status === 410 || err.code === "simulation_results_expired"
+              ? "expired"
+              : err.status === 404
+                ? "unavailable"
+                : "corrupt";
+          if (nextResStatus === "expired" || nextResStatus === "corrupt") {
+            knownUnretrievableRef.current.set(simId, nextResStatus);
+          }
+          setRecentRuns((prev) =>
+            prev.map((r) =>
+              r.simulation_id === simId
+                ? {
+                    ...r,
+                    results_available: false,
+                    results_status: nextResStatus,
+                  }
+                : r,
+            ),
+          );
+          writeStoredActiveSimulationId(null);
+          if ((err.status === 404 || opts?.silentOnUnavailable) && activeTabRef.current === "results" && !activeResultSimIdRef.current) {
+            setActiveTab("overview");
+          }
+          if (err.status !== 409) {
+            void refreshHistory();
+          }
+          if (opts?.silentOnUnavailable) {
+            return;
+          }
+        }
+        setBannerError(err instanceof Error ? err.message : "Failed to load simulation results.");
+      }
+    },
+    [invalidateComparison, refreshHistory],
+  );
+
   const loadBootstrap = useCallback(
     async (clearBanner = true) => {
       const myBootGen = ++bootstrapGenRef.current;
+      void refreshHistory({
+        offset: historyOffsetRef.current,
+        showLoading: recentRunsRef.current.length === 0,
+      });
       try {
         const [h, sys, caseList] = await Promise.all([
           apiClient.getHealth(),
@@ -143,6 +343,51 @@ export default function App() {
         }
         if (pollingStateRef.current.phase === "unavailable" && pollingStateRef.current.canResume) {
           resumePollRef.current?.(pollingStateRef.current.simulationId);
+        } else if (!restoredSessionRef.current) {
+          restoredSessionRef.current = true;
+          const savedSimId = readStoredActiveSimulationId();
+          if (savedSimId && !activeLoadIdRef.current && !activePollIdRef.current) {
+            void (async () => {
+              try {
+                const st = await apiClient.getSimulationStatus(savedSimId);
+                if (
+                  bootstrapGenRef.current !== myBootGen ||
+                  activePollIdRef.current ||
+                  activeLoadIdRef.current
+                ) {
+                  return;
+                }
+                setActiveJob(st);
+                if (!isTerminalJobStatus(st.status)) {
+                  resumePollRef.current?.(savedSimId);
+                } else if (st.status === "completed") {
+                  await loadSimulationOutput(savedSimId, {
+                    switchTab: activeTabRef.current === "results",
+                    silentOnUnavailable: true,
+                  });
+                } else {
+                  writeStoredActiveSimulationId(null);
+                  if (activeTabRef.current === "results") {
+                    setActiveTab("overview");
+                  }
+                }
+              } catch {
+                if (
+                  bootstrapGenRef.current !== myBootGen ||
+                  activePollIdRef.current ||
+                  activeLoadIdRef.current
+                ) {
+                  return;
+                }
+                writeStoredActiveSimulationId(null);
+                if (activeTabRef.current === "results" && !activeResultSimIdRef.current) {
+                  setActiveTab("overview");
+                }
+              }
+            })();
+          } else if (activeTabRef.current === "results" && !activeResultSimIdRef.current) {
+            setActiveTab("overview");
+          }
         }
       } catch (err) {
         if (bootstrapGenRef.current !== myBootGen) return;
@@ -152,9 +397,14 @@ export default function App() {
         setCaseDetail(null);
         setConnectionError(msg);
         setBannerError(msg);
+        setHistoryState((prev) =>
+          prev.phase === "loading" || prev.phase === "ready" || prev.phase === "reconnecting"
+            ? { phase: "reconnecting", message: msg }
+            : prev,
+        );
       }
     },
-    [],
+    [refreshHistory, loadSimulationOutput],
   );
 
   useEffect(() => {
@@ -163,6 +413,7 @@ export default function App() {
       stopPolling();
       invalidateComparison();
       resultsAbortRef.current?.abort();
+      historyAbortRef.current?.abort();
     };
   }, [loadBootstrap, stopPolling, invalidateComparison]);
 
@@ -198,67 +449,6 @@ export default function App() {
     };
   }, [selectedCaseId]);
 
-  const loadSimulationOutput = useCallback(
-    async (simId: string, opts?: { autoDownsample?: boolean }) => {
-      const myLoadGen = ++loadGenRef.current;
-      activeLoadIdRef.current = simId;
-      if (resultsAbortRef.current) {
-        resultsAbortRef.current.abort();
-      }
-      const controller = new AbortController();
-      resultsAbortRef.current = controller;
-      invalidateComparison();
-      try {
-        const res = await apiClient.getSimulationResults(simId, {
-          autoDownsample: opts?.autoDownsample ?? true,
-          signal: controller.signal,
-        });
-        if (
-          loadGenRef.current !== myLoadGen ||
-          activeLoadIdRef.current !== simId ||
-          res.simulation_id !== simId
-        ) {
-          return;
-        }
-        activeResultSimIdRef.current = res.simulation_id;
-        invalidateComparison();
-        setResults(res);
-        setActiveTab("results");
-        const metaStatus = res.metadata.validation_assessment?.overall_status ?? "insufficient_evidence";
-        const metaLabel = res.metadata.validation_assessment?.overall_label ?? res.metadata.validation_disclaimer;
-        setRecentRuns((prev) =>
-          prev.map((r) =>
-            r.simulation_id === simId
-              ? {
-                  ...r,
-                  status: "completed",
-                  status_unavailable: false,
-                  scientifically_validated: res.metadata.scientifically_validated,
-                  validation_status: metaStatus,
-                  validation_label: metaLabel,
-                  model_type: res.metadata.model_type,
-                  compute_device: res.metadata.compute_device,
-                  execution_time_s: res.execution_timing.total_elapsed_s,
-                  inference_or_solve_elapsed_s: res.execution_timing.inference_or_solve_elapsed_s,
-                  model_load_elapsed_s: res.execution_timing.model_load_elapsed_s,
-                  energy_audit_elapsed_s: res.execution_timing.energy_audit_elapsed_s,
-                }
-              : r,
-          ),
-        );
-      } catch (err) {
-        if (err instanceof ApiClientError && err.code === "request_aborted") {
-          return;
-        }
-        if (loadGenRef.current !== myLoadGen || activeLoadIdRef.current !== simId) {
-          return;
-        }
-        setBannerError(err instanceof Error ? err.message : "Failed to load simulation results.");
-      }
-    },
-    [invalidateComparison],
-  );
-
   const pollJobStatus = useCallback(
     (simId: string) => {
       stopPolling({ phase: "polling", simulationId: simId });
@@ -283,6 +473,7 @@ export default function App() {
             if (pollGenRef.current !== probeGen) return;
             setHealth(h);
             setConnectionError(null);
+            void refreshHistory({ offset: historyOffsetRef.current });
             pollJobStatus(simId);
           } catch {
             if (pollGenRef.current !== probeGen) return;
@@ -411,7 +602,7 @@ export default function App() {
       };
       pollTimerRef.current = window.setTimeout(tick, 120);
     },
-    [stopPolling, loadSimulationOutput, loadBootstrap],
+    [stopPolling, loadSimulationOutput, loadBootstrap, refreshHistory],
   );
   resumePollRef.current = pollJobStatus;
 
@@ -423,31 +614,44 @@ export default function App() {
     try {
       const st = await apiClient.runSimulation(payload);
       setActiveJob(st);
-      setRecentRuns((prev) => [
-        {
-          simulation_id: st.simulation_id,
-          case_id: payload.case_id ?? "custom-problem",
-          execution_mode: payload.execution_mode,
-          parallel_backend: payload.parallel_backend,
-          status: st.status,
-          is_canonical: st.is_canonical,
-          scientifically_validated: st.scientifically_validated,
-          validation_status: st.validation_status,
-          validation_label: st.validation_label,
-          model_type: null,
-          compute_device: payload.device,
-          execution_time_s: st.execution_time_s,
-          nx: payload.nx ?? undefined,
-          ny: payload.ny ?? null,
-          nt: payload.nt,
-          created_at_utc: st.created_at_utc,
-        },
-        ...prev.slice(0, 14),
-      ]);
+      writeStoredActiveSimulationId(st.simulation_id);
+      sessionSubmittedIdsRef.current.add(st.simulation_id);
+      if (historyOffsetRef.current === 0) {
+        setRecentRuns((prev) => [
+          {
+            simulation_id: st.simulation_id,
+            case_id: payload.case_id ?? "custom-problem",
+            execution_mode: payload.execution_mode,
+            parallel_backend: payload.parallel_backend,
+            status: st.status,
+            stage: st.stage,
+            is_interrupted: false,
+            is_canonical: st.is_canonical,
+            scientifically_validated: st.scientifically_validated,
+            validation_status: st.validation_status,
+            validation_label: st.validation_label,
+            model_type:
+              payload.execution_mode === "pinn_train"
+                ? (payload.training_options?.model_type ?? null)
+                : null,
+            compute_device: payload.device,
+            execution_time_s: st.execution_time_s,
+            nx: payload.nx ?? undefined,
+            ny: payload.ny ?? null,
+            nt: payload.nt,
+            created_at_utc: st.created_at_utc,
+            results_available: st.status === "completed",
+            results_status: st.status === "completed" ? "available" : "pending",
+          },
+          ...prev.filter((r) => r.simulation_id !== st.simulation_id),
+        ]);
+      }
       if (st.status === "completed") {
         await loadSimulationOutput(st.simulation_id);
+        void refreshHistory({ offset: 0 });
       } else {
         pollJobStatus(st.simulation_id);
+        void refreshHistory({ offset: 0 });
       }
     } catch (err) {
       if (err instanceof ApiClientError) {
@@ -686,11 +890,30 @@ export default function App() {
               systemInfo={systemInfo}
               cases={cases}
               recentRuns={recentRuns}
+              historyTotal={historyTotal}
+              historyLimit={HISTORY_PAGE_SIZE}
+              historyOffset={historyOffset}
+              historyHasMore={historyHasMore}
+              historyState={historyState}
+              historyStore={historyStore}
+              onPageChange={(nextOffset) => void refreshHistory({ offset: nextOffset, showLoading: true })}
+              onRetryHistory={() => void refreshHistory({ offset: historyOffset, showLoading: true })}
               onOpenCase={(caseId) => {
                 setSelectedCaseId(caseId);
                 setActiveTab("workspace");
               }}
-              onInspectSimulation={(simId) => void loadSimulationOutput(simId)}
+              onInspectSimulation={(simId) => {
+                writeStoredActiveSimulationId(simId);
+                void apiClient
+                  .getSimulationStatus(simId)
+                  .then((st) => {
+                    if (activeLoadIdRef.current === simId) {
+                      setActiveJob(st);
+                    }
+                  })
+                  .catch(() => {});
+                void loadSimulationOutput(simId);
+              }}
               onGoToWorkspace={() => setActiveTab("workspace")}
               onGoToBenchmarks={() => setActiveTab("benchmarks")}
             />

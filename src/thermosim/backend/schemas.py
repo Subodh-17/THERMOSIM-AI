@@ -329,6 +329,42 @@ class SimulationStatusResponse(BaseModel):
     validation_label: str = "Pending Execution Completion"
 
 
+class SimulationHistoryItem(BaseModel):
+    simulation_id: str
+    case_id: str
+    execution_mode: str
+    parallel_backend: str = "auto"
+    status: Literal["queued", "running", "completed", "failed", "cancelled"]
+    stage: str
+    is_interrupted: bool = False
+    is_canonical: bool
+    scientifically_validated: bool = False
+    validation_status: Literal["pending", "pass", "pass_with_limitations", "fail", "insufficient_evidence", "reference_only", "unvalidated"] = "pending"
+    validation_label: str = "Pending Execution Completion"
+    model_type: str | None = None
+    compute_device: str = "cpu"
+    nx: int | None = None
+    ny: int | None = None
+    nt: int | None = None
+    execution_time_s: float | None = None
+    created_at_utc: str
+    started_at_utc: str | None = None
+    completed_at_utc: str | None = None
+    error: ErrorDetail | None = None
+    results_available: bool = False
+    results_status: Literal["available", "expired", "corrupt", "pending", "unavailable"] = "pending"
+
+
+class SimulationListResponse(BaseModel):
+    items: list[SimulationHistoryItem]
+    total: int = Field(ge=0)
+    limit: int = Field(ge=1, le=100)
+    offset: int = Field(ge=0)
+    has_more: bool
+    store: Literal["ok", "disabled"]
+    recovered_interrupted_jobs: int = Field(default=0, ge=0)
+
+
 class CoordinatesPayload(BaseModel):
     x: list[float]
     y: list[float] | None

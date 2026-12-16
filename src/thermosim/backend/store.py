@@ -349,6 +349,54 @@ class JobStore:
             ).fetchall()
         return [dict(r) for r in rows], total
 
+    def list_summaries(self, *, limit: int = 25, offset: int = 0) -> tuple[list[dict[str, Any]], int]:
+        """Return lightweight ordered job summaries without loading snapshot payloads or .npz arrays."""
+        safe_limit = max(0, int(limit))
+        safe_offset = max(0, int(offset))
+        with self._lock:
+            total = int(self._conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0])
+            rows = self._conn.execute(
+                """
+                SELECT seq, simulation_id, status, stage, created_at_utc, started_at_utc,
+                       completed_at_utc, execution_time_s, error_json, validation_status,
+                       validation_label, scientifically_validated, is_canonical,
+                       request_json, metadata_json, result_path, result_sha256,
+                       result_bytes, results_expired
+                FROM jobs
+                ORDER BY seq DESC
+                LIMIT ? OFFSET ?
+                """,
+                (safe_limit, safe_offset),
+            ).fetchall()
+        summaries: list[dict[str, Any]] = []
+        base_dir = self.runs_dir.resolve()
+        for row in rows:
+            item = dict(row)
+            rel_path = item.pop("result_path", None)
+            res_sha = item.pop("result_sha256", None)
+            res_bytes = item.pop("result_bytes", None)
+            valid_file = False
+            if (
+                not bool(item.get("results_expired"))
+                and isinstance(rel_path, str)
+                and rel_path
+                and isinstance(res_sha, str)
+                and res_sha
+            ):
+                try:
+                    expected_bytes = int(res_bytes) if res_bytes is not None else None
+                    if expected_bytes is None or expected_bytes > 0:
+                        candidate = (self.runs_dir / rel_path).resolve()
+                        candidate.relative_to(base_dir)
+                        if candidate.is_file():
+                            st_size = candidate.stat().st_size
+                            valid_file = st_size > 0 and (expected_bytes is None or st_size == expected_bytes)
+                except (OSError, TypeError, ValueError):
+                    valid_file = False
+            item["result_file_valid"] = valid_file
+            summaries.append(item)
+        return summaries, total
+
     def recover(self) -> dict[str, int]:
         err_payload = json.dumps(
             {

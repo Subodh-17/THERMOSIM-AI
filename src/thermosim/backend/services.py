@@ -71,6 +71,8 @@ from .schemas import (
     PredictionProvenancePayload,
     ReferenceComparisonMetrics,
     ResourceLimitsInfo,
+    SimulationHistoryItem,
+    SimulationListResponse,
     SimulationMetadataResponse,
     SimulationResultsResponse,
     SimulationRunRequest,
@@ -122,6 +124,14 @@ class _SimulationJob:
     simulation_id: str
     created_at_utc: str
     is_canonical: bool
+    case_id: str = "custom-problem"
+    execution_mode: str = "pinn_pretrained"
+    parallel_backend: str = "auto"
+    compute_device: str = "cpu"
+    model_type: str | None = None
+    nx: int | None = None
+    ny: int | None = None
+    nt: int | None = None
     scientifically_validated: bool = False
     validation_status: str = "pending"
     validation_label: str = "Pending Execution Completion"
@@ -804,10 +814,23 @@ class SimulationManager:
     def submit_simulation(self, req: SimulationRunRequest) -> SimulationStatusResponse:
         resolved = self._resolve_problem_and_validate(req)
         sim_id = uuid.uuid4().hex[:16]
+        init_model_type = (
+            req.training_options.model_type
+            if resolved.exec_mode == "pinn_train" and req.training_options is not None
+            else None
+        )
         job = _SimulationJob(
             simulation_id=sim_id,
             created_at_utc=_utc_now_iso(),
             is_canonical=resolved.is_canonical,
+            case_id=resolved.problem.case_id or "custom-problem",
+            execution_mode=resolved.exec_mode,
+            parallel_backend=req.parallel_backend,
+            compute_device=resolved.target_device,
+            model_type=init_model_type,
+            nx=resolved.nx,
+            ny=resolved.ny,
+            nt=resolved.nt,
             scientifically_validated=False,
             validation_status="pending",
             validation_label="Pending Execution Completion",
@@ -1258,6 +1281,7 @@ class SimulationManager:
                         _store_only=store_only_commit,
                         problem=prob,
                         metadata=meta,
+                        model_type=model_type,
                         scientifically_validated=validated_flag,
                         validation_status=assessment.overall_status,
                         validation_label=assessment.overall_label,
@@ -1516,6 +1540,37 @@ class SimulationManager:
             raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{sim_id}'.")
         return job
 
+    _ALLOWED_HISTORY_VALIDATION = frozenset(
+        {
+            "pending",
+            "pass",
+            "pass_with_limitations",
+            "fail",
+            "insufficient_evidence",
+            "reference_only",
+            "unvalidated",
+        }
+    )
+
+    @classmethod
+    def _derive_read_time_validation(
+        cls,
+        *,
+        status: str,
+        scientifically_validated: bool,
+        validation_status: str,
+        validation_label: str,
+    ) -> tuple[bool, str, str]:
+        # Read-time lifecycle derivation (B5): incomplete/failed/cancelled jobs are NEVER validated
+        if status in ("queued", "running"):
+            return False, "pending", "Pending Execution Completion"
+        if status == "cancelled":
+            return False, "fail", "Not Validated (Execution Cancelled)"
+        if status == "failed":
+            return False, "fail", "Not Validated (Execution Failed)"
+        safe_status = validation_status if validation_status in cls._ALLOWED_HISTORY_VALIDATION else "insufficient_evidence"
+        return bool(scientifically_validated), safe_status, validation_label
+
     def _status_from_fields(
         self,
         *,
@@ -1532,23 +1587,12 @@ class SimulationManager:
         validation_status: str,
         validation_label: str,
     ) -> SimulationStatusResponse:
-        # Read-time lifecycle derivation (B5): incomplete/failed jobs are NEVER validated
-        if status in ("queued", "running"):
-            sci_val = False
-            val_status = "pending"
-            val_label = "Pending Execution Completion"
-        elif status == "cancelled":
-            sci_val = False
-            val_status = "fail"
-            val_label = "Not Validated (Execution Cancelled)"
-        elif status == "failed":
-            sci_val = False
-            val_status = "fail"
-            val_label = "Not Validated (Execution Failed)"
-        else:
-            sci_val = bool(scientifically_validated)
-            val_status = validation_status
-            val_label = validation_label
+        sci_val, val_status, val_label = self._derive_read_time_validation(
+            status=status,
+            scientifically_validated=scientifically_validated,
+            validation_status=validation_status,
+            validation_label=validation_label,
+        )
         return SimulationStatusResponse(
             simulation_id=simulation_id,
             status=status,  # type: ignore[arg-type]
@@ -1601,6 +1645,211 @@ class SimulationManager:
                     validation_label=row["validation_label"],
                 )
         raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{sim_id}'.")
+
+    @staticmethod
+    def _sanitize_history_error(err: ErrorDetail | None) -> ErrorDetail | None:
+        if err is None:
+            return None
+        return ErrorDetail(code=err.code, message=err.message, details=None)
+
+    @staticmethod
+    def _parse_json_object(raw: str | None) -> tuple[dict[str, Any], bool]:
+        if raw is None:
+            return {}, False
+        try:
+            parsed = json.loads(raw)
+        except (ValueError, TypeError):
+            return {}, True
+        if not isinstance(parsed, dict):
+            return {}, True
+        return parsed, False
+
+    @staticmethod
+    def _safe_optional_int(val: Any) -> tuple[int | None, bool]:
+        if val is None or isinstance(val, bool):
+            return (None, isinstance(val, bool))
+        try:
+            return int(val), False
+        except (ValueError, TypeError):
+            return None, True
+
+    def _history_item_from_store_row(self, row: dict[str, Any]) -> SimulationHistoryItem:
+        status = str(row.get("status") or "failed")
+        if status not in ("queued", "running", "completed", "failed", "cancelled"):
+            status = "failed"
+        stage = str(row.get("stage") or "unknown")
+
+        req_dict, req_corrupt = self._parse_json_object(row.get("request_json"))
+        meta_raw = row.get("metadata_json")
+        meta_dict, meta_corrupt = self._parse_json_object(meta_raw) if meta_raw is not None else ({}, False)
+        row_corrupt = req_corrupt or meta_corrupt
+
+        err_obj: ErrorDetail | None = None
+        err_raw = row.get("error_json")
+        if err_raw is not None:
+            try:
+                parsed_err = ErrorDetail.model_validate_json(err_raw)
+                err_obj = self._sanitize_history_error(parsed_err)
+            except Exception:
+                row_corrupt = True
+                err_obj = ErrorDetail(
+                    code="corrupt_record",
+                    message="Recorded job metadata is incomplete or unreadable.",
+                    details=None,
+                )
+
+        is_interrupted = stage == "interrupted" or (err_obj is not None and err_obj.code == "job_interrupted")
+        sci_val, val_status, val_label = self._derive_read_time_validation(
+            status=status,
+            scientifically_validated=bool(row.get("scientifically_validated", False)),
+            validation_status=str(row.get("validation_status") or "insufficient_evidence"),
+            validation_label=str(row.get("validation_label") or "Status Unavailable"),
+        )
+
+        res_dict = meta_dict.get("resolution") if isinstance(meta_dict.get("resolution"), dict) else {}
+        nx_val, nx_bad = self._safe_optional_int(res_dict.get("nx") if res_dict.get("nx") is not None else req_dict.get("nx"))
+        ny_val, ny_bad = self._safe_optional_int(res_dict.get("ny") if "ny" in res_dict else req_dict.get("ny"))
+        nt_val, nt_bad = self._safe_optional_int(res_dict.get("nt") if res_dict.get("nt") is not None else req_dict.get("nt"))
+        if nx_bad or ny_bad or nt_bad:
+            row_corrupt = True
+
+        topts = req_dict.get("training_options") if isinstance(req_dict.get("training_options"), dict) else {}
+        exec_mode = str(meta_dict.get("execution_mode") or req_dict.get("execution_mode") or "unknown")
+        model_type = meta_dict.get("model_type")
+        if model_type is None and exec_mode == "pinn_train":
+            model_type = topts.get("model_type")
+
+        case_id = meta_dict.get("case_id")
+        if case_id is None:
+            case_id = req_dict.get("case_id")
+        case_label = str(case_id) if case_id else "custom-problem"
+
+        expired = bool(row.get("results_expired", False))
+        if status in ("queued", "running"):
+            results_available = False
+            results_status: Literal["available", "expired", "corrupt", "pending", "unavailable"] = "pending"
+        elif status in ("failed", "cancelled"):
+            results_available = False
+            results_status = "unavailable"
+        elif expired:
+            results_available = False
+            results_status = "expired"
+        elif row_corrupt or meta_raw is None or not bool(row.get("result_file_valid", False)):
+            results_available = False
+            results_status = "corrupt"
+            if err_obj is None:
+                err_obj = ErrorDetail(
+                    code="simulation_results_corrupt",
+                    message="Persisted simulation output files are missing or unreadable.",
+                    details=None,
+                )
+        else:
+            results_available = True
+            results_status = "available"
+
+        return SimulationHistoryItem(
+            simulation_id=str(row["simulation_id"]),
+            case_id=case_label,
+            execution_mode=exec_mode,
+            parallel_backend=str(req_dict.get("parallel_backend") or "auto"),
+            status=status,  # type: ignore[arg-type]
+            stage=stage,
+            is_interrupted=is_interrupted,
+            is_canonical=bool(row.get("is_canonical", False)),
+            scientifically_validated=sci_val,
+            validation_status=val_status,  # type: ignore[arg-type]
+            validation_label=val_label,
+            model_type=str(model_type) if model_type is not None else None,
+            compute_device=str(meta_dict.get("compute_device") or req_dict.get("device") or "cpu"),
+            nx=nx_val,
+            ny=ny_val,
+            nt=nt_val,
+            execution_time_s=row.get("execution_time_s"),
+            created_at_utc=str(row.get("created_at_utc") or ""),
+            started_at_utc=row.get("started_at_utc"),
+            completed_at_utc=row.get("completed_at_utc"),
+            error=err_obj,
+            results_available=results_available,
+            results_status=results_status,
+        )
+
+    def _history_item_from_job(self, job: _SimulationJob) -> SimulationHistoryItem:
+        sci_val, val_status, val_label = self._derive_read_time_validation(
+            status=job.status,
+            scientifically_validated=job.scientifically_validated,
+            validation_status=job.validation_status,
+            validation_label=job.validation_label,
+        )
+        err_obj = self._sanitize_history_error(job.error)
+        is_interrupted = job.stage == "interrupted" or (err_obj is not None and err_obj.code == "job_interrupted")
+        if job.status in ("queued", "running"):
+            results_available = False
+            results_status: Literal["available", "expired", "corrupt", "pending", "unavailable"] = "pending"
+        elif job.status == "completed":
+            if job.T_field is not None and job.metadata is not None:
+                results_available = True
+                results_status = "available"
+            else:
+                results_available = False
+                results_status = "unavailable"
+        else:
+            results_available = False
+            results_status = "unavailable"
+        return SimulationHistoryItem(
+            simulation_id=job.simulation_id,
+            case_id=job.case_id or "custom-problem",
+            execution_mode=job.execution_mode,
+            parallel_backend=job.parallel_backend,
+            status=job.status,  # type: ignore[arg-type]
+            stage=job.stage,
+            is_interrupted=is_interrupted,
+            is_canonical=job.is_canonical,
+            scientifically_validated=sci_val,
+            validation_status=val_status,  # type: ignore[arg-type]
+            validation_label=val_label,
+            model_type=job.metadata.model_type if job.metadata is not None else job.model_type,
+            compute_device=job.metadata.compute_device if job.metadata is not None else job.compute_device,
+            nx=job.nx,
+            ny=job.ny,
+            nt=job.nt,
+            execution_time_s=job.execution_time_s,
+            created_at_utc=job.created_at_utc,
+            started_at_utc=job.started_at_utc,
+            completed_at_utc=job.completed_at_utc,
+            error=err_obj,
+            results_available=results_available,
+            results_status=results_status,
+        )
+
+    def list_simulations(self, *, limit: int = 25, offset: int = 0) -> SimulationListResponse:
+        safe_limit = max(1, min(int(limit), 100))
+        safe_offset = max(0, int(offset))
+        if self.store is not None:
+            rows, total = self.store.list_summaries(limit=safe_limit, offset=safe_offset)
+            items = [self._history_item_from_store_row(row) for row in rows]
+            return SimulationListResponse(
+                items=items,
+                total=total,
+                limit=safe_limit,
+                offset=safe_offset,
+                has_more=(safe_offset + len(items)) < total,
+                store="ok",
+                recovered_interrupted_jobs=self._recovered_interrupted_jobs,
+            )
+        with self._jobs_lock:
+            ordered = list(reversed(list(self._jobs.values())))
+            total = len(ordered)
+            page = ordered[safe_offset : safe_offset + safe_limit]
+            items = [self._history_item_from_job(job) for job in page]
+        return SimulationListResponse(
+            items=items,
+            total=total,
+            limit=safe_limit,
+            offset=safe_offset,
+            has_more=(safe_offset + len(items)) < total,
+            store="disabled",
+            recovered_interrupted_jobs=self._recovered_interrupted_jobs,
+        )
 
     def cancel_simulation(self, sim_id: str) -> SimulationStatusResponse:
         evict_after = False

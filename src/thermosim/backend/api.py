@@ -14,6 +14,7 @@ from .schemas import (
     CompareRequest,
     CompareResponse,
     HealthResponse,
+    SimulationListResponse,
     SimulationMetadataResponse,
     SimulationResultsResponse,
     SimulationRunRequest,
@@ -42,6 +43,15 @@ async def get_system_info(manager: SimulationManager = Depends(get_manager)) -> 
 @router.get("/simulations/cases", response_model=list[CaseSummaryResponse], summary="List canonical heat-transfer cases")
 async def list_simulation_cases(manager: SimulationManager = Depends(get_manager)) -> list[CaseSummaryResponse]:
     return manager.list_cases()
+
+
+@router.get("/simulations", response_model=SimulationListResponse, summary="List paginated simulation history")
+async def list_simulations(
+    limit: int = Query(default=25, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    manager: SimulationManager = Depends(get_manager),
+) -> SimulationListResponse:
+    return await asyncio.to_thread(manager.list_simulations, limit=limit, offset=offset)
 
 
 @router.get("/simulations/cases/{case_id}", response_model=CaseDetailResponse, summary="Get canonical case specification & metrics")

@@ -5,6 +5,7 @@ import type {
   CompareResponse,
   ErrorResponse,
   HealthResponse,
+  SimulationListResponse,
   SimulationMetadataResponse,
   SimulationResultsResponse,
   SimulationRunRequest,
@@ -92,6 +93,17 @@ export const apiClient = {
 
   getCaseDetail(caseId: string): Promise<CaseDetailResponse> {
     return requestJson<CaseDetailResponse>(`/api/simulations/cases/${encodeURIComponent(caseId)}`);
+  },
+
+  listSimulations(opts?: { limit?: number; offset?: number; signal?: AbortSignal }): Promise<SimulationListResponse> {
+    const params = new URLSearchParams();
+    if (opts?.limit !== undefined) params.set("limit", String(opts.limit));
+    if (opts?.offset !== undefined) params.set("offset", String(opts.offset));
+    const q = params.toString();
+    return requestJson<SimulationListResponse>(
+      `/api/simulations${q ? `?${q}` : ""}`,
+      opts?.signal ? { signal: opts.signal } : undefined,
+    );
   },
 
   runSimulation(payload: SimulationRunRequest, opts?: { signal?: AbortSignal }): Promise<SimulationStatusResponse> {

@@ -141,6 +141,9 @@ export function recentRunBadgeMeta(run: RecentRunSummary): { tone: BadgeTone; la
   if (run.status === "cancelled") {
     return { tone: "fail", label: "Cancelled (Not Validated)" };
   }
+  if (run.is_interrupted) {
+    return { tone: "fail", label: "Interrupted (Not Validated)" };
+  }
   if (run.status === "failed") {
     return { tone: "fail", label: "Failed (Not Validated)" };
   }

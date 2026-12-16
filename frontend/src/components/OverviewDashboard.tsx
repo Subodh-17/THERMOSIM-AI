@@ -1,11 +1,13 @@
-import { ArrowRight, Cpu, Database, Gauge, PlayCircle, Server, ShieldCheck } from "lucide-react";
+import { ArrowRight, Cpu, Database, Gauge, PlayCircle, RefreshCw, Server, ShieldCheck } from "lucide-react";
 import type {
   CaseSummaryResponse,
   HealthResponse,
+  HistoryLoadState,
   RecentRunSummary,
   SystemInfoResponse,
 } from "../types/api";
 import { formatIntEn } from "../utils/formatting";
+import { formatUtcTimestamp, isRunInspectable } from "../utils/historyState";
 import { badgeStyleForTone, caseBadgeMeta, recentRunBadgeMeta } from "../utils/validationStyles";
 
 interface OverviewDashboardProps {
@@ -13,6 +15,14 @@ interface OverviewDashboardProps {
   systemInfo: SystemInfoResponse | null;
   cases: CaseSummaryResponse[];
   recentRuns: RecentRunSummary[];
+  historyTotal?: number;
+  historyLimit?: number;
+  historyOffset?: number;
+  historyHasMore?: boolean;
+  historyState?: HistoryLoadState;
+  historyStore?: "ok" | "disabled" | null;
+  onPageChange?: (nextOffset: number) => void;
+  onRetryHistory?: () => void;
   onOpenCase: (caseId: string) => void;
   onInspectSimulation: (simId: string) => void;
   onGoToWorkspace: () => void;
@@ -24,6 +34,14 @@ export function OverviewDashboard({
   systemInfo,
   cases,
   recentRuns,
+  historyTotal,
+  historyLimit = 25,
+  historyOffset = 0,
+  historyHasMore = false,
+  historyState,
+  historyStore,
+  onPageChange,
+  onRetryHistory,
   onOpenCase,
   onInspectSimulation,
   onGoToWorkspace,
@@ -363,16 +381,74 @@ export function OverviewDashboard({
           borderColor: "var(--border-subtle)",
         }}
       >
-        <div>
-          <h2 id="overview-history-heading" className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>
-            Session Simulation History
-          </h2>
-          <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-            Runs submitted to the active FastAPI backend during this browser session (zero fabricated history).
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 id="overview-history-heading" className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>
+              Session Simulation History
+            </h2>
+            <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+              {historyStore === "disabled"
+                ? "In-memory session simulation runs (SQLite persistence disabled; zero fabricated history)."
+                : "Persistent simulation runs stored by the FastAPI backend (zero fabricated history)."}
+            </p>
+          </div>
+          {typeof historyTotal === "number" && historyTotal > 0 && (
+            <span className="mono-num text-[11px]" style={{ color: "var(--text-muted)" }}>
+              Showing {historyOffset + 1}–{Math.min(historyOffset + recentRuns.length, historyTotal)} of {formatIntEn(historyTotal)}
+            </span>
+          )}
         </div>
 
-        {recentRuns.length === 0 ? (
+        {historyState && (historyState.phase === "reconnecting" || historyState.phase === "unavailable" || historyState.phase === "error") && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md border px-3 py-2 text-xs"
+            style={{
+              backgroundColor: historyState.phase === "error" ? "var(--fail-bg)" : "var(--warn-bg)",
+              borderColor: historyState.phase === "error" ? "var(--fail-border)" : "var(--warn-border)",
+              color: historyState.phase === "error" ? "var(--fail-fg)" : "var(--warn-fg)",
+            }}
+          >
+            <span>
+              {historyState.phase === "reconnecting"
+                ? `Reconnecting to backend history store: ${historyState.message}`
+                : historyState.phase === "unavailable"
+                  ? `Simulation history temporarily unavailable: ${historyState.message}`
+                  : `Unable to load simulation history: ${historyState.message}`}
+            </span>
+            {onRetryHistory && (
+              <button
+                type="button"
+                onClick={onRetryHistory}
+                className="inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium"
+                style={{
+                  backgroundColor: "var(--bg-surface)",
+                  borderColor: "var(--border-subtle)",
+                  color: "var(--text-primary)",
+                }}
+              >
+                <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                Retry History
+              </button>
+            )}
+          </div>
+        )}
+
+        {historyState?.phase === "loading" && recentRuns.length === 0 ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mt-4 rounded-md border border-dashed px-4 py-6 text-center text-xs"
+            style={{
+              backgroundColor: "var(--bg-subtle)",
+              borderColor: "var(--border-strong)",
+              color: "var(--text-muted)",
+            }}
+          >
+            Loading persistent simulation history...
+          </div>
+        ) : recentRuns.length === 0 ? (
           <div
             className="mt-4 rounded-md border border-dashed px-4 py-6 text-center text-xs"
             style={{
@@ -381,8 +457,9 @@ export function OverviewDashboard({
               color: "var(--text-muted)",
             }}
           >
-            No simulations executed in this session yet. Select a canonical preset above or open the Simulation
-            Workspace to run a PINN or reference simulation.
+            {historyState && historyState.phase !== "ready"
+              ? "No cached simulation runs loaded yet. Retry once backend connectivity is restored."
+              : "No simulations executed yet. Select a canonical preset above or open the Simulation Workspace to run a PINN or reference simulation."}
           </div>
         ) : (
           <div className="mt-4 overflow-x-auto">
@@ -396,6 +473,7 @@ export function OverviewDashboard({
                   <th className="py-2 pr-3">Device / Backend</th>
                   <th className="py-2 pr-3">Validation</th>
                   <th className="py-2 pr-3">Status</th>
+                  <th className="py-2 pr-3">Submitted</th>
                   <th className="py-2 pr-3">Elapsed</th>
                   <th className="py-2 text-right">Action</th>
                 </tr>
@@ -403,6 +481,27 @@ export function OverviewDashboard({
               <tbody className="mono-num divide-y" style={{ borderColor: "var(--border-subtle)" }}>
                 {recentRuns.map((run) => {
                   const rb = recentRunBadgeMeta(run);
+                  const canInspect = isRunInspectable(run);
+                  const statusSummary = run.status_unavailable
+                    ? `${run.status} (unavailable)`
+                    : run.is_interrupted
+                      ? "failed (interrupted)"
+                      : run.status === "completed" && run.results_status && run.results_status !== "available"
+                        ? `completed (${run.results_status})`
+                        : run.status;
+                  const actionText =
+                    run.results_status === "expired"
+                      ? "Expired"
+                      : run.results_status === "corrupt"
+                        ? "Corrupt"
+                        : run.is_interrupted
+                          ? "Interrupted"
+                          : run.status === "completed" && !canInspect
+                            ? "Unavailable"
+                            : "Inspect";
+                  const actionAriaLabel = canInspect
+                    ? `Inspect ${run.simulation_id}`
+                    : `Inspect ${run.simulation_id} unavailable (${actionText.toLowerCase()})`;
                   return (
                     <tr key={run.simulation_id} style={{ color: "var(--text-secondary)" }}>
                       <td className="py-2 pr-3" style={{ color: "var(--accent-fg)" }}>
@@ -425,18 +524,26 @@ export function OverviewDashboard({
                           {rb.label}
                         </span>
                       </td>
-                      <td className="py-2 pr-3">
-                        {run.status_unavailable ? `${run.status} (unavailable)` : run.status}
+                      <td className="py-2 pr-3 whitespace-nowrap" title={run.error?.message ?? run.stage ?? run.status}>
+                        {statusSummary}
                       </td>
-                      <td className="py-2 pr-3">
+                      <td className="py-2 pr-3 whitespace-nowrap" title={run.created_at_utc}>
+                        {formatUtcTimestamp(run.created_at_utc)}
+                      </td>
+                      <td className="py-2 pr-3 whitespace-nowrap">
                         {run.execution_time_s !== null ? `${run.execution_time_s.toFixed(3)} s` : "—"}
                       </td>
                       <td className="py-2 text-right font-sans">
                         <button
                           type="button"
-                          disabled={run.status !== "completed"}
+                          disabled={!canInspect}
                           onClick={() => onInspectSimulation(run.simulation_id)}
-                          aria-label={`Inspect ${run.simulation_id}`}
+                          aria-label={actionAriaLabel}
+                          title={
+                            canInspect
+                              ? `Load results for ${run.simulation_id}`
+                              : run.error?.message ?? `Results ${run.results_status ?? run.status}`
+                          }
                           className="rounded border px-2.5 py-1 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-40"
                           style={{
                             backgroundColor: "var(--bg-subtle)",
@@ -444,7 +551,7 @@ export function OverviewDashboard({
                             color: "var(--text-primary)",
                           }}
                         >
-                          Inspect
+                          {actionText}
                         </button>
                       </td>
                     </tr>
@@ -452,6 +559,37 @@ export function OverviewDashboard({
                 })}
               </tbody>
             </table>
+
+            {onPageChange && (historyOffset > 0 || historyHasMore) && (
+              <div className="mt-3 flex items-center justify-end gap-2 text-xs">
+                <button
+                  type="button"
+                  disabled={historyOffset <= 0}
+                  onClick={() => onPageChange(Math.max(0, historyOffset - historyLimit))}
+                  className="rounded border px-2.5 py-1 font-medium disabled:cursor-not-allowed disabled:opacity-40"
+                  style={{
+                    backgroundColor: "var(--bg-subtle)",
+                    borderColor: "var(--border-subtle)",
+                    color: "var(--text-primary)",
+                  }}
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={!historyHasMore}
+                  onClick={() => onPageChange(historyOffset + historyLimit)}
+                  className="rounded border px-2.5 py-1 font-medium disabled:cursor-not-allowed disabled:opacity-40"
+                  style={{
+                    backgroundColor: "var(--bg-subtle)",
+                    borderColor: "var(--border-subtle)",
+                    color: "var(--text-primary)",
+                  }}
+                >
+                  Next
+                </button>
+              </div>
+            )}
           </div>
         )}
       </section>

@@ -444,12 +444,59 @@ export type PollingStatusState =
       canResume: boolean;
     };
 
+export type ResultsAvailabilityStatus = "available" | "expired" | "corrupt" | "pending" | "unavailable";
+
+export interface SimulationHistoryItem {
+  simulation_id: string;
+  case_id: string;
+  execution_mode: string;
+  parallel_backend: string;
+  status: SimulationStatus;
+  stage: string;
+  is_interrupted: boolean;
+  is_canonical: boolean;
+  scientifically_validated: boolean;
+  validation_status: OverallValidationStatusCode;
+  validation_label: string;
+  model_type: string | null;
+  compute_device: string;
+  nx: number | null;
+  ny: number | null;
+  nt: number | null;
+  execution_time_s: number | null;
+  created_at_utc: string;
+  started_at_utc: string | null;
+  completed_at_utc: string | null;
+  error?: ErrorDetail | null;
+  results_available: boolean;
+  results_status: ResultsAvailabilityStatus;
+}
+
+export interface SimulationListResponse {
+  items: SimulationHistoryItem[];
+  total: number;
+  limit: number;
+  offset: number;
+  has_more: boolean;
+  store: "ok" | "disabled";
+  recovered_interrupted_jobs: number;
+}
+
+export type HistoryLoadState =
+  | { phase: "loading" }
+  | { phase: "ready" }
+  | { phase: "reconnecting"; message: string }
+  | { phase: "unavailable"; message: string }
+  | { phase: "error"; message: string };
+
 export interface RecentRunSummary {
   simulation_id: string;
   case_id: string;
   execution_mode: string;
-  parallel_backend?: ParallelBackend;
+  parallel_backend?: ParallelBackend | string;
   status: SimulationStatus;
+  stage?: string;
+  is_interrupted?: boolean;
   status_unavailable?: boolean;
   is_canonical: boolean;
   scientifically_validated: boolean;
@@ -465,4 +512,9 @@ export interface RecentRunSummary {
   ny?: number | null;
   nt?: number;
   created_at_utc: string;
+  started_at_utc?: string | null;
+  completed_at_utc?: string | null;
+  error?: ErrorDetail | null;
+  results_available?: boolean;
+  results_status?: ResultsAvailabilityStatus;
 }

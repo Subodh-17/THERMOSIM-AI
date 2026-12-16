@@ -72,7 +72,7 @@ cd ..
 
 ## Running the Full-Stack Application
 
-Start the FastAPI backend and React/Vite frontend in two terminals from the repository root (`F:\wce 2027 thermosim AI\`):
+Start the FastAPI backend and React/Vite frontend in two terminals from the repository root (`<repo>/`):
 
 ### Terminal 1 — FastAPI Scientific Backend (Port `8000`, Loopback-Only Default)
 
@@ -109,7 +109,7 @@ npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
 ### Deployment Boundary, Hybrid Auth & Security Model
 
 - **`local` Mode (`THERMOSIM_DEPLOYMENT_MODE=local`, default):** Built for offline/single-user workstation use. Has **no built-in user authentication or TLS**, binds strictly to `127.0.0.1` (`::1`/`localhost`), and refuses non-loopback hosts unless `THERMOSIM_ALLOW_REMOTE=1` is set explicitly (which does NOT add auth — always place behind TLS + authenticated proxy if exposed beyond loopback).
-- **`hybrid_api` Mode (`THERMOSIM_DEPLOYMENT_MODE=hybrid_api`):** Fail-closed multi-user control plane requiring PostgreSQL (`THERMOSIM_DATABASE_URL`), OIDC/Supabase `RS256`/`ES256` JWKS verification (`THERMOSIM_OIDC_*`), and private S3/R2 storage (`THERMOSIM_R2_*`). Unauthenticated requests see public `GET /api/simulations/cases` and health only; `/jobs`, `/results`, `/compare` enforce owner `sub` isolation and reject HS256 test tokens. Workers enroll their public keys in the PostgreSQL `workers` table (`status='active'`) and sign outbound requests via Ed25519 + atomic nonces (`±30s` skew window).
+- **`hybrid_api` Mode (`THERMOSIM_DEPLOYMENT_MODE=hybrid_api`):** Fail-closed multi-user control plane requiring PostgreSQL (`THERMOSIM_DATABASE_URL`), OIDC/Supabase `RS256`/`ES256` JWKS verification (`THERMOSIM_OIDC_*`), and private S3/R2 storage (`THERMOSIM_R2_*`). Unauthenticated requests see public `GET /api/simulations/cases` and health only; authenticated `GET /api/simulations`, `POST /api/simulations/run`, and `/api/simulations/{id}/{status,cancel,metadata,results,compare}` enforce owner `sub` isolation and reject HS256 test tokens. Workers enroll their public keys in the PostgreSQL `workers` table (`status='active'`) and sign outbound requests via Ed25519 + atomic nonces (`±30s` skew window).
 - **Hybrid roles:** a signed-in user without `app_metadata.thermosim_role` gets `THERMOSIM_OIDC_DEFAULT_ROLE` (default `viewer`: history and results only). Grant GPU runs per user with `thermosim_role = "runner"`.
 - **Supabase Data API:** apply both migrations. `002_lock_down_data_api.sql` enables row-level security on every table and revokes the `anon`/`authenticated` roles, so the public anon key cannot read or write jobs and workers through PostgREST. The Cloud API must connect as the table owner.
 - **Browser hardening:** `frontend/public/_headers` sends a strict Content-Security-Policy (no inline or eval scripts except the hashed theme script) for Cloudflare Pages.

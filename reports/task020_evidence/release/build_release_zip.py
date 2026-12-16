@@ -19,8 +19,12 @@ from pathlib import Path
 root = Path(sys.argv[1]).resolve()
 TOP = "THERMOSIM_AI_FINAL_RELEASE"
 OUT = root / "deliverables" / f"{TOP}.zip"
-# Superseded TASK 004F candidate arrays: raw datasets, not needed to run or verify the release.
-EXCLUDE = re.compile(r"^experiments/pinn/outputs/candidates_[^/]+/.+\.(npz|pt)$")
+# Superseded TASK 004F candidate arrays and duplicate legacy/staging snapshots: raw datasets, not needed to run/verify.
+EXCLUDE = re.compile(
+    r"^(experiments/pinn/outputs/candidates_[^/]+/.+\.(npz|pt)|"
+    r"experiments/benchmarks/outputs_legacy_mlp_backup/|"
+    r"experiments/pinn/outputs_task004F8_staging/)"
+)
 
 
 def git(*args: str) -> bytes:

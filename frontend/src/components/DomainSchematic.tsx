@@ -170,7 +170,8 @@ export function DomainSchematic({
           </>
         )}
 
-        {/* Dimension Annotations */}
+        {/* Labels: hidden on phones, where the scaled SVG renders them at ~7.5 px (R2-03); the list below replaces them. */}
+        <g className="max-sm:hidden">
         <text
           x={x0 + plateW / 2}
           y={y0 + plateH / 2 + 4}
@@ -223,7 +224,29 @@ export function DomainSchematic({
             </text>
           </>
         )}
+        </g>
       </svg>
+
+      <dl className="mt-2 grid gap-1 text-xs sm:hidden" style={{ color: "var(--text-secondary)" }}>
+        {[
+          ["Domain", dim === 2 ? `Lx = ${lx} ${units.length} × Ly = ${ly} ${units.length}` : `Lx = ${lx} ${units.length}`, "var(--border-strong)"],
+          ["Left", leftStr, bcStrokeColor(bcs.left)],
+          ["Right", rightStr, bcStrokeColor(bcs.right)],
+          ...(dim === 2
+            ? [
+                ["Top", topStr, bcStrokeColor(bcs.top)],
+                ["Bottom", bottomStr, bcStrokeColor(bcs.bottom)],
+              ]
+            : []),
+        ].map(([label, value, color]) => (
+          <div key={label} className="flex gap-2">
+            <dt className="w-16 shrink-0 border-l-[3px] pl-1.5 font-semibold" style={{ borderColor: color, color: "var(--text-primary)" }}>
+              {label}
+            </dt>
+            <dd className="mono-num min-w-0 break-words">{value}</dd>
+          </div>
+        ))}
+      </dl>
 
       <div className="mt-2 border-t pt-2 text-[11px]" style={{ borderColor: "var(--border-subtle)", color: "var(--text-secondary)" }}>
         <span className="font-semibold" style={{ color: "var(--text-primary)" }}>

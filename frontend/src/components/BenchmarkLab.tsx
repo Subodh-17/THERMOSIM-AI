@@ -617,7 +617,7 @@ export function BenchmarkLab({
                       {m.rel_l2_vs_seq !== null ? formatScientific(m.rel_l2_vs_seq, 3) : "0 (baseline)"}
                     </td>
                     <td className="py-2">
-                      {m.l_inf_vs_seq !== null ? `${formatScientific(m.l_inf_vs_seq, 3)} ${m.temp_unit}` : "0"}
+                      {m.l_inf_vs_seq !== null ? `${formatScientific(m.l_inf_vs_seq, 3)} ${m.temp_unit}` : `0 ${m.temp_unit} (baseline)`}
                     </td>
                   </tr>
                 ))}

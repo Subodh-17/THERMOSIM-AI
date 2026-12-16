@@ -28,17 +28,48 @@ export function PlotlyChart({
     if (!el) return;
 
     const themed = mergePlotlyThemeLayout({ uirevision: "thermosim-camera", ...layout }, activeTheme);
-    // Narrow (phone) containers: the always-visible touch modebar sat on top of the title (R1-UI-4), so move the
-    // title below it. shortcut: decided at render width, not on later resize; fine for phones, revisit for split panes.
-    const title = themed.title as Record<string, unknown> | undefined;
-    const mergedLayout =
-      el.clientWidth > 0 && el.clientWidth < 640 && typeof title === "object" && title !== null
-        ? {
-            ...themed,
-            margin: { ...(themed.margin as Record<string, unknown>), t: 84 },
-            title: { ...title, yref: "container", y: 1, yanchor: "top", pad: { t: 40 } },
-          }
-        : themed;
+    // Narrow (phone) containers. shortcut: decided at render width, not on later resize; fine for phones, revisit for split panes.
+    let mergedLayout: Record<string, unknown> = themed;
+    let plotData = data;
+    if (el.clientWidth > 0 && el.clientWidth < 640) {
+      const margin: Record<string, unknown> = { ...(themed.margin as Record<string, unknown>) };
+      mergedLayout = { ...themed, margin };
+      // The always-visible touch modebar sat on top of the title (R1-UI-4): move the title below it.
+      const title = themed.title as Record<string, unknown> | undefined;
+      if (typeof title === "object" && title !== null) {
+        margin.t = 84;
+        mergedLayout.title = { ...title, yref: "container", y: 1, yanchor: "top", pad: { t: 40 } };
+      }
+      // A side colour bar took ~1/3 of the width and shrank equal-aspect maps (R2-02): put it under the plot.
+      if (data.some((t) => t.colorbar && t.showscale !== false)) {
+        plotData = data.map((t) => {
+          if (!t.colorbar) return t;
+          const bar = t.colorbar as Record<string, unknown>;
+          const barTitle = bar.title as Record<string, unknown> | undefined;
+          return {
+            ...t,
+            colorbar: {
+              ...bar,
+              orientation: "h",
+              yref: "container",
+              y: 0.01,
+              yanchor: "bottom",
+              ypad: 8,
+              thickness: 12,
+              len: 0.9,
+              ...(barTitle ? { title: { ...barTitle, side: "bottom" } } : {}),
+            },
+          };
+        });
+        margin.b = 124;
+        margin.r = 16;
+        margin.l ??= 56;
+      } else if (themed.legend && themed.showlegend !== false) {
+        // Paper-relative legends overlapped the x-axis title on short phone plots (R2-04): pin to the container bottom.
+        mergedLayout.legend = { ...(themed.legend as Record<string, unknown>), yref: "container", y: 0, yanchor: "bottom" };
+        margin.b = Math.max(Number(margin.b ?? 0), 96);
+      }
+    }
 
     const mergedConfig: Record<string, unknown> = {
       responsive: true,
@@ -47,7 +78,7 @@ export function PlotlyChart({
       ...config,
     };
 
-    void Plotly.react(el, data, mergedLayout, mergedConfig).catch(() => undefined);
+    void Plotly.react(el, plotData, mergedLayout, mergedConfig).catch(() => undefined);
   }, [data, layout, config, activeTheme]);
 
   useEffect(() => {

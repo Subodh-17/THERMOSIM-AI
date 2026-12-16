@@ -182,6 +182,7 @@ export function Navbar({
                 key={item.id}
                 type="button"
                 disabled={item.disabled}
+                title={item.disabled ? "Run a simulation, or open one from Session History, first" : undefined}
                 onClick={() => onSelectTab(item.id)}
                 aria-current={active ? "page" : undefined}
                 className="-mb-px flex h-11 shrink-0 items-center gap-1.5 border-b-2 px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 lg:h-14"

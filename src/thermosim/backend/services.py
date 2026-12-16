@@ -13,7 +13,7 @@ import logging
 import math
 import threading
 import time
-from typing import Any, Literal
+from typing import Any, Iterator, Literal
 import uuid
 
 import numpy as np
@@ -50,7 +50,7 @@ from thermosim.pinn import (
     validation_axes,
 )
 from thermosim.reference import ANALYTICAL_CASE_IDS, evaluate_analytical, solve_reference
-from .core import BackendRuntime, BackendSettings, CANONICAL_VALIDATED_RESOLUTIONS, estimate_job_memory_mb
+from .core import BackendRuntime, BackendSettings, BoundedFieldCache, CANONICAL_VALIDATED_RESOLUTIONS, estimate_job_memory_mb
 from .binary_protocol import DTypeName, encode_binary_envelope
 from .store import JobStore, ResultCorruptError, ResultExpiredError
 from .schemas import (
@@ -150,10 +150,27 @@ class _SimulationJob:
     # Populated upon completion
     problem: ProblemSpec | None = None
     metadata: SimulationMetadataResponse | None = None
-    x: np.ndarray | None = None
-    y: np.ndarray | None = None
-    t: np.ndarray | None = None
-    T_field: np.ndarray | None = None
+    results_memory_expired: bool = False
+    _field_cache: BoundedFieldCache | None = field(default=None, repr=False, compare=False)
+    _inline_T_field: np.ndarray | None = field(default=None, repr=False, compare=False)
+
+    @property
+    def T_field(self) -> np.ndarray | None:
+        if self._inline_T_field is not None:
+            return self._inline_T_field
+        if self._field_cache is not None:
+            return self._field_cache.peek_T_field(self.simulation_id)
+        return None
+
+    @T_field.setter
+    def T_field(self, value: np.ndarray | None) -> None:
+        if value is None:
+            self._inline_T_field = None
+            return
+        if self._field_cache is not None and self._field_cache.replace_T_field(self.simulation_id, value):
+            self._inline_T_field = None
+            return
+        self._inline_T_field = value
     energy_payload: EnergyMetricsPayload | None = None
     max_energy_imbalance: float | None = None
     delta_u_final_J: float | None = None
@@ -858,6 +875,8 @@ class SimulationManager:
         ]
         for jid in finished_ids[: max(0, len(self._jobs) - self.settings.max_stored_jobs + 1)]:
             del self._jobs[jid]
+            if self.store is None:
+                self.runtime.field_cache.forget(jid)
 
     def submit_simulation(self, req: SimulationRunRequest) -> SimulationStatusResponse:
         resolved = self._resolve_problem_and_validate(req)
@@ -882,6 +901,7 @@ class SimulationManager:
             scientifically_validated=False,
             validation_status="pending",
             validation_label="Pending Execution Completion",
+            _field_cache=self.runtime.field_cache,
         )
 
         with self._jobs_lock:
@@ -962,10 +982,14 @@ class SimulationManager:
 
     def _evict_store(self) -> None:
         if self.store is not None:
+            evicted_ids: list[str] = []
             self.store.evict(
                 max_results=self.settings.max_stored_jobs,
                 max_history=self.settings.max_job_history,
+                out_evicted_ids=evicted_ids,
             )
+            if evicted_ids:
+                self.runtime.field_cache.remove_many(evicted_ids)
 
     def _transition(self, job: _SimulationJob, **fields: Any) -> None:
         with self._jobs_lock:
@@ -1333,10 +1357,6 @@ class SimulationManager:
                         scientifically_validated=validated_flag,
                         validation_status=assessment.overall_status,
                         validation_label=assessment.overall_label,
-                        x=x,
-                        y=y,
-                        t=t,
-                        T_field=T_field,
                         energy_payload=energy_payload,
                         max_energy_imbalance=float(eb.max_imbalance),
                         delta_u_final_J=float(full_eb.delta_U[-1]),
@@ -1355,6 +1375,18 @@ class SimulationManager:
                         stage="completed",
                         status="completed",
                     )
+                    evicted_mem = self.runtime.field_cache.put(
+                        job.simulation_id,
+                        x=x,
+                        y=y,
+                        t=t,
+                        T_field=T_field,
+                    )
+                    if self.store is None and evicted_mem:
+                        for ev_id in evicted_mem:
+                            ev_job = self._jobs.get(ev_id)
+                            if ev_job is not None and ev_job.status == "completed":
+                                ev_job.results_memory_expired = True
             except BaseException:
                 if self.store is not None and rel_res_path is not None:
                     (self.store.runs_dir / rel_res_path).unlink(missing_ok=True)
@@ -1855,9 +1887,13 @@ class SimulationManager:
             results_available = False
             results_status: Literal["available", "expired", "corrupt", "pending", "unavailable"] = "pending"
         elif job.status == "completed":
-            if job.T_field is not None and job.metadata is not None:
+            if job.metadata is not None and self.runtime.field_cache.contains(job.simulation_id):
                 results_available = True
                 results_status = "available"
+            elif job.results_memory_expired or self.runtime.field_cache.was_evicted(job.simulation_id):
+                job.results_memory_expired = True
+                results_available = False
+                results_status = "expired"
             else:
                 results_available = False
                 results_status = "unavailable"
@@ -1975,29 +2011,29 @@ class SimulationManager:
                 return SimulationMetadataResponse.model_validate_json(row["metadata_json"])
         raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{sim_id}'.")
 
-    def _load_completed_snapshot(self, sim_id: str, *, need_problem: bool = False) -> dict[str, Any]:
-        """Return completed job fields & arrays from memory, or lazy-load + SHA-verify from JobStore."""
+    @contextmanager
+    def _open_completed_snapshot(self, sim_id: str, *, need_problem: bool = False) -> Iterator[dict[str, Any]]:
+        """Pin and yield completed job metadata + arrays from bounded RAM cache or SHA-verified JobStore."""
+        mem_snap: dict[str, Any] | None = None
+        mem_expired = False
         with self._jobs_lock:
             job = self._jobs.get(sim_id)
             if job is not None:
-                if job.status != "completed" or job.T_field is None or job.metadata is None:
+                if job.status != "completed" or job.metadata is None:
                     raise BackendError(
                         409,
                         "simulation_not_ready",
                         f"Simulation '{sim_id}' has status '{job.status}'; results require 'completed'.",
                     )
-                assert job.x is not None and job.t is not None and job.energy_payload is not None
+                assert job.energy_payload is not None
                 assert job.timing_payload is not None and job.provenance_payload is not None
                 if need_problem and job.problem is None:
                     raise BackendError(409, "simulation_not_ready", f"Simulation '{sim_id}' lacks ProblemSpec.")
-                return {
+                mem_expired = job.results_memory_expired
+                mem_snap = {
                     "in_memory": True,
                     "problem": job.problem,
                     "metadata": job.metadata,
-                    "x": job.x,
-                    "y": job.y,
-                    "t": job.t,
-                    "T_field": job.T_field,
                     "energy_payload": job.energy_payload,
                     "timing_payload": job.timing_payload,
                     "provenance_payload": job.provenance_payload,
@@ -2018,6 +2054,77 @@ class SimulationManager:
                     "scientifically_validated": bool(job.scientifically_validated),
                 }
 
+        if mem_snap is not None:
+            if self.store is not None:
+                try:
+                    self.store.verify_result_integrity(sim_id)
+                except KeyError as exc:
+                    self.runtime.field_cache.remove_many((sim_id,))
+                    raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{sim_id}'.") from exc
+                except ResultExpiredError as exc:
+                    self.runtime.field_cache.remove_many((sim_id,))
+                    raise BackendError(410, "simulation_results_expired", str(exc)) from exc
+                except ResultCorruptError as exc:
+                    self.runtime.field_cache.remove_many((sim_id,))
+                    raise BackendError(409, "simulation_results_corrupt", str(exc)) from exc
+
+            with self.runtime.field_cache.borrow(sim_id) as cached:
+                if cached is not None:
+                    yield {
+                        **mem_snap,
+                        "x": cached.x,
+                        "y": cached.y,
+                        "t": cached.t,
+                        "T_field": cached.T_field,
+                    }
+                    return
+
+            if self.store is None:
+                with self._jobs_lock:
+                    cur_job = self._jobs.get(sim_id)
+                    is_expired = (
+                        (cur_job is not None and cur_job.results_memory_expired)
+                        or self.runtime.field_cache.was_evicted(sim_id)
+                        or mem_expired
+                    )
+                    if cur_job is not None and is_expired:
+                        cur_job.results_memory_expired = True
+                if is_expired:
+                    raise BackendError(
+                        410,
+                        "simulation_results_expired",
+                        f"In-memory results for simulation '{sim_id}' were evicted past max_result_cache_mb={self.settings.max_result_cache_mb:g}.",
+                    )
+                raise BackendError(
+                    409,
+                    "simulation_results_corrupt",
+                    f"Completed simulation '{sim_id}' lacks result arrays in memory.",
+                )
+
+            try:
+                arrays = self.store.load_result(sim_id)
+            except ResultExpiredError as exc:
+                raise BackendError(410, "simulation_results_expired", str(exc)) from exc
+            except ResultCorruptError as exc:
+                raise BackendError(409, "simulation_results_corrupt", str(exc)) from exc
+            assert arrays["x"] is not None and arrays["t"] is not None and arrays["T_field"] is not None
+            with self.runtime.field_cache.pin_loaded(
+                sim_id,
+                x=arrays["x"],
+                y=arrays["y"],
+                t=arrays["t"],
+                T_field=arrays["T_field"],
+            ) as pinned:
+                yield {
+                    **mem_snap,
+                    "in_memory": False,
+                    "x": pinned.x,
+                    "y": pinned.y,
+                    "t": pinned.t,
+                    "T_field": pinned.T_field,
+                }
+            return
+
         if self.store is None:
             raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{sim_id}'.")
 
@@ -2031,18 +2138,12 @@ class SimulationManager:
                 f"Simulation '{sim_id}' has status '{row['status']}'; results require 'completed'.",
             )
         if int(row["results_expired"]) == 1:
+            self.runtime.field_cache.remove_many((sim_id,))
             raise BackendError(
                 410,
                 "simulation_results_expired",
                 f"Stored results for simulation '{sim_id}' have expired past max_stored_jobs={self.settings.max_stored_jobs}.",
             )
-
-        try:
-            arrays = self.store.load_result(sim_id)
-        except ResultExpiredError as exc:
-            raise BackendError(410, "simulation_results_expired", str(exc)) from exc
-        except ResultCorruptError as exc:
-            raise BackendError(409, "simulation_results_corrupt", str(exc)) from exc
 
         try:
             meta = SimulationMetadataResponse.model_validate_json(row["metadata_json"])
@@ -2063,14 +2164,10 @@ class SimulationManager:
                 f"Corrupt stored metadata or snapshot payload for '{sim_id}'.",
             ) from exc
 
-        return {
+        base_snap = {
             "in_memory": False,
             "problem": prob,
             "metadata": meta,
-            "x": arrays["x"],
-            "y": arrays["y"],
-            "t": arrays["t"],
-            "T_field": arrays["T_field"],
             "energy_payload": energy_payload,
             "timing_payload": timing_payload,
             "provenance_payload": prov_payload,
@@ -2091,6 +2188,51 @@ class SimulationManager:
             "scientifically_validated": bool(row["scientifically_validated"]),
         }
 
+        try:
+            self.store.verify_result_integrity(sim_id)
+        except KeyError as exc:
+            self.runtime.field_cache.remove_many((sim_id,))
+            raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{sim_id}'.") from exc
+        except ResultExpiredError as exc:
+            self.runtime.field_cache.remove_many((sim_id,))
+            raise BackendError(410, "simulation_results_expired", str(exc)) from exc
+        except ResultCorruptError as exc:
+            self.runtime.field_cache.remove_many((sim_id,))
+            raise BackendError(409, "simulation_results_corrupt", str(exc)) from exc
+
+        with self.runtime.field_cache.borrow(sim_id) as cached:
+            if cached is not None:
+                yield {
+                    **base_snap,
+                    "x": cached.x,
+                    "y": cached.y,
+                    "t": cached.t,
+                    "T_field": cached.T_field,
+                }
+                return
+
+        try:
+            arrays = self.store.load_result(sim_id)
+        except ResultExpiredError as exc:
+            raise BackendError(410, "simulation_results_expired", str(exc)) from exc
+        except ResultCorruptError as exc:
+            raise BackendError(409, "simulation_results_corrupt", str(exc)) from exc
+        assert arrays["x"] is not None and arrays["t"] is not None and arrays["T_field"] is not None
+        with self.runtime.field_cache.pin_loaded(
+            sim_id,
+            x=arrays["x"],
+            y=arrays["y"],
+            t=arrays["t"],
+            T_field=arrays["T_field"],
+        ) as pinned:
+            yield {
+                **base_snap,
+                "x": pinned.x,
+                "y": pinned.y,
+                "t": pinned.t,
+                "T_field": pinned.T_field,
+            }
+
     def _prepare_results_payload(
         self,
         sim_id: str,
@@ -2103,7 +2245,28 @@ class SimulationManager:
     ) -> tuple[SimulationResultsResponse, np.ndarray]:
         if t_stride < 1 or spatial_stride < 1:
             raise BackendError(422, "invalid_stride", "t_stride and spatial_stride must be >= 1.")
-        snap = self._load_completed_snapshot(sim_id, need_problem=False)
+        with self._open_completed_snapshot(sim_id, need_problem=False) as snap:
+            return self._build_results_from_snapshot(
+                sim_id,
+                snap,
+                t_stride=t_stride,
+                spatial_stride=spatial_stride,
+                auto_downsample=auto_downsample,
+                max_points=max_points,
+                include_list_data=include_list_data,
+            )
+
+    def _build_results_from_snapshot(
+        self,
+        sim_id: str,
+        snap: dict[str, Any],
+        *,
+        t_stride: int,
+        spatial_stride: int,
+        auto_downsample: bool,
+        max_points: int,
+        include_list_data: bool,
+    ) -> tuple[SimulationResultsResponse, np.ndarray]:
         snap_meta = snap["metadata"]
         snap_x, snap_y, snap_t, snap_T = snap["x"], snap["y"], snap["t"], snap["T_field"]
         snap_energy = snap["energy_payload"]
@@ -2372,7 +2535,24 @@ class SimulationManager:
                 "simulation_id_mismatch",
                 f"Comparison payload simulation_id '{req.expected_simulation_id}' does not match path '{sim_id}'.",
             )
-        snap = self._load_completed_snapshot(sim_id, need_problem=True)
+        with self._open_completed_snapshot(sim_id, need_problem=True) as snap:
+            return self._compute_comparison_from_snapshot(
+                sim_id,
+                req,
+                snap,
+                max_points=max_points,
+                include_list_data=include_list_data,
+            )
+
+    def _compute_comparison_from_snapshot(
+        self,
+        sim_id: str,
+        req: CompareRequest,
+        snap: dict[str, Any],
+        *,
+        max_points: int,
+        include_list_data: bool,
+    ) -> tuple[CompareResponse, np.ndarray | None, np.ndarray | None]:
         prob = snap["problem"]
         x, y, t = snap["x"], snap["y"], snap["t"]
         T_field = snap["T_field"]

@@ -15,6 +15,7 @@ import {
 } from "../utils/binaryTransport";
 import {
   buildEnergyTimeAxis,
+  classifyBoundaryFluxMismatch,
   computeFrameEvolution,
   THERMAL_COLORSCALES,
 } from "../utils/fieldAnalytics";
@@ -89,6 +90,16 @@ export function VisualisationSuite({
   const energyUnit = isDimlessResult ? "dimensionless" : "J";
   const fluxUnit = isDimlessResult ? "dimensionless" : "W/m²";
   const palette = useMemo(() => getPlotlyPalette(theme), [theme]);
+  const boundaryFluxAvailability = useMemo(
+    () => classifyBoundaryFluxMismatch(energy_metrics.boundary_flux_mismatch),
+    [energy_metrics.boundary_flux_mismatch],
+  );
+  const energyFallbackTitle =
+    boundaryFluxAvailability.status === "invalid"
+      ? "Energy Imbalance ε_E(t) [%] (Boundary Flux Residual Non-Finite/Invalid)"
+      : prediction_provenance.is_prediction
+        ? "Energy Imbalance ε_E(t) [%] (No Neumann/Robin Flux Faces)"
+        : "Energy Imbalance ε_E(t) [%] (Autograd Flux N/A for Reference)";
 
   const energyTimeAxis = useMemo(
     () =>
@@ -629,7 +640,7 @@ export function VisualisationSuite({
 
           <div className="rounded-lg border p-3" style={cardStyle}>
             <PanelErrorBoundary title="Boundary Flux & Imbalance Chart" resetKey={`${results.simulation_id}-${theme}`}>
-              {energy_metrics.boundary_flux_mismatch ? (
+              {boundaryFluxAvailability.status === "available" ? (
                 <PlotlyChart
                   testId="boundary-flux-chart"
                   theme={theme}
@@ -637,15 +648,19 @@ export function VisualisationSuite({
                     {
                       type: "bar",
                       name: "Boundary Flux RMSE",
-                      x: Object.keys(energy_metrics.boundary_flux_mismatch),
-                      y: Object.values(energy_metrics.boundary_flux_mismatch),
+                      x: boundaryFluxAvailability.faces,
+                      y: boundaryFluxAvailability.values,
                       marker: { color: palette.linePrimary },
                     },
                   ]}
                   layout={{
                     title: { text: "Boundary Flux Residual RMSE by Face", font: { size: 13 } },
                     xaxis: { title: { text: "Boundary Face" } },
-                    yaxis: { title: { text: `Flux RMSE [${fluxUnit}]` } },
+                    yaxis: {
+                      title: { text: `Flux RMSE [${fluxUnit}]` },
+                      rangemode: "nonnegative",
+                      ...(boundaryFluxAvailability.hasZeroOnly ? { range: [0, 1] } : {}),
+                    },
                   }}
                 />
               ) : (
@@ -663,7 +678,7 @@ export function VisualisationSuite({
                     },
                   ]}
                   layout={{
-                    title: { text: "Energy Imbalance ε_E(t) [%] (Autograd Flux N/A for Reference)", font: { size: 12 } },
+                    title: { text: energyFallbackTitle, font: { size: 12 } },
                     xaxis: { title: { text: `t [${timeU}]` } },
                     yaxis: { title: { text: "Imbalance [%]" } },
                   }}

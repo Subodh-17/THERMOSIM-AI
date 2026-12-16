@@ -296,7 +296,7 @@ class JobStore:
             raise
         return f"results/{sim_id}.npz", sha_hex, len(payload)
 
-    def load_result(self, sim_id: str) -> dict[str, np.ndarray | None]:
+    def _read_and_verify_result_bytes(self, sim_id: str) -> bytes:
         with self._lock:
             row = self._conn.execute(
                 "SELECT status, result_path, result_sha256, results_expired FROM jobs WHERE simulation_id = ?",
@@ -324,7 +324,14 @@ class JobStore:
             raise ResultCorruptError(
                 f"SHA-256 mismatch loading persisted results for '{sim_id}': expected {expected_sha}, got {actual_sha}."
             )
+        return raw
 
+    def verify_result_integrity(self, sim_id: str) -> None:
+        """Verify persisted .npz presence and SHA-256 without retaining deserialized arrays."""
+        self._read_and_verify_result_bytes(sim_id)
+
+    def load_result(self, sim_id: str) -> dict[str, np.ndarray | None]:
+        raw = self._read_and_verify_result_bytes(sim_id)
         try:
             with np.load(io.BytesIO(raw), allow_pickle=False) as z:
                 x = np.array(z["x"], dtype=np.float64, copy=True)
@@ -444,12 +451,19 @@ class JobStore:
                         pass
         return {"recovered_interrupted": interrupted_count, "orphans_removed": orphans_removed}
 
-    def evict(self, *, max_results: int, max_history: int) -> dict[str, int]:
+    def evict(
+        self,
+        *,
+        max_results: int,
+        max_history: int,
+        out_evicted_ids: list[str] | None = None,
+    ) -> dict[str, int]:
         results_evicted = 0
         rows_deleted = 0
         # Unlink only after COMMIT: a crash mid-eviction then leaves orphan files (swept by recover()),
         # never committed rows that point at deleted files (TASK 011 / Package 3 L-5).
         doomed: list[str] = []
+        evicted_ids: list[str] = []
         with self._lock:
             with self._conn:
                 # 1. Evict excess result files while keeping metadata rows
@@ -462,6 +476,7 @@ class JobStore:
                     """
                 ).fetchall()
                 for old in res_rows[max(0, int(max_results)) :]:
+                    evicted_ids.append(str(old["simulation_id"]))
                     rel = old["result_path"]
                     if rel:
                         doomed.append(rel)
@@ -486,6 +501,7 @@ class JobStore:
                         (excess,),
                     ).fetchall()
                     for old in old_rows:
+                        evicted_ids.append(str(old["simulation_id"]))
                         rel = old["result_path"]
                         if rel:
                             doomed.append(rel)
@@ -500,4 +516,6 @@ class JobStore:
                     (self.runs_dir / rel).unlink(missing_ok=True)
                 except OSError:
                     pass
+        if out_evicted_ids is not None:
+            out_evicted_ids.extend(dict.fromkeys(evicted_ids))
         return {"results_evicted": results_evicted, "rows_deleted": rows_deleted}

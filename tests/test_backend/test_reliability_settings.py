@@ -25,6 +25,7 @@ def test_u6_defaults_and_from_env_equality(monkeypatch: pytest.MonkeyPatch) -> N
         "THERMOSIM_MAX_CONCURRENT_COMPARES",
         "THERMOSIM_MAX_STORED_JOBS",
         "THERMOSIM_MAX_JOB_HISTORY",
+        "THERMOSIM_MAX_RESULT_CACHE_MB",
         "THERMOSIM_RUNS_DIR",
         "THERMOSIM_OUTPUTS_DIR",
         "THERMOSIM_TORCH_THREADS",

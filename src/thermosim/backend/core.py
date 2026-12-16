@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections import OrderedDict
+from collections.abc import Iterable, Iterator, Sequence
 import concurrent.futures
 from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 import hashlib
 import io
@@ -18,6 +20,7 @@ import sys
 import threading
 from typing import Any
 
+import numpy as np
 import torch
 
 from thermosim.physics import ProblemSpec, get_canonical_case
@@ -271,6 +274,7 @@ class BackendSettings:
     max_train_collocation_points: int = 4096
     max_estimated_ram_mb: float = 512.0
     max_estimated_vram_mb: float = 1024.0
+    max_result_cache_mb: float = 32.0
     job_timeout_s: float = 120.0
     shutdown_grace_s: float = 10.0
     max_concurrent_compares: int = 2
@@ -298,11 +302,19 @@ class BackendSettings:
             raise ValueError(f"torch_threads must be >= 1 when set, got {self.torch_threads}.")
         if not isinstance(self.allow_remote, bool):
             raise ValueError(f"allow_remote must be a boolean, got {type(self.allow_remote).__name__}.")
+        if not math.isfinite(self.max_result_cache_mb) or self.max_result_cache_mb < 0.0:
+            raise ValueError(
+                f"max_result_cache_mb must be finite and >= 0, got {self.max_result_cache_mb}."
+            )
         validate_bind_host(self.bind_host, allow_remote=self.allow_remote, source="bind_host")
         norm_level = self.log_level.strip().upper()
         if norm_level not in _VALID_LOG_LEVELS:
             raise ValueError(f"log_level must be one of {sorted(_VALID_LOG_LEVELS)}, got {self.log_level!r}.")
         object.__setattr__(self, "log_level", norm_level)
+
+    @property
+    def max_result_cache_bytes(self) -> int:
+        return max(0, int(round(self.max_result_cache_mb * 1024 * 1024)))
 
     @classmethod
     def from_env(cls) -> "BackendSettings":
@@ -378,6 +390,7 @@ class BackendSettings:
             job_timeout_s=_parse_env_float("THERMOSIM_JOB_TIMEOUT_S", 120.0, min_value=0.0, allow_equal=False),
             shutdown_grace_s=_parse_env_float("THERMOSIM_SHUTDOWN_GRACE_S", 10.0, min_value=0.0, allow_equal=True),
             max_concurrent_compares=_parse_env_int("THERMOSIM_MAX_CONCURRENT_COMPARES", 2, min_value=1),
+            max_result_cache_mb=_parse_env_float("THERMOSIM_MAX_RESULT_CACHE_MB", 32.0, min_value=0.0, allow_equal=True),
             torch_threads=torch_threads,
             log_level=norm_lvl,
             bind_host=bind_host,
@@ -612,12 +625,266 @@ class CheckpointCache:
             torch.cuda.empty_cache()
 
 
+@dataclass(frozen=True)
+class FieldSnapshot:
+    """Immutable coordinate and temperature array bundle held in BoundedFieldCache."""
+
+    simulation_id: str
+    x: np.ndarray
+    y: np.ndarray | None
+    t: np.ndarray
+    T_field: np.ndarray
+    nbytes: int
+
+
+@dataclass
+class _FieldCacheSlot:
+    snapshot: FieldSnapshot
+    pins: int = 0
+    retired: bool = False
+
+
+def compute_field_nbytes(
+    *,
+    x: np.ndarray,
+    y: np.ndarray | None,
+    t: np.ndarray,
+    T_field: np.ndarray,
+) -> int:
+    """Return exact NumPy buffer bytes occupied by completed simulation arrays."""
+    return int(x.nbytes + (y.nbytes if y is not None else 0) + t.nbytes + T_field.nbytes)
+
+
+class BoundedFieldCache:
+    """Thread-safe byte-bounded LRU cache for completed result arrays with pin protection."""
+
+    def __init__(self, max_bytes: int) -> None:
+        self._max_bytes = max(0, int(max_bytes))
+        self._lock = threading.Lock()
+        self._slots: OrderedDict[str, _FieldCacheSlot] = OrderedDict()
+        self._retired_pinned: list[_FieldCacheSlot] = []
+        self._evicted_ids: OrderedDict[str, None] = OrderedDict()
+        self._total_bytes = 0
+
+    def _record_evicted_locked(self, sim_id: str) -> None:
+        self._evicted_ids[sim_id] = None
+        self._evicted_ids.move_to_end(sim_id)
+        while len(self._evicted_ids) > 4096:
+            self._evicted_ids.popitem(last=False)
+
+    @property
+    def max_bytes(self) -> int:
+        return self._max_bytes
+
+    def stats(self) -> dict[str, int]:
+        with self._lock:
+            pinned_active = sum(1 for s in self._slots.values() if s.pins > 0)
+            pinned_bytes = sum(s.snapshot.nbytes for s in self._slots.values() if s.pins > 0) + sum(
+                s.snapshot.nbytes for s in self._retired_pinned
+            )
+            return {
+                "entry_count": len(self._slots),
+                "pinned_count": pinned_active + len(self._retired_pinned),
+                "retired_pinned_count": len(self._retired_pinned),
+                "cached_bytes": self._total_bytes,
+                "pinned_bytes": pinned_bytes,
+                "evictable_bytes": max(0, self._total_bytes - pinned_bytes),
+                "max_bytes": self._max_bytes,
+            }
+
+    def contains(self, sim_id: str) -> bool:
+        with self._lock:
+            return sim_id in self._slots
+
+    def peek_T_field(self, sim_id: str) -> np.ndarray | None:
+        with self._lock:
+            slot = self._slots.get(sim_id)
+            return slot.snapshot.T_field if slot is not None else None
+
+    def replace_T_field(self, sim_id: str, new_T_field: np.ndarray) -> bool:
+        # Own buffer copy so non-contiguous slice views never pin a larger backing array past accounting.
+        arr = np.array(new_T_field, dtype=np.float64, copy=True)
+        with self._lock:
+            slot = self._slots.get(sim_id)
+            if slot is None:
+                return False
+            old_snap = slot.snapshot
+            new_nbytes = compute_field_nbytes(x=old_snap.x, y=old_snap.y, t=old_snap.t, T_field=arr)
+            if new_nbytes > self._max_bytes:
+                self._retire_existing_locked(sim_id)
+                self._record_evicted_locked(sim_id)
+                self._evict_unpinned_locked()
+                return False
+            delta = new_nbytes - old_snap.nbytes
+            slot.snapshot = FieldSnapshot(
+                simulation_id=old_snap.simulation_id,
+                x=old_snap.x,
+                y=old_snap.y,
+                t=old_snap.t,
+                T_field=arr,
+                nbytes=new_nbytes,
+            )
+            self._total_bytes += delta
+            self._slots.move_to_end(sim_id)
+            self._evict_unpinned_locked(exclude_id=sim_id)
+            return True
+
+    def was_evicted(self, sim_id: str) -> bool:
+        with self._lock:
+            return sim_id in self._evicted_ids
+
+    def forget(self, sim_id: str) -> None:
+        with self._lock:
+            self._retire_existing_locked(sim_id)
+            self._evicted_ids.pop(sim_id, None)
+
+    def _retire_existing_locked(self, sim_id: str) -> None:
+        old = self._slots.pop(sim_id, None)
+        if old is None:
+            return
+        if old.pins > 0:
+            old.retired = True
+            self._retired_pinned.append(old)
+        else:
+            self._total_bytes -= old.snapshot.nbytes
+
+    def _evict_unpinned_locked(self, *, exclude_id: str | None = None) -> list[str]:
+        evicted: list[str] = []
+        if self._total_bytes <= self._max_bytes:
+            return evicted
+        for sid in list(self._slots.keys()):
+            if self._total_bytes <= self._max_bytes:
+                break
+            slot = self._slots[sid]
+            if slot.pins > 0 or sid == exclude_id:
+                continue
+            del self._slots[sid]
+            self._total_bytes -= slot.snapshot.nbytes
+            self._record_evicted_locked(sid)
+            evicted.append(sid)
+        return evicted
+
+    def _release_slot(self, slot: _FieldCacheSlot) -> None:
+        with self._lock:
+            slot.pins = max(0, slot.pins - 1)
+            if slot.pins == 0 and slot.retired:
+                try:
+                    self._retired_pinned.remove(slot)
+                except ValueError:
+                    pass
+                self._total_bytes -= slot.snapshot.nbytes
+            self._evict_unpinned_locked()
+
+    def put(
+        self,
+        sim_id: str,
+        *,
+        x: np.ndarray,
+        y: np.ndarray | None,
+        t: np.ndarray,
+        T_field: np.ndarray,
+    ) -> list[str]:
+        nbytes = compute_field_nbytes(x=x, y=y, t=t, T_field=T_field)
+        snap = FieldSnapshot(
+            simulation_id=sim_id,
+            x=x,
+            y=y,
+            t=t,
+            T_field=T_field,
+            nbytes=nbytes,
+        )
+        with self._lock:
+            self._retire_existing_locked(sim_id)
+            if nbytes > self._max_bytes:
+                self._record_evicted_locked(sim_id)
+                evicted = self._evict_unpinned_locked()
+                if sim_id not in evicted:
+                    evicted.append(sim_id)
+                return evicted
+            self._evicted_ids.pop(sim_id, None)
+            self._slots[sim_id] = _FieldCacheSlot(snapshot=snap, pins=0, retired=False)
+            self._slots.move_to_end(sim_id)
+            self._total_bytes += nbytes
+            return self._evict_unpinned_locked(exclude_id=sim_id)
+
+    @contextmanager
+    def borrow(self, sim_id: str) -> Iterator[FieldSnapshot | None]:
+        with self._lock:
+            slot = self._slots.get(sim_id)
+            if slot is None:
+                slot = None
+            else:
+                slot.pins += 1
+                self._slots.move_to_end(sim_id)
+        if slot is None:
+            yield None
+            return
+        try:
+            yield slot.snapshot
+        finally:
+            self._release_slot(slot)
+
+    @contextmanager
+    def pin_loaded(
+        self,
+        sim_id: str,
+        *,
+        x: np.ndarray,
+        y: np.ndarray | None,
+        t: np.ndarray,
+        T_field: np.ndarray,
+    ) -> Iterator[FieldSnapshot]:
+        nbytes = compute_field_nbytes(x=x, y=y, t=t, T_field=T_field)
+        snap = FieldSnapshot(
+            simulation_id=sim_id,
+            x=x,
+            y=y,
+            t=t,
+            T_field=T_field,
+            nbytes=nbytes,
+        )
+        slot: _FieldCacheSlot | None = None
+        with self._lock:
+            existing = self._slots.get(sim_id)
+            if existing is not None:
+                existing.pins += 1
+                self._slots.move_to_end(sim_id)
+                slot = existing
+            elif nbytes <= self._max_bytes:
+                self._evicted_ids.pop(sim_id, None)
+                slot = _FieldCacheSlot(snapshot=snap, pins=1, retired=False)
+                self._slots[sim_id] = slot
+                self._slots.move_to_end(sim_id)
+                self._total_bytes += nbytes
+                self._evict_unpinned_locked(exclude_id=sim_id)
+        if slot is None:
+            # Oversize relative to cache budget (or 0 MB cache): hold only for active caller lifetime.
+            yield snap
+            return
+        try:
+            yield slot.snapshot
+        finally:
+            self._release_slot(slot)
+
+    def remove_many(self, sim_ids: Iterable[str]) -> None:
+        with self._lock:
+            for sid in sim_ids:
+                self._retire_existing_locked(sid)
+
+    def clear(self) -> None:
+        with self._lock:
+            for sid in list(self._slots.keys()):
+                self._retire_existing_locked(sid)
+            self._evicted_ids.clear()
+
+
 class BackendRuntime:
-    """Lifecycle-managed pools, GPU mutex, and checkpoint cache for FastAPI app state."""
+    """Lifecycle-managed pools, GPU mutex, and checkpoint/result caches for FastAPI app state."""
 
     def __init__(self, settings: BackendSettings | None = None) -> None:
         self.settings = settings or BackendSettings()
         self.cache = CheckpointCache(self.settings.outputs_dir)
+        self.field_cache = BoundedFieldCache(self.settings.max_result_cache_bytes)
         self.gpu_lock = threading.Lock()
         self.compare_slots = threading.BoundedSemaphore(max(1, self.settings.max_concurrent_compares))
         self._compares_lock = threading.Lock()
@@ -653,4 +920,5 @@ class BackendRuntime:
         self.executor.shutdown(wait=False, cancel_futures=True)
         if running_futures:
             concurrent.futures.wait(running_futures, timeout=timeout)
+        self.field_cache.clear()
         self.cache.clear()

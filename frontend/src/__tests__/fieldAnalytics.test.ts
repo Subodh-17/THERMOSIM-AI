@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildEnergyTimeAxis,
+  classifyBoundaryFluxMismatch,
   THERMAL_COLORSCALES,
   computeFrameEvolution,
   computePairwiseParity,
@@ -100,5 +101,27 @@ describe("fieldAnalytics utilities (G-31 & Benchmark parity)", () => {
     expect(times).toHaveLength(91);
     expect(times[0]).toBeCloseTo(100, 10);
     expect(times[90]).toBeCloseTo(1000, 10);
+  });
+
+  it("classifies boundary flux mismatch across empty, missing, valid non-empty, genuine zero, and invalid inputs", () => {
+    expect(classifyBoundaryFluxMismatch(null)).toEqual({ status: "empty" });
+    expect(classifyBoundaryFluxMismatch(undefined)).toEqual({ status: "empty" });
+    expect(classifyBoundaryFluxMismatch({})).toEqual({ status: "empty" });
+    expect(classifyBoundaryFluxMismatch({ left: 0.42, right: 1.85 })).toEqual({
+      status: "available",
+      faces: ["left", "right"],
+      values: [0.42, 1.85],
+      hasZeroOnly: false,
+    });
+    expect(classifyBoundaryFluxMismatch({ left: 0, right: 0 })).toEqual({
+      status: "available",
+      faces: ["left", "right"],
+      values: [0, 0],
+      hasZeroOnly: true,
+    });
+    expect(classifyBoundaryFluxMismatch({ right: Number.NaN })).toEqual({ status: "invalid" });
+    expect(classifyBoundaryFluxMismatch({ left: 1.0, right: Number.POSITIVE_INFINITY })).toEqual({ status: "invalid" });
+    expect(classifyBoundaryFluxMismatch({ right: -0.1 })).toEqual({ status: "invalid" });
+    expect(classifyBoundaryFluxMismatch([] as unknown as Record<string, number>)).toEqual({ status: "invalid" });
   });
 });

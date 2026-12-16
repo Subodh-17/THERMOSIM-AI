@@ -285,6 +285,43 @@ export function computePairwiseParity(
 
 export type { PackedNumericField };
 
+export type BoundaryFluxAvailability =
+  | { status: "available"; faces: string[]; values: number[]; hasZeroOnly: boolean }
+  | { status: "empty" }
+  | { status: "invalid" };
+
+/** Classify boundary flux mismatch telemetry so empty `{}` or invalid values never render a blank bar chart. */
+export function classifyBoundaryFluxMismatch(
+  raw: Record<string, number> | null | undefined,
+): BoundaryFluxAvailability {
+  if (raw === null || raw === undefined) {
+    return { status: "empty" };
+  }
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    return { status: "invalid" };
+  }
+  const keys = Object.keys(raw);
+  if (keys.length === 0) {
+    return { status: "empty" };
+  }
+  const faces: string[] = [];
+  const values: number[] = [];
+  for (const face of keys) {
+    const v = (raw as Record<string, unknown>)[face];
+    if (typeof v !== "number" || !Number.isFinite(v) || v < 0) {
+      return { status: "invalid" };
+    }
+    faces.push(face);
+    values.push(v);
+  }
+  return {
+    status: "available",
+    faces,
+    values,
+    hasZeroOnly: values.every((v) => v === 0),
+  };
+}
+
 /** Reconstructs full-resolution timestamps aligned 1-to-1 with un-strided backend energy arrays. */
 export function buildEnergyTimeAxis(tMin: number, tMax: number, ntFull: number, nEnergy: number): number[] {
   if (nEnergy <= 0) return [];

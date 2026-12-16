@@ -1,0 +1,54 @@
+{
+  "case2a_charts_dark.png": {
+    "case_id": "Case-2A",
+    "theme": "dark",
+    "has_boundary_flux_chart": false,
+    "has_energy_imbalance_chart": true,
+    "chart_titles": [
+      "Temperature Evolution T(t)",
+      "2D Line-Cut Profiles (t = 0.00 s)",
+      "First-Law Energy Balance (Full interval t in [0, 1000.0]s)",
+      "Energy Imbalance \u03b5_E(t) [%] (No Neumann/Robin Flux Faces)"
+    ],
+    "axe_violations": 0
+  },
+  "case2a_charts_light.png": {
+    "case_id": "Case-2A",
+    "theme": "light",
+    "has_boundary_flux_chart": false,
+    "has_energy_imbalance_chart": true,
+    "chart_titles": [
+      "Temperature Evolution T(t)",
+      "2D Line-Cut Profiles (t = 0.00 s)",
+      "First-Law Energy Balance (Full interval t in [0, 1000.0]s)",
+      "Energy Imbalance \u03b5_E(t) [%] (No Neumann/Robin Flux Faces)"
+    ],
+    "axe_violations": 0
+  },
+  "case0_charts_dark.png": {
+    "case_id": "Case-0",
+    "theme": "dark",
+    "has_boundary_flux_chart": false,
+    "has_energy_imbalance_chart": true,
+    "chart_titles": [
+      "Temperature Evolution T(t)",
+      "1D Spatial Temperature Profile (t = 0.00 dimensionless)",
+      "First-Law Energy Balance (Full interval t in [0, 1.0]s)",
+      "Energy Imbalance \u03b5_E(t) [%] (No Neumann/Robin Flux Faces)"
+    ],
+    "axe_violations": 0
+  },
+  "case1a_charts_dark.png": {
+    "case_id": "Case-1A",
+    "theme": "dark",
+    "has_boundary_flux_chart": true,
+    "has_energy_imbalance_chart": false,
+    "chart_titles": [
+      "Temperature Evolution T(t)",
+      "1D Spatial Temperature Profile (t = 0.00 s)",
+      "First-Law Energy Balance (Full interval t in [0, 1000.0]s)",
+      "Boundary Flux Residual RMSE by Face"
+    ],
+    "axe_violations": 0
+  }
+}

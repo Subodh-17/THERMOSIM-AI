@@ -7,7 +7,7 @@ from concurrent.futures import Future
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-import hashlib
+from .catalog import CanonicalCaseCatalog
 import json
 import logging
 import math
@@ -34,7 +34,6 @@ from thermosim.physics import (
     compute_boundary_flux_mismatch,
     compute_error_metrics,
     get_canonical_case,
-    list_canonical_cases,
 )
 from thermosim.pinn import (
     PINNConfig,
@@ -285,12 +284,7 @@ class SimulationManager:
         self._worker_local = threading.local()
         self._jobs: dict[str, _SimulationJob] = {}
         self._last_queue_counts: tuple[int, int] = (0, 0)
-        self._evidence_lock = threading.Lock()
-        # Content-addressed cache keyed on ((len, sha256) of metrics, (len, sha256) of eval_manifest)
-        self._canonical_metrics_cache: dict[
-            str,
-            tuple[tuple[tuple[int, str], tuple[int, str] | None], dict[str, Any] | None, str | None, str | None],
-        ] = {}
+        self.catalog = CanonicalCaseCatalog(self.settings.outputs_dir)
         self._validated_2b_lock = threading.Lock()
         self._validated_2b_ref_cache: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None = None
         self._high_nt_2b_ref_cache: dict[int, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = {}
@@ -300,116 +294,14 @@ class SimulationManager:
         case_id: str,
         expected_ckpt_sha: str | None = None,
     ) -> tuple[dict[str, Any] | None, str | None]:
-        """Load canonical metrics.json + verify eval_manifest.json and model.pt SHA-256 content identity."""
-        import json
-
-        cdir = self.settings.outputs_dir / case_id
-        mpath = cdir / "metrics.json"
-        epath = cdir / "eval_manifest.json"
-        ptpath = cdir / "model.pt"
-
-        if not mpath.is_file():
-            with self._evidence_lock:
-                self._canonical_metrics_cache.pop(case_id, None)
-            return None, "metrics_missing"
-
-        try:
-            m_bytes = mpath.read_bytes()
-        except OSError:
-            with self._evidence_lock:
-                self._canonical_metrics_cache.pop(case_id, None)
-            return None, "corrupt_json"
-        m_digest = (len(m_bytes), hashlib.sha256(m_bytes).hexdigest())
-
-        e_bytes: bytes | None = None
-        e_digest: tuple[int, str] | None = None
-        if epath.is_file():
-            try:
-                e_bytes = epath.read_bytes()
-                e_digest = (len(e_bytes), hashlib.sha256(e_bytes).hexdigest())
-            except OSError:
-                e_bytes = None
-                e_digest = (-1, "")
-
-        actual_sha: str | None = None
-        if expected_ckpt_sha is None and ptpath.is_file():
-            try:
-                actual_sha = hashlib.sha256(ptpath.read_bytes()).hexdigest()
-            except OSError:
-                actual_sha = None
-        elif expected_ckpt_sha is not None and not ptpath.is_file():
-            actual_sha = None
-
-        content_key = (m_digest, e_digest)
-        with self._evidence_lock:
-            cached = self._canonical_metrics_cache.get(case_id)
-            if cached is not None and cached[0] == content_key:
-                _ck, data, eval_sha, parse_err = cached
-            else:
-                parse_err = None
-                data = None
-                eval_sha = None
-                try:
-                    raw_m = json.loads(m_bytes.decode("utf-8"))
-                    if not isinstance(raw_m, dict):
-                        parse_err = "invalid_metrics_schema"
-                    else:
-                        data = raw_m
-                except (UnicodeDecodeError, json.JSONDecodeError):
-                    parse_err = "corrupt_json"
-
-                if parse_err is None:
-                    if not epath.is_file():
-                        parse_err = "eval_manifest_missing"
-                    elif e_bytes is None:
-                        parse_err = "corrupt_json"
-                    else:
-                        try:
-                            raw_e = json.loads(e_bytes.decode("utf-8"))
-                            if not isinstance(raw_e, dict):
-                                parse_err = "invalid_metrics_schema"
-                            else:
-                                sh = raw_e.get("checkpoint_sha256")
-                                eval_sha = sh if isinstance(sh, str) else None
-                        except (UnicodeDecodeError, json.JSONDecodeError):
-                            parse_err = "corrupt_json"
-
-                self._canonical_metrics_cache[case_id] = (content_key, data, eval_sha, parse_err)
-
-        if parse_err is not None:
-            return data, parse_err
-
-        ckpt_sha = expected_ckpt_sha or actual_sha
-        if ckpt_sha is None:
-            return data, "checkpoint_missing"
-        if eval_sha is None or ckpt_sha != eval_sha:
-            return data, "checkpoint_hash_mismatch"
-        return data, None
+        """Delegate canonical evidence verification to CanonicalCaseCatalog."""
+        return self.catalog.read_canonical_evidence(case_id, expected_ckpt_sha=expected_ckpt_sha)
 
     def _read_canonical_metrics(self, case_id: str) -> dict[str, Any] | None:
-        data, _err = self._read_canonical_evidence(case_id)
-        return data
+        return self.catalog.read_canonical_metrics(case_id)
 
     def _case_checkpoint_info(self, case_id: str) -> tuple[bool, str | None, str | None, dict[str, Any] | None]:
-        cdir = self.settings.outputs_dir / case_id
-        man_p = cdir / "manifest.json"
-        pt_p = cdir / "model.pt"
-        if not (man_p.is_file() and pt_p.is_file()):
-            return False, None, None, None
-        import json
-
-        try:
-            manifest = json.loads(man_p.read_text(encoding="utf-8"))
-            if not isinstance(manifest, dict):
-                return False, None, None, None
-            pinn_cfg = manifest.get("pinn_config")
-            if not isinstance(pinn_cfg, dict):
-                pinn_cfg = {}
-            mtype = str(pinn_cfg.get("model_type", "mlp"))
-            sha = hashlib.sha256(pt_p.read_bytes()).hexdigest()
-            return True, mtype, sha, pinn_cfg
-        except (OSError, json.JSONDecodeError, ValueError):
-            return False, None, None, None
+        return self.catalog.case_checkpoint_info(case_id)
 
     def shutdown(self, grace_s: float | None = None) -> None:
         """Signal running jobs, cancel queued futures as job_interrupted, and bound executor wait."""
@@ -510,101 +402,13 @@ class SimulationManager:
         )
 
     def list_cases(self) -> list[CaseSummaryResponse]:
-        summaries: list[CaseSummaryResponse] = []
-        for cid in list_canonical_cases():
-            prob = get_canonical_case(cid)
-            has_ckpt, mtype, sha, _cfg = self._case_checkpoint_info(cid)
-            gates = CANONICAL_THRESHOLDS.get(cid, {})
-            is_ref_only = bool(gates.get("reference_only", False))
-            modes = ["pinn_pretrained", "pinn_train", "reference"] if has_ckpt else ["pinn_train", "reference"]
-            val_res = CANONICAL_VALIDATED_RESOLUTIONS.get(cid)
-            if is_ref_only:
-                metrics, ev_err = None, None
-                assess_mode = "reference"
-            elif not has_ckpt:
-                metrics, ev_err = None, "checkpoint_missing"
-                assess_mode = "pinn_pretrained"
-            else:
-                metrics, ev_err = self._read_canonical_evidence(cid, expected_ckpt_sha=sha)
-                assess_mode = "pinn_pretrained"
-            temp_u = "dimensionless" if prob.units.startswith("Dimensionless") else "K"
-            assess, sci_ok = build_validation_assessment(
-                case_id=cid,
-                is_canonical=True,
-                exec_mode=assess_mode,
-                execution_status="not_started",
-                nx=int(val_res["nx"]) if val_res and val_res["nx"] else 101,
-                ny=int(val_res["ny"]) if val_res and val_res["ny"] else None,
-                nt=int(val_res["nt"]) if val_res and val_res["nt"] else 101,
-                temp_unit=temp_u,
-                canonical_metrics=metrics,
-                evidence_error=ev_err,
-            )
-            summaries.append(
-                CaseSummaryResponse(
-                    case_id=prob.case_id,
-                    description=prob.description,
-                    dimension=prob.dimension,
-                    units=prob.units,
-                    material_name=prob.material.name,
-                    Lx=prob.Lx,
-                    Ly=prob.Ly,
-                    t_max=prob.t_max,
-                    checkpoint_available=has_ckpt,
-                    model_type=mtype,
-                    supported_execution_modes=modes,
-                    scientifically_validated=bool(has_ckpt and not is_ref_only and sci_ok),
-                    validated_resolution=val_res,
-                    validation_summary_status=assess.overall_status,
-                )
-            )
-        return summaries
+        return self.catalog.list_cases()
 
     def get_case(self, case_id: str) -> CaseDetailResponse:
         try:
-            prob = get_canonical_case(case_id)
+            return self.catalog.get_case(case_id)
         except KeyError as exc:
             raise BackendError(404, "case_not_found", str(exc)) from exc
-        has_ckpt, mtype, sha, pinn_cfg = self._case_checkpoint_info(case_id)
-        gates = CANONICAL_THRESHOLDS.get(case_id, {})
-        is_ref_only = bool(gates.get("reference_only", False))
-        modes = ["pinn_pretrained", "pinn_train", "reference"] if has_ckpt else ["pinn_train", "reference"]
-        val_res = CANONICAL_VALIDATED_RESOLUTIONS.get(case_id)
-        if is_ref_only:
-            metrics, ev_err = None, None
-            assess_mode = "reference"
-        elif not has_ckpt:
-            metrics, ev_err = None, "checkpoint_missing"
-            assess_mode = "pinn_pretrained"
-        else:
-            metrics, ev_err = self._read_canonical_evidence(case_id, expected_ckpt_sha=sha)
-            assess_mode = "pinn_pretrained"
-        temp_u = "dimensionless" if prob.units.startswith("Dimensionless") else "K"
-        assess, sci_ok = build_validation_assessment(
-            case_id=case_id,
-            is_canonical=True,
-            exec_mode=assess_mode,
-            execution_status="not_started",
-            nx=int(val_res["nx"]) if val_res and val_res["nx"] else 101,
-            ny=int(val_res["ny"]) if val_res and val_res["ny"] else None,
-            nt=int(val_res["nt"]) if val_res and val_res["nt"] else 101,
-            temp_unit=temp_u,
-            canonical_metrics=metrics,
-            evidence_error=ev_err,
-        )
-        return CaseDetailResponse(
-            case_id=prob.case_id,
-            manifest=prob.case_manifest(),
-            checkpoint_available=has_ckpt,
-            model_type=mtype,
-            checkpoint_sha256=sha,
-            pinn_config=pinn_cfg,
-            canonical_metrics=metrics,
-            supported_execution_modes=modes,
-            scientifically_validated=bool(has_ckpt and not is_ref_only and sci_ok),
-            validated_resolution=val_res,
-            validation_assessment=assess,
-        )
 
     def _resolve_problem_and_validate(self, req: SimulationRunRequest) -> _ResolvedProblem:
         base_prob: ProblemSpec | None = None

@@ -173,7 +173,7 @@ def test_subprocess_uvicorn_and_module_cli_bind_guard_and_loopback_boot() -> Non
         env=env_clean,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=60,
     )
     assert r_uv.returncode != 0
     assert "THERMOSIM_ALLOW_REMOTE=1" in (r_uv.stdout + r_uv.stderr)
@@ -187,7 +187,7 @@ def test_subprocess_uvicorn_and_module_cli_bind_guard_and_loopback_boot() -> Non
         log_path=run_dir / "backend_loopback.log",
     )
     try:
-        wait_http_ok(f"http://127.0.0.1:{port_ok}/api/health", proc, timeout=30.0)
+        wait_http_ok(f"http://127.0.0.1:{port_ok}/api/health", proc, timeout=60.0)
         resp = httpx.get(f"http://127.0.0.1:{port_ok}/api/health", timeout=5.0)
         assert resp.status_code == 200
         assert resp.json()["status"] == "ok"

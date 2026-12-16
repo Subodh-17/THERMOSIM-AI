@@ -71,14 +71,7 @@ async def start_simulation(
     req_dispatch = payload.model_copy(update={"wait_for_completion": False}) if wait_flag else payload
     status = manager.submit_simulation(req_dispatch)
     if wait_flag:
-        job = manager._get_job(status.simulation_id)
-        wait_deadline = asyncio.get_running_loop().time() + manager.settings.job_timeout_s
-        while not job.done_event.is_set():
-            remaining = wait_deadline - asyncio.get_running_loop().time()
-            if remaining <= 0.0:
-                break
-            await asyncio.sleep(min(0.05, remaining))
-        return manager.get_status(status.simulation_id)
+        return await manager.wait_for(status.simulation_id)
     return status
 
 

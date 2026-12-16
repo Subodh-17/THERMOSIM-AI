@@ -1,6 +1,7 @@
 """Closed-form analytical and Crank-Nicolson numerical reference solvers."""
 
 from .analytical import (
+    ANALYTICAL_CASE_IDS,
     evaluate_analytical,
     solve_case_0_analytical,
     solve_case_1a_analytical,
@@ -16,6 +17,7 @@ from .crank_nicolson import (
 )
 
 __all__ = [
+    "ANALYTICAL_CASE_IDS",
     "ReferenceSolution",
     "evaluate_analytical",
     "solve_1d_crank_nicolson",

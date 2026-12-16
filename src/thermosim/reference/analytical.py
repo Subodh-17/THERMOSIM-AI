@@ -7,6 +7,8 @@ from scipy.optimize import brentq
 
 from thermosim.physics.problem import ProblemSpec
 
+ANALYTICAL_CASE_IDS: tuple[str, ...] = ("Case-0", "Case-1A", "Case-1B", "Case-1C", "Case-2A")
+
 
 def solve_case_0_analytical(x: np.ndarray, t: np.ndarray, alpha: float = 0.4) -> np.ndarray:
     """DeepXDE 1D parity exact solution u(x, t) = exp(-pi^2 * alpha * t) * sin(pi * x)."""

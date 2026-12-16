@@ -20,7 +20,7 @@ from thermosim.physics.conservation import (
 )
 from thermosim.physics.metrics import ErrorMetrics, compute_error_metrics
 from thermosim.physics.problem import ProblemSpec
-from thermosim.reference.analytical import evaluate_analytical
+from thermosim.reference.analytical import ANALYTICAL_CASE_IDS, evaluate_analytical
 from thermosim.reference.crank_nicolson import solve_reference
 from .config import PINNConfig, enforce_tf32_off
 from .losses import compute_pinn_losses
@@ -73,7 +73,7 @@ def _predict_grid_chunked(
     return preds
 
 
-def _eval_boundary_normal_derivs(
+def eval_boundary_normal_derivs(
     model: PINNModel,
     problem: ProblemSpec,
     x: np.ndarray,
@@ -131,7 +131,7 @@ def _eval_boundary_normal_derivs(
     return out
 
 
-def _validation_axes(
+def validation_axes(
     problem: ProblemSpec, nx: int | None, ny: int | None, nt: int
 ) -> tuple[np.ndarray, np.ndarray | None, np.ndarray]:
     """Odd-count uniform (x, y, t) validation axes required by Simpson energy quadrature."""
@@ -149,7 +149,7 @@ def _validation_axes(
     return x, y, t
 
 
-def _predict_T_grid(
+def predict_T_grid(
     model: PINNModel,
     problem: ProblemSpec,
     x: np.ndarray,
@@ -172,7 +172,7 @@ def _predict_T_grid(
     return sc.T_ref + sc.Delta_T_ref * theta
 
 
-def _energy_window_start(problem: ProblemSpec, t: np.ndarray) -> tuple[int, str]:
+def energy_window_start(problem: ProblemSpec, t: np.ndarray) -> tuple[int, str]:
     """Start index of the gated energy window: post-step (odd length) for step-Dirichlet cases, else 0."""
     nt = t.shape[0]
     has_dirichlet = any(bc.kind == "dirichlet" for bc in problem.bcs.values())
@@ -183,6 +183,13 @@ def _energy_window_start(problem: ProblemSpec, t: np.ndarray) -> tuple[int, str]
     if (nt - start_idx) % 2 == 0:
         start_idx = max(0, start_idx - 1) if start_idx + 1 > nt - 3 else start_idx + 1
     return start_idx, f"Post-step window t >= {t[start_idx]:.2f}s (odd Nt={nt - start_idx})"
+
+
+# Backward-compatible private aliases
+_eval_boundary_normal_derivs = eval_boundary_normal_derivs
+_validation_axes = validation_axes
+_predict_T_grid = predict_T_grid
+_energy_window_start = energy_window_start
 
 
 def audit_pinn_energy_convergence(
@@ -250,7 +257,7 @@ def evaluate_pinn_against_reference(
     T_pinn = _predict_T_grid(model, problem, x, y, t, device, dtype)
 
     # Reference evaluation on identical grid points
-    if problem.case_id in ("Case-0", "Case-1A", "Case-1B", "Case-1C", "Case-2A"):
+    if problem.case_id in ANALYTICAL_CASE_IDS:
         if problem.case_id == "Case-1C" and nt > 2 and float(t[1]) < 0.5:
             ref_sol = solve_reference(problem, nx=nx_val, ny=ny_val, nt=nt)
             T_ref = ref_sol.T

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from concurrent.futures import Future
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -39,18 +40,16 @@ from thermosim.pinn import (
     PINNConfig,
     PINNModel,
     compute_pinn_losses,
+    energy_window_start,
     enforce_tf32_off,
+    eval_boundary_normal_derivs,
+    predict_T_grid,
     resolve_step_lift_params,
     sample_collocation_batch,
     train_pinn,
+    validation_axes,
 )
-from thermosim.pinn.evaluate import (
-    _energy_window_start,
-    _eval_boundary_normal_derivs,
-    _predict_T_grid,
-    _validation_axes,
-)
-from thermosim.reference import evaluate_analytical, solve_reference
+from thermosim.reference import ANALYTICAL_CASE_IDS, evaluate_analytical, solve_reference
 from .core import BackendRuntime, BackendSettings, CANONICAL_VALIDATED_RESOLUTIONS, estimate_job_memory_mb
 from .binary_protocol import DTypeName, encode_binary_envelope
 from .store import JobStore, ResultCorruptError, ResultExpiredError
@@ -196,6 +195,52 @@ def _build_ic_callable(ic_in: InitialConditionInput, Lx: float, Ly: float | None
     return lambda x, y: t0 + amp * np.sin(math.pi * np.asarray(x, dtype=np.float64) / Lx) * np.sin(
         math.pi * np.asarray(y, dtype=np.float64) / Ly
     )
+
+
+def _has_t0_dirichlet_ic_mismatch(
+    dim: int,
+    lx: float,
+    ly: float | None,
+    ic_fn: Any,
+    bcs: dict[str, BoundaryCondition],
+) -> bool:
+    """Return True iff any Dirichlet boundary face disagrees with initial condition at t = 0."""
+    n_samples = 17
+    if dim == 1:
+        probes: tuple[tuple[str, np.ndarray], ...] = (
+            ("left", np.array([0.0], dtype=np.float64)),
+            ("right", np.array([lx], dtype=np.float64)),
+        )
+        for face, x_pt in probes:
+            bc = bcs[face]
+            if bc.kind != "dirichlet" or bc.value is None:
+                continue
+            ic_val = float(np.asarray(ic_fn(x_pt), dtype=np.float64).reshape(-1)[0])
+            bc_val = float(bc.value)
+            tol = 1e-6 * max(1.0, abs(ic_val), abs(bc_val))
+            if abs(ic_val - bc_val) > tol:
+                return True
+        return False
+
+    assert ly is not None
+    xs = np.linspace(0.0, lx, n_samples, dtype=np.float64)
+    ys = np.linspace(0.0, float(ly), n_samples, dtype=np.float64)
+    probes_2d: tuple[tuple[str, np.ndarray, np.ndarray], ...] = (
+        ("left", np.zeros_like(ys), ys),
+        ("right", np.full_like(ys, lx), ys),
+        ("bottom", xs, np.zeros_like(xs)),
+        ("top", xs, np.full_like(xs, float(ly))),
+    )
+    for face, x_pts, y_pts in probes_2d:
+        bc = bcs[face]
+        if bc.kind != "dirichlet" or bc.value is None:
+            continue
+        ic_vals = np.asarray(ic_fn(x_pts, y_pts), dtype=np.float64)
+        bc_val = float(bc.value)
+        tol = 1e-6 * max(1.0, float(np.max(np.abs(ic_vals))), abs(bc_val))
+        if float(np.max(np.abs(ic_vals - bc_val))) > tol:
+            return True
+    return False
 
 
 def _bc_to_domain(bc_in: BoundaryConditionInput, is_si: bool) -> BoundaryCondition:
@@ -632,8 +677,10 @@ class SimulationManager:
                 assert base_prob is not None
                 bcs = dict(base_prob.bcs)
 
-            has_dirichlet = any(bc.kind == "dirichlet" for bc in bcs.values())
-            is_step = bool(base_prob.is_step_discontinuous) if (base_prob and req.boundary_conditions is None and req.initial_temperature is None) else has_dirichlet
+            if base_prob and req.boundary_conditions is None and req.initial_temperature is None:
+                is_step = bool(base_prob.is_step_discontinuous)
+            else:
+                is_step = _has_t0_dirichlet_ic_mismatch(dim, lx, ly, ic_fn, bcs)
             cid = f"custom-{base_prob.case_id if base_prob else 'problem'}"
             try:
                 prob = ProblemSpec(
@@ -783,11 +830,11 @@ class SimulationManager:
             )
 
         if exec_mode == "reference" and req.reference_solver == "analytical":
-            if not is_canonical or prob.case_id not in ("Case-0", "Case-1A", "Case-1B", "Case-1C", "Case-2A"):
+            if not is_canonical or prob.case_id not in ANALYTICAL_CASE_IDS:
                 raise BackendError(
                     422,
                     "analytical_unavailable",
-                    "Analytical solver is only available for unmodified Case-0, Case-1A, Case-1B, Case-1C, Case-2A; use 'crank_nicolson' or 'auto'.",
+                    f"Analytical solver is only available for unmodified {', '.join(ANALYTICAL_CASE_IDS)}; use 'crank_nicolson' or 'auto'.",
                 )
 
         return _ResolvedProblem(
@@ -988,7 +1035,7 @@ class SimulationManager:
 
         try:
             self._check_abort(job)
-            x, y, t = _validation_axes(prob, res.nx, res.ny, res.nt)
+            x, y, t = validation_axes(prob, res.nx, res.ny, res.nt)
             sc = prob.compute_scaling()
 
             t_load_s = 0.0
@@ -1089,12 +1136,12 @@ class SimulationManager:
                 dtp = next(model.parameters()).dtype
                 if dev.type == "cuda":
                     with self._gpu(job):
-                        dT_dn_bdry = _eval_boundary_normal_derivs(model, prob, x, t, y, dev, dtp)
+                        dT_dn_bdry = eval_boundary_normal_derivs(model, prob, x, t, y, dev, dtp)
                 else:
-                    dT_dn_bdry = _eval_boundary_normal_derivs(model, prob, x, t, y, dev, dtp)
+                    dT_dn_bdry = eval_boundary_normal_derivs(model, prob, x, t, y, dev, dtp)
 
             full_eb = audit_energy_conservation(prob, x, t, T_field, y=y, dT_dn_bdry=dT_dn_bdry)
-            start_idx, win_note = _energy_window_start(prob, t)
+            start_idx, win_note = energy_window_start(prob, t)
             if start_idx > 0:
                 dn_win = {k: v[start_idx:] for k, v in dT_dn_bdry.items()} if dT_dn_bdry is not None else None
                 eb = audit_energy_conservation(prob, x, t[start_idx:], T_field[start_idx:], y=y, dT_dn_bdry=dn_win)
@@ -1463,8 +1510,8 @@ class SimulationManager:
             dtp = next(model.parameters()).dtype
             if dev.type == "cuda":
                 with self._gpu():
-                    return _predict_T_grid(model, prob, x, y, t, dev, dtp)
-            return _predict_T_grid(model, prob, x, y, t, dev, dtp)
+                    return predict_T_grid(model, prob, x, y, t, dev, dtp)
+            return predict_T_grid(model, prob, x, y, t, dev, dtp)
 
         if y is None:
             T_m, X_m = np.meshgrid(t / prob.t_max, x / sc.L_ref, indexing="ij")
@@ -1515,7 +1562,7 @@ class SimulationManager:
         nx, nt = int(x.shape[0]), int(t.shape[0])
         ny = int(y.shape[0]) if y is not None else None
         use_analytical = solver_choice == "analytical" or (
-            solver_choice == "auto" and prob.case_id in ("Case-0", "Case-1A", "Case-1B", "Case-1C", "Case-2A")
+            solver_choice == "auto" and prob.case_id in ANALYTICAL_CASE_IDS
         )
         if use_analytical:
             if prob.case_id == "Case-1C" and nt > 2 and float(t[1]) < 0.5:
@@ -1533,6 +1580,27 @@ class SimulationManager:
             return sol.T[::2], str(sol.metadata["solver"])
         sol = solve_reference(prob, nx=nx, ny=ny, nt=nt)
         return sol.T, str(sol.metadata["solver"])
+
+    async def wait_for(
+        self,
+        simulation_id: str,
+        *,
+        timeout_s: float | None = None,
+        poll_interval_s: float = 0.05,
+    ) -> SimulationStatusResponse:
+        """Wait asynchronously for a submitted job to reach completion or timeout_s."""
+        with self._jobs_lock:
+            job = self._jobs.get(simulation_id)
+        if job is None:
+            return self.get_status(simulation_id)
+        wait_bound = self.settings.job_timeout_s if timeout_s is None else max(0.0, float(timeout_s))
+        wait_deadline = asyncio.get_running_loop().time() + wait_bound
+        while not job.done_event.is_set():
+            remaining = wait_deadline - asyncio.get_running_loop().time()
+            if remaining <= 0.0:
+                break
+            await asyncio.sleep(min(poll_interval_s, remaining))
+        return self.get_status(simulation_id)
 
     def _get_job(self, sim_id: str) -> _SimulationJob:
         with self._jobs_lock:
@@ -2329,7 +2397,7 @@ class SimulationManager:
         log.info("compare_started job_id=%s solver=%s", sim_id, req.reference_solver)
 
         if req.reference_solver == "analytical" and (
-            not snap_is_canonical or prob.case_id not in ("Case-0", "Case-1A", "Case-1B", "Case-1C", "Case-2A")
+            not snap_is_canonical or prob.case_id not in ANALYTICAL_CASE_IDS
         ):
             raise BackendError(
                 422,
@@ -2395,7 +2463,7 @@ class SimulationManager:
             }
 
         ref_full_eb = audit_energy_conservation(prob, x, t, T_ref, y=y)
-        start_idx, _win_note = _energy_window_start(prob, t)
+        start_idx, _win_note = energy_window_start(prob, t)
         ref_eb = audit_energy_conservation(prob, x, t[start_idx:], T_ref[start_idx:], y=y) if start_idx > 0 else ref_full_eb
 
         du_ref_final = float(ref_full_eb.delta_U[-1])

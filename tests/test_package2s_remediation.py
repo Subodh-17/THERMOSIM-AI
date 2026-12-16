@@ -324,6 +324,11 @@ def test_fm4_case2b_high_nt_wall_step_discontinuity_and_non_authoritative() -> N
         assert abs(ref401[1, 0, 10] - 350.0) < 1e-6  # Was ~325.0 K in buggy upsampler!
         assert abs(ref401[2, 0, 10] - 350.0) < 1e-6
         assert float(np.max(np.abs(ref401 - truth401_sub))) < 1e-9
+        # L-4: Independent nt=1201 CN temporal convergence check (step1 <= 0.5 K, decays <= 0.05 K for t >= 50s)
+        sol1201_ind = solve_reference(prob, nx=101, ny=101, nt=1201)
+        diff_401_vs_1201 = np.abs(ref401 - sol1201_ind.T[::3, ::5, ::5])
+        assert float(np.max(diff_401_vs_1201[1])) < 0.50
+        assert float(np.max(diff_401_vs_1201[int(np.searchsorted(sol401_ind.t, 50.0)) :])) < 0.05
         pinn_vs_ind = compute_error_metrics(res401_before, truth401_sub, t_base=sc.T_base)
         assert abs(c401["metrics"]["relative_l2_delta_t"] - pinn_vs_ind.relative_l2_delta_t) < 1e-12
 

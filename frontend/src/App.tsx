@@ -9,6 +9,7 @@ import type {
   CaseDetailResponse,
   CaseSummaryResponse,
   CompareResponse,
+  FieldTransportDType,
   HealthResponse,
   HistoryLoadState,
   PollingStatusState,
@@ -220,7 +221,10 @@ export default function App() {
   );
 
   const loadSimulationOutput = useCallback(
-    async (simId: string, opts?: { autoDownsample?: boolean; switchTab?: boolean; silentOnUnavailable?: boolean }) => {
+    async (
+      simId: string,
+      opts?: { autoDownsample?: boolean; dtype?: FieldTransportDType; switchTab?: boolean; silentOnUnavailable?: boolean },
+    ) => {
       const myLoadGen = ++loadGenRef.current;
       activeLoadIdRef.current = simId;
       if (resultsAbortRef.current) {
@@ -230,8 +234,14 @@ export default function App() {
       resultsAbortRef.current = controller;
       invalidateComparison();
       try {
+        const knownRun = recentRunsRef.current.find((r) => r.simulation_id === simId);
+        const estGridPts =
+          knownRun?.nx && knownRun?.nt ? knownRun.nx * (knownRun.ny ?? 1) * knownRun.nt : null;
+        const resolvedDtype: FieldTransportDType | undefined =
+          opts?.dtype ?? (estGridPts !== null && estGridPts <= 60_000 ? "float64" : undefined);
         const res = await apiClient.getSimulationResults(simId, {
           autoDownsample: opts?.autoDownsample ?? true,
+          ...(resolvedDtype ? { dtype: resolvedDtype } : {}),
           signal: controller.signal,
         });
         if (
@@ -724,7 +734,12 @@ export default function App() {
           spatial_stride: results.temperature_field.spatial_stride,
           auto_downsample: results.temperature_field.downsampled,
         },
-        { signal: controller.signal },
+        {
+          signal: controller.signal,
+          ...(results.temperature_field.transport_dtype
+            ? { dtype: results.temperature_field.transport_dtype }
+            : {}),
+        },
       );
       if (isStaleCompare(cmp.simulation_id)) {
         return;
@@ -948,7 +963,7 @@ export default function App() {
                 isComparing={isComparing}
                 theme={theme}
                 onRunComparison={(solver) => void handleRunComparison(solver)}
-                onLoadFullResolution={(sid) => void loadSimulationOutput(sid, { autoDownsample: false })}
+                onLoadFullResolution={(sid) => void loadSimulationOutput(sid, { autoDownsample: false, dtype: "float64" })}
               />
             </Suspense>
           </PanelErrorBoundary>

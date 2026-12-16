@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from fastapi import APIRouter, Depends, Query, Request
+from typing import Literal
+from fastapi import APIRouter, Depends, Query, Request, Response
 
 log = logging.getLogger("thermosim.backend")
 
+from .binary_protocol import DTypeName
 from .schemas import (
     CaseDetailResponse,
     CaseSummaryResponse,
@@ -110,8 +112,24 @@ async def get_simulation_results(
     t_stride: int = Query(default=1, ge=1, le=50, description="Temporal downsampling stride"),
     spatial_stride: int = Query(default=1, ge=1, le=20, description="Spatial downsampling stride"),
     auto_downsample: bool = Query(default=False, description="Automatically pick strides to fit max_response_points"),
+    encoding: Literal["json", "binary"] = Query(default="json", description="Response encoding: nested JSON or TSIM v1 binary stream"),
+    dtype: DTypeName = Query(default="float64", description="Binary tensor dtype when encoding=binary"),
     manager: SimulationManager = Depends(get_manager),
-) -> SimulationResultsResponse:
+) -> SimulationResultsResponse | Response:
+    if encoding == "binary":
+        blob = await asyncio.to_thread(
+            manager.get_results_binary,
+            simulation_id,
+            t_stride,
+            spatial_stride,
+            auto_downsample,
+            dtype,
+        )
+        return Response(
+            content=blob,
+            media_type="application/octet-stream",
+            headers={"X-ThermoSim-Encoding": f"tsim-v1-{dtype}"},
+        )
     return await asyncio.to_thread(manager.get_results, simulation_id, t_stride, spatial_stride, auto_downsample)
 
 
@@ -119,8 +137,10 @@ async def get_simulation_results(
 async def compare_simulation(
     simulation_id: str,
     payload: CompareRequest | None = None,
+    encoding: Literal["json", "binary"] = Query(default="json", description="Response encoding: nested JSON or TSIM v1 binary stream"),
+    dtype: DTypeName = Query(default="float64", description="Binary tensor dtype when encoding=binary"),
     manager: SimulationManager = Depends(get_manager),
-) -> CompareResponse:
+) -> CompareResponse | Response:
     req = payload or CompareRequest()
     if not manager.runtime.try_acquire_compare():
         log.warning(
@@ -140,6 +160,13 @@ async def compare_simulation(
         manager.runtime.compares_in_flight,
     )
     try:
+        if encoding == "binary":
+            blob = await asyncio.to_thread(manager.compare_with_reference_binary, simulation_id, req, dtype)
+            return Response(
+                content=blob,
+                media_type="application/octet-stream",
+                headers={"X-ThermoSim-Encoding": f"tsim-v1-{dtype}"},
+            )
         return await asyncio.to_thread(manager.compare_with_reference, simulation_id, req)
     finally:
         manager.runtime.release_compare()

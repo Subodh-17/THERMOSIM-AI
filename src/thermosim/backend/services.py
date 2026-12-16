@@ -52,6 +52,7 @@ from thermosim.pinn.evaluate import (
 )
 from thermosim.reference import evaluate_analytical, solve_reference
 from .core import BackendRuntime, BackendSettings, CANONICAL_VALIDATED_RESOLUTIONS, estimate_job_memory_mb
+from .binary_protocol import DTypeName, encode_binary_envelope
 from .store import JobStore, ResultCorruptError, ResultExpiredError
 from .schemas import (
     BoundaryConditionInput,
@@ -2022,13 +2023,16 @@ class SimulationManager:
             "scientifically_validated": bool(row["scientifically_validated"]),
         }
 
-    def get_results(
+    def _prepare_results_payload(
         self,
         sim_id: str,
         t_stride: int = 1,
         spatial_stride: int = 1,
         auto_downsample: bool = False,
-    ) -> SimulationResultsResponse:
+        *,
+        max_points: int,
+        include_list_data: bool,
+    ) -> tuple[SimulationResultsResponse, np.ndarray]:
         if t_stride < 1 or spatial_stride < 1:
             raise BackendError(422, "invalid_stride", "t_stride and spatial_stride must be >= 1.")
         snap = self._load_completed_snapshot(sim_id, need_problem=False)
@@ -2056,16 +2060,24 @@ class SimulationManager:
             T_sl = snap_T[::t_stride, ::spatial_stride, ::spatial_stride]
             y_list = [float(v) for v in y_sl]
 
-        if T_sl.size > self.settings.max_response_points:
+        if T_sl.size > max_points:
             raise BackendError(
                 422,
                 "response_size_exceeded",
-                f"Result array ({T_sl.size:,} points) exceeds max_response_points={self.settings.max_response_points:,}; pass t_stride or spatial_stride (or auto_downsample=true).",
+                f"Result array ({T_sl.size:,} points) exceeds max_response_points={max_points:,}; pass t_stride or spatial_stride (or auto_downsample=true).",
+            )
+
+        expected_shape = [int(t_sl.shape[0]), int(x_sl.shape[0])] + ([int(len(y_list))] if y_list is not None else [])
+        if list(T_sl.shape) != expected_shape:
+            raise BackendError(
+                500,
+                "shape_mismatch",
+                f"Sliced temperature array shape {list(T_sl.shape)} disagrees with coordinate axes {expected_shape}.",
             )
 
         is_dimless = snap_meta.material["units"]["k"] == "dimensionless"
         temp_u = "dimensionless" if is_dimless else "K"
-        return SimulationResultsResponse(
+        resp = SimulationResultsResponse(
             simulation_id=sim_id,
             status="completed",
             metadata=snap_meta,
@@ -2080,7 +2092,7 @@ class SimulationManager:
                 },
             ),
             temperature_field=TemperatureFieldPayload(
-                data=T_sl.tolist(),
+                data=T_sl.tolist() if include_list_data else [],
                 shape=list(T_sl.shape),
                 original_shape=list(snap_T.shape),
                 t_stride=t_stride,
@@ -2092,6 +2104,48 @@ class SimulationManager:
             energy_metrics=snap_energy,
             execution_timing=snap_timing,
             prediction_provenance=snap_prov,
+        )
+        return resp, T_sl
+
+    def get_results(
+        self,
+        sim_id: str,
+        t_stride: int = 1,
+        spatial_stride: int = 1,
+        auto_downsample: bool = False,
+    ) -> SimulationResultsResponse:
+        resp, _T_sl = self._prepare_results_payload(
+            sim_id,
+            t_stride=t_stride,
+            spatial_stride=spatial_stride,
+            auto_downsample=auto_downsample,
+            max_points=self.settings.max_response_points,
+            include_list_data=True,
+        )
+        return resp
+
+    def get_results_binary(
+        self,
+        sim_id: str,
+        t_stride: int = 1,
+        spatial_stride: int = 1,
+        auto_downsample: bool = False,
+        dtype: DTypeName = "float64",
+    ) -> bytes:
+        max_binary_points = max(self.settings.max_response_points, self.settings.max_canonical_2d_grid_points)
+        resp, T_sl = self._prepare_results_payload(
+            sim_id,
+            t_stride=t_stride,
+            spatial_stride=spatial_stride,
+            auto_downsample=auto_downsample,
+            max_points=max_binary_points,
+            include_list_data=False,
+        )
+        return encode_binary_envelope(
+            kind=1,
+            dtype=dtype,
+            metadata_dict=resp.model_dump(mode="json"),
+            arrays=[("temperature_field", T_sl)],
         )
 
     def _resolve_validated_case2b_reference(
@@ -2236,7 +2290,14 @@ class SimulationManager:
         }
         return T_out, "2D Sparse Crank-Nicolson (splu, Validated 101x101x201 Methodology)", ref_cfg
 
-    def compare_with_reference(self, sim_id: str, req: CompareRequest) -> CompareResponse:
+    def _prepare_comparison_payload(
+        self,
+        sim_id: str,
+        req: CompareRequest,
+        *,
+        max_points: int,
+        include_list_data: bool,
+    ) -> tuple[CompareResponse, np.ndarray | None, np.ndarray | None]:
         if req.expected_simulation_id is not None and req.expected_simulation_id != sim_id:
             raise BackendError(
                 409,
@@ -2570,6 +2631,8 @@ class SimulationManager:
         abs_err = np.abs(T_field - T_ref)
         ref_out: list[Any] | None = None
         err_out: list[Any] | None = None
+        ref_arr: np.ndarray | None = None
+        err_arr: np.ndarray | None = None
         fields_ds = False
         fields_shape: list[int] | None = None
         if req.include_fields:
@@ -2580,14 +2643,18 @@ class SimulationManager:
                 )
             T_ref_sl = T_ref[::ts, ::ss] if y is None else T_ref[::ts, ::ss, ::ss]
             err_sl = abs_err[::ts, ::ss] if y is None else abs_err[::ts, ::ss, ::ss]
-            if T_ref_sl.size > self.settings.max_response_points:
+            if T_ref_sl.size > max_points:
                 raise BackendError(
                     422,
                     "response_size_exceeded",
-                    f"Comparison field array ({T_ref_sl.size:,} points) exceeds max_response_points={self.settings.max_response_points:,}; pass strides or auto_downsample=true.",
+                    f"Comparison field array ({T_ref_sl.size:,} points) exceeds max_response_points={max_points:,}; pass strides or auto_downsample=true.",
                 )
-            ref_out = T_ref_sl.tolist()
-            err_out = err_sl.tolist()
+            if include_list_data:
+                ref_out = T_ref_sl.tolist()
+                err_out = err_sl.tolist()
+            else:
+                ref_arr = T_ref_sl
+                err_arr = err_sl
             fields_ds = ts > 1 or ss > 1
             fields_shape = list(T_ref_sl.shape)
 
@@ -2618,7 +2685,7 @@ class SimulationManager:
             stored_val_status,
             time.perf_counter() - t_cmp0,
         )
-        return CompareResponse(
+        resp = CompareResponse(
             simulation_id=sim_id,
             primary_source=snap_prov.source_label,
             reference_method=ref_method,
@@ -2653,4 +2720,40 @@ class SimulationManager:
             job_scientifically_validated=stored_sci_ok,
             job_validation_assessment=stored_val_assess,
             limitations=limitations,
+        )
+        return resp, ref_arr, err_arr
+
+    def compare_with_reference(self, sim_id: str, req: CompareRequest) -> CompareResponse:
+        resp, _ref_arr, _err_arr = self._prepare_comparison_payload(
+            sim_id,
+            req,
+            max_points=self.settings.max_response_points,
+            include_list_data=True,
+        )
+        return resp
+
+    def compare_with_reference_binary(
+        self,
+        sim_id: str,
+        req: CompareRequest,
+        dtype: DTypeName = "float64",
+    ) -> bytes:
+        max_binary_points = max(self.settings.max_response_points, self.settings.max_canonical_2d_grid_points)
+        resp, ref_arr, err_arr = self._prepare_comparison_payload(
+            sim_id,
+            req,
+            max_points=max_binary_points,
+            include_list_data=False,
+        )
+        arrays: list[tuple[str, np.ndarray]] = []
+        if ref_arr is not None and err_arr is not None:
+            arrays = [
+                ("reference_temperature_field", ref_arr),
+                ("abs_error_field", err_arr),
+            ]
+        return encode_binary_envelope(
+            kind=2,
+            dtype=dtype,
+            metadata_dict=resp.model_dump(mode="json"),
+            arrays=arrays,
         )

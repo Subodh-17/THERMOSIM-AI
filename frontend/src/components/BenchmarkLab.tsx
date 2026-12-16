@@ -106,8 +106,13 @@ export function BenchmarkLab({ cases, health, systemInfo, recentRuns, theme }: B
       }
       const st = await apiClient.getSimulationStatus(simId, { signal });
       if (st.status === "completed") {
-        // Request un-downsampled full grid (capped <= max_response_points) for exact parity verification
-        return apiClient.getSimulationResults(simId, { autoDownsample: false, signal });
+        // Request un-downsampled full grid in lossless float64 binary for exact parity verification
+        return apiClient.getSimulationResults(simId, {
+          autoDownsample: false,
+          encoding: "binary",
+          dtype: "float64",
+          signal,
+        });
       }
       if (st.status === "failed" || st.status === "cancelled") {
         throw new Error(st.error ? `${st.error.code}: ${st.error.message}` : `Job ${simId} ended as ${st.status}`);
@@ -185,7 +190,10 @@ export function BenchmarkLab({ cases, health, systemInfo, recentRuns, theme }: B
         const parity =
           target.backend === "seq_cpu" || !baselineResult
             ? { relL2: 0, lInf: 0 }
-            : computePairwiseParity(res.temperature_field.data, baselineResult.temperature_field.data);
+            : computePairwiseParity(
+                res.temperature_field.packed ?? res.temperature_field.data,
+                baselineResult.temperature_field.packed ?? baselineResult.temperature_field.data,
+              );
 
         const row: BenchmarkMeasurement = {
           backend: target.backend,
@@ -245,7 +253,7 @@ export function BenchmarkLab({ cases, health, systemInfo, recentRuns, theme }: B
               </h1>
             </div>
             <p className="mt-1 max-w-3xl text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-              Dispatches live PINN grid evaluations (<span className="mono-num">float32</span>) strictly sequentially across{" "}
+              Dispatches live PINN grid evaluations strictly sequentially across{" "}
               <span className="mono-num">seq_cpu</span>, <span className="mono-num">thread_cpu</span>, and{" "}
               <span className="mono-num">cuda_gpu</span> via <span className="mono-num">/api/simulations/run</span>{" "}
               with exact full-grid parity verification against sequential execution.

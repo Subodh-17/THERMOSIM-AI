@@ -7,7 +7,8 @@ import type {
   ThemeMode,
   ThermalColormap,
 } from "../types/api";
-import { computeUnionColorRange, THERMAL_COLORSCALES, transpose2D } from "../utils/fieldAnalytics";
+import { get1DFrameSlice, get2DFrameTransposed } from "../utils/binaryTransport";
+import { computeUnionColorRange, THERMAL_COLORSCALES } from "../utils/fieldAnalytics";
 import { getPlotlyPalette } from "../utils/theme";
 import { axisTone, badgeStyleForTone } from "../utils/validationStyles";
 import { PanelErrorBoundary } from "./PanelErrorBoundary";
@@ -47,17 +48,32 @@ export function ComparisonPanel({
   const tempU = coordinates.units.temperature;
   const timeShortUnit = timeU === "dimensionless" ? "" : timeU;
   const tTitleFmt = currentTime.toFixed(Math.abs(metadata.time_interval.t_max) <= 5 ? 3 : 2);
-  const palette = getPlotlyPalette(theme);
+  const palette = useMemo(() => getPlotlyPalette(theme), [theme]);
+
+  const primSrc = temperature_field.packed ?? temperature_field.data;
+  const refSrc = activeComparison?.packed_reference_field ?? activeComparison?.reference_temperature_field ?? null;
+  const errSrc = activeComparison?.packed_abs_error_field ?? activeComparison?.abs_error_field ?? null;
+
+  // Compute shared union [zmin, zmax] once per result/comparison change instead of per animation frame.
+  const unionRange2D = useMemo(() => {
+    if (!is2D || !refSrc) return null;
+    return computeUnionColorRange(
+      primSrc,
+      refSrc,
+      temperature_field.temperature_min,
+      temperature_field.temperature_max,
+    );
+  }, [is2D, primSrc, refSrc, temperature_field.temperature_min, temperature_field.temperature_max]);
 
   const comparePlots = useMemo(() => {
-    if (!activeComparison || !activeComparison.reference_temperature_field || !activeComparison.abs_error_field) {
+    if (!activeComparison || !refSrc || !errSrc) {
       return null;
     }
     const tLabel = `t = ${currentTime.toFixed(2)} ${timeU}`;
     if (!is2D) {
-      const prim = (temperature_field.data as number[][])[safeFrame];
-      const ref = (activeComparison.reference_temperature_field as number[][])[safeFrame];
-      const err = (activeComparison.abs_error_field as number[][])[safeFrame];
+      const prim = get1DFrameSlice(primSrc, safeFrame);
+      const ref = get1DFrameSlice(refSrc, safeFrame);
+      const err = get1DFrameSlice(errSrc, safeFrame);
       return {
         is2D: false as const,
         overlayData: [
@@ -102,16 +118,13 @@ export function ComparisonPanel({
       };
     }
 
-    // G-31 fix: shared union [min, max] range across both Primary and Reference over all frames
-    const unionRange = computeUnionColorRange(
-      temperature_field.data,
-      activeComparison.reference_temperature_field,
-      temperature_field.temperature_min,
-      temperature_field.temperature_max,
-    );
-    const prim2d = transpose2D((temperature_field.data as number[][][])[safeFrame]);
-    const ref2d = transpose2D((activeComparison.reference_temperature_field as number[][][])[safeFrame]);
-    const err2d = transpose2D((activeComparison.abs_error_field as number[][][])[safeFrame]);
+    const unionRange = unionRange2D ?? {
+      zmin: temperature_field.temperature_min,
+      zmax: temperature_field.temperature_max,
+    };
+    const prim2d = get2DFrameTransposed(primSrc, safeFrame);
+    const ref2d = get2DFrameTransposed(refSrc, safeFrame);
+    const err2d = get2DFrameTransposed(errSrc, safeFrame);
     const lut = THERMAL_COLORSCALES[colormap];
     return {
       is2D: true as const,
@@ -156,7 +169,7 @@ export function ComparisonPanel({
         margin: { t: 40, r: 16, b: 52, l: 56 },
       }),
     };
-  }, [activeComparison, is2D, safeFrame, currentTime, coordinates, temperature_field, spaceU, timeU, tempU, colormap, palette]);
+  }, [activeComparison, is2D, primSrc, refSrc, errSrc, unionRange2D, safeFrame, currentTime, coordinates, temperature_field.temperature_min, temperature_field.temperature_max, spaceU, timeU, tempU, colormap, palette]);
 
   const cardStyle = { backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" };
   const subtleStyle = { backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" };

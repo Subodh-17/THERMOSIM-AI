@@ -1,4 +1,5 @@
 import type { CompareResponse, SimulationResultsResponse } from "../types/api";
+import { get1DFrameSlice, get2DXRow, materializeNestedField } from "./binaryTransport";
 
 function escapeCsvAttr(raw: string): string {
   return raw.replace(/"/g, '""');
@@ -51,18 +52,20 @@ export function buildFrameCsvContent(
   lines.push(
     `# downsampled=${String(temperature_field.downsampled)}, t_stride=${temperature_field.t_stride}, spatial_stride=${temperature_field.spatial_stride}, original_grid=${origGrid}, exported_grid=${expGrid}, original_shape=${origShape.join("x")}, exported_shape=${expShape.join("x")}, exported_frame_index=${safeFrame}, original_time_index=${origTimeIdx}, t=${currentTime} ${timeU}, far_boundary_dropped_x=${String(farDroppedX)}${farDroppedY !== null ? `, far_boundary_dropped_y=${String(farDroppedY)}` : ""}`,
   );
+  const fieldSrc = temperature_field.packed ?? temperature_field.data;
   if (!is2D) {
     lines.push(`x_${spaceU},T_${tempU}`);
-    const row = (temperature_field.data as number[][])[safeFrame];
+    const row = get1DFrameSlice(fieldSrc, safeFrame);
     for (let i = 0; i < coordinates.x.length; i++) {
       lines.push(`${coordinates.x[i]},${row[i]}`);
     }
   } else {
     lines.push(`x_${spaceU},y_${spaceU},T_${tempU}`);
-    const mat = (temperature_field.data as number[][][])[safeFrame];
+    const yLen = coordinates.y?.length ?? 0;
     for (let ix = 0; ix < coordinates.x.length; ix++) {
-      for (let iy = 0; iy < (coordinates.y?.length ?? 0); iy++) {
-        lines.push(`${coordinates.x[ix]},${coordinates.y![iy]},${mat[ix][iy]}`);
+      const col = get2DXRow(fieldSrc, safeFrame, ix);
+      for (let iy = 0; iy < yLen; iy++) {
+        lines.push(`${coordinates.x[ix]},${coordinates.y![iy]},${col[iy]}`);
       }
     }
   }
@@ -73,8 +76,29 @@ export function buildFrameCsvContent(
 }
 
 export function buildExportBundle(results: SimulationResultsResponse, comparison: CompareResponse | null) {
-  const { metadata } = results;
+  const { metadata, temperature_field } = results;
   const scopedComparison = comparison && comparison.simulation_id === results.simulation_id ? comparison : null;
+  const { packed: _packedTemp, ...tempFieldPublic } = temperature_field;
+  const exportResults: SimulationResultsResponse = {
+    ...results,
+    temperature_field: {
+      ...tempFieldPublic,
+      data: temperature_field.packed ? materializeNestedField(temperature_field.packed) : temperature_field.data,
+    },
+  };
+  let exportComparison: CompareResponse | null = scopedComparison;
+  if (scopedComparison) {
+    const { packed_reference_field, packed_abs_error_field, ...cmpPublic } = scopedComparison;
+    exportComparison = {
+      ...cmpPublic,
+      reference_temperature_field: packed_reference_field
+        ? materializeNestedField(packed_reference_field)
+        : scopedComparison.reference_temperature_field,
+      abs_error_field: packed_abs_error_field
+        ? materializeNestedField(packed_abs_error_field)
+        : scopedComparison.abs_error_field,
+    };
+  }
   return {
     exported_at_utc: new Date().toISOString(),
     provenance: {
@@ -96,8 +120,8 @@ export function buildExportBundle(results: SimulationResultsResponse, comparison
       numerical_tolerances: metadata.numerical_tolerances ?? {},
     },
     validation_assessment: metadata.validation_assessment ?? null,
-    results,
-    comparison: scopedComparison,
+    results: exportResults,
+    comparison: exportComparison,
     comparison_validation_assessment: scopedComparison?.validation_assessment ?? null,
   };
 }

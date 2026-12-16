@@ -7,10 +7,16 @@ import type {
   ThermalColormap,
 } from "../types/api";
 import {
+  get1DFrameSlice,
+  get1DSpaceTimeRows,
+  get2DFrameTransposed,
+  get2DXRow,
+  get2DYColumn,
+} from "../utils/binaryTransport";
+import {
   buildEnergyTimeAxis,
   computeFrameEvolution,
   THERMAL_COLORSCALES,
-  transpose2D,
 } from "../utils/fieldAnalytics";
 import { getPlotlyPalette } from "../utils/theme";
 import { badgeStyleForTone, overallTone } from "../utils/validationStyles";
@@ -95,9 +101,10 @@ export function VisualisationSuite({
     [metadata.time_interval.t_min, metadata.time_interval.t_max, metadata.resolution.nt, energy_metrics.delta_U_J.length],
   );
 
+  const fieldSrc = temperature_field.packed ?? temperature_field.data;
   const tempEvolution = useMemo(
-    () => computeFrameEvolution(temperature_field.data, is2D, nx, ny),
-    [temperature_field.data, is2D, nx, ny],
+    () => computeFrameEvolution(fieldSrc, is2D, nx, ny),
+    [fieldSrc, is2D, nx, ny],
   );
 
   const currentFrameStats = {
@@ -110,8 +117,8 @@ export function VisualisationSuite({
     const tLabel = `t = ${currentTime.toFixed(2)} ${timeU}`;
     const lut = THERMAL_COLORSCALES[colormap];
     if (!is2D) {
-      const f1d = (temperature_field.data as number[][])[safeFrame];
-      const fInit = (temperature_field.data as number[][])[0];
+      const f1d = get1DFrameSlice(fieldSrc, safeFrame);
+      const fInit = get1DFrameSlice(fieldSrc, 0);
       return {
         primaryData: [
           {
@@ -151,7 +158,7 @@ export function VisualisationSuite({
             type: "heatmap",
             x: coordinates.x,
             y: coordinates.t,
-            z: temperature_field.data as number[][],
+            z: get1DSpaceTimeRows(fieldSrc),
             colorscale: lut,
             zmin: temperature_field.temperature_min,
             zmax: temperature_field.temperature_max,
@@ -176,7 +183,7 @@ export function VisualisationSuite({
       };
     }
 
-    const mat2d = transpose2D((temperature_field.data as number[][][])[safeFrame]);
+    const mat2d = get2DFrameTransposed(fieldSrc, safeFrame);
     if (view3D) {
       return {
         primaryData: [
@@ -237,10 +244,10 @@ export function VisualisationSuite({
           scaleratio: 1,
         },
       },
-      spaceTimeData: null,
+    spaceTimeData: null,
       spaceTimeLayout: null,
     };
-  }, [is2D, view3D, safeFrame, currentTime, coordinates, temperature_field, nx, ny, spaceU, timeU, tempU, colormap, palette]);
+  }, [is2D, view3D, safeFrame, currentTime, coordinates, temperature_field, fieldSrc, nx, ny, spaceU, timeU, tempU, colormap, palette, isDimlessResult]);
 
   const cardStyle = { backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" };
   const overallToneCode = overallTone(activeAssessment?.overall_status ?? "insufficient_evidence");
@@ -287,6 +294,15 @@ export function VisualisationSuite({
               <span className="mono-num" style={{ color: "var(--text-primary)" }}>
                 {execution_timing.total_elapsed_s.toFixed(3)} s
               </span>
+              {temperature_field.transport_encoding === "binary" && (
+                <>
+                  {" "}
+                  &bull; Transport:{" "}
+                  <span className="mono-num" style={{ color: "var(--text-primary)" }}>
+                    binary/{temperature_field.transport_dtype ?? "float32"}
+                  </span>
+                </>
+              )}
               {temperature_field.downsampled && temperature_field.original_shape && (
                 <>
                   {" "}
@@ -310,6 +326,22 @@ export function VisualisationSuite({
                   )}
                 </>
               )}
+              {!temperature_field.downsampled &&
+                temperature_field.transport_encoding === "binary" &&
+                temperature_field.transport_dtype === "float32" &&
+                onLoadFullResolution && (
+                  <>
+                    {" "}
+                    <button
+                      type="button"
+                      onClick={() => onLoadFullResolution(results.simulation_id)}
+                      className="ml-1 underline"
+                      style={{ color: "var(--accent-fg)" }}
+                    >
+                      Load Lossless float64
+                    </button>
+                  </>
+                )}
             </p>
           </div>
 
@@ -530,9 +562,7 @@ export function VisualisationSuite({
                         mode: "lines",
                         name: `T(x, y=${coordinates.y[Math.min(ySliceIdx, ny - 1)]?.toFixed(3)}${spaceU})`,
                         x: coordinates.x,
-                        y: (temperature_field.data as number[][][])[safeFrame].map(
-                          (col) => col[Math.min(ySliceIdx, Math.max(0, ny - 1))],
-                        ),
+                        y: get2DYColumn(fieldSrc, safeFrame, Math.min(ySliceIdx, Math.max(0, ny - 1))),
                         line: { color: palette.linePrimary, width: 2.2 },
                       },
                       {
@@ -540,7 +570,7 @@ export function VisualisationSuite({
                         mode: "lines",
                         name: `T(x=${coordinates.x[Math.min(xSliceIdx, nx - 1)]?.toFixed(3)}${spaceU}, y)`,
                         x: coordinates.y,
-                        y: (temperature_field.data as number[][][])[safeFrame][Math.min(xSliceIdx, Math.max(0, nx - 1))],
+                        y: get2DXRow(fieldSrc, safeFrame, Math.min(xSliceIdx, Math.max(0, nx - 1))),
                         line: { color: palette.lineRef, width: 2 },
                       },
                     ]}

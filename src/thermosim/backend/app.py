@@ -116,6 +116,7 @@ def create_app(settings: BackendSettings | None = None) -> FastAPI:
         allow_credentials=False,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["*"],
+        expose_headers=["X-ThermoSim-Encoding"],
     )
 
     @app_inst.exception_handler(BackendError)

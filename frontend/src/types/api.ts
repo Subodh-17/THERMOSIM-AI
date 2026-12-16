@@ -294,6 +294,15 @@ export interface SimulationMetadataResponse {
   validation_assessment?: ValidationAssessment | null;
 }
 
+export type FieldTransportEncoding = "json" | "binary";
+export type FieldTransportDType = "float32" | "float64";
+
+export interface PackedNumericField {
+  values: Float32Array | Float64Array;
+  shape: number[];
+  dtype: FieldTransportDType;
+}
+
 export interface SimulationResultsResponse {
   simulation_id: string;
   status: "completed";
@@ -306,6 +315,9 @@ export interface SimulationResultsResponse {
   };
   temperature_field: {
     data: number[][] | number[][][];
+    packed?: PackedNumericField;
+    transport_encoding?: FieldTransportEncoding;
+    transport_dtype?: FieldTransportDType;
     shape: number[];
     original_shape?: number[] | null;
     t_stride: number;
@@ -412,6 +424,10 @@ export interface CompareResponse {
   l_inf_vs_time: number[];
   reference_temperature_field: number[][] | number[][][] | null;
   abs_error_field: number[][] | number[][][] | null;
+  packed_reference_field?: PackedNumericField | null;
+  packed_abs_error_field?: PackedNumericField | null;
+  transport_encoding?: FieldTransportEncoding;
+  transport_dtype?: FieldTransportDType;
   fields_downsampled?: boolean;
   fields_shape?: number[] | null;
   coarse_reference_comparison?: CoarseReferenceComparison | null;

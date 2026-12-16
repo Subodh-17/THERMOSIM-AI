@@ -29,6 +29,9 @@ def test_u6_defaults_and_from_env_equality(monkeypatch: pytest.MonkeyPatch) -> N
         "THERMOSIM_OUTPUTS_DIR",
         "THERMOSIM_TORCH_THREADS",
         "THERMOSIM_LOG_LEVEL",
+        "THERMOSIM_HOST",
+        "THERMOSIM_ALLOW_REMOTE",
+        "UVICORN_HOST",
     ):
         monkeypatch.delenv(var, raising=False)
 

@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 import concurrent.futures
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 import hashlib
 import io
+import ipaddress
 import json
 import math
 import os
 from pathlib import Path
+import re
+import sys
 import threading
 from typing import Any
 
@@ -45,6 +49,120 @@ def _parse_cors_origins() -> tuple[str, ...]:
 
 
 _VALID_LOG_LEVELS = frozenset({"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"})
+_LOOPBACK_HOSTNAMES = frozenset({"localhost", "ip6-localhost"})
+_HOSTNAME_RE = re.compile(
+    r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.?$"
+)
+
+
+def _sanitize_for_error(raw: str, max_len: int = 64) -> str:
+    """Return a single-line sanitized preview safe for configuration errors and logs."""
+    cleaned = "".join("?" if (ord(ch) < 32 or ord(ch) == 127) else ch for ch in str(raw))
+    if len(cleaned) > max_len:
+        return cleaned[: max_len - 3] + "..."
+    return cleaned
+
+
+def is_loopback_host(host: str) -> bool:
+    """Validate bind host syntax and return True iff host resolves exclusively to loopback."""
+    if not isinstance(host, str) or not host or host != host.strip():
+        raise ValueError(f"Invalid bind host ({_sanitize_for_error(str(host))!r}): must be a non-empty host or IP.")
+    if any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in host):
+        raise ValueError(f"Invalid bind host ({_sanitize_for_error(host)!r}): whitespace and control characters are disallowed.")
+    if any(tok in host for tok in ("://", "/", "\\", "@", "?", "#")):
+        raise ValueError(f"Invalid bind host ({_sanitize_for_error(host)!r}): URL schemes, paths, and userinfo are disallowed.")
+
+    candidate = host
+    bracketed = host.startswith("[") or host.endswith("]")
+    if bracketed:
+        if not (host.startswith("[") and host.endswith("]") and len(host) > 2):
+            raise ValueError(f"Invalid bind host ({_sanitize_for_error(host)!r}): mismatched IPv6 brackets.")
+        candidate = host[1:-1]
+
+    ip_candidate = candidate
+    if "%" in candidate:
+        ip_candidate, zone = candidate.split("%", 1)
+        if not zone or "%" in zone:
+            raise ValueError(f"Invalid bind host ({_sanitize_for_error(host)!r}): invalid IPv6 zone identifier.")
+
+    try:
+        ip_obj = ipaddress.ip_address(ip_candidate)
+    except ValueError:
+        if bracketed or "%" in candidate or ":" in candidate:
+            raise ValueError(
+                f"Invalid bind host ({_sanitize_for_error(host)!r}): malformed IP literal or unexpected ':port' suffix."
+            ) from None
+        if len(candidate) > 253 or not _HOSTNAME_RE.match(candidate):
+            raise ValueError(f"Invalid bind host ({_sanitize_for_error(host)!r}): invalid hostname syntax.") from None
+        return candidate.rstrip(".").lower() in _LOOPBACK_HOSTNAMES
+
+    if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped is not None:
+        return bool(ip_obj.ipv4_mapped.is_loopback)
+    return bool(ip_obj.is_loopback)
+
+
+def parse_allow_remote_env(raw: str | None) -> bool:
+    """Parse THERMOSIM_ALLOW_REMOTE strictly ('0' or '1' when set)."""
+    if raw is None:
+        return False
+    s = raw.strip()
+    if s == "0":
+        return False
+    if s == "1":
+        return True
+    raise ValueError(
+        f"THERMOSIM_ALLOW_REMOTE must be '0' or '1' when set, got {_sanitize_for_error(raw)!r}."
+    )
+
+
+def validate_bind_host(host: str, *, allow_remote: bool, source: str = "bind host") -> str:
+    """Validate host syntax and block non-loopback binding unless THERMOSIM_ALLOW_REMOTE=1."""
+    try:
+        loopback = is_loopback_host(host)
+    except ValueError as exc:
+        raise ValueError(f"Invalid {source}: {exc}") from exc
+
+    if not loopback and not allow_remote:
+        raise ValueError(
+            f"Refusing non-loopback {source} ({_sanitize_for_error(host)!r}) without THERMOSIM_ALLOW_REMOTE=1. "
+            "THERMOSIM AI exposes an unauthenticated compute API and defaults to loopback-only binding "
+            "(127.0.0.1 / ::1 / localhost). Set THERMOSIM_ALLOW_REMOTE=1 only when deployed behind TLS, "
+            "authentication, and firewall controls."
+        )
+    return host
+
+
+def extract_uvicorn_cli_host(argv: Sequence[str] | None = None) -> str | None:
+    """Extract explicit --host option when invoked via uvicorn CLI, or return None."""
+    args = list(sys.argv if argv is None else argv)
+    if not args:
+        return None
+    if argv is None:
+        prog = Path(args[0]).name.lower()
+        full0 = args[0].lower()
+        is_uvicorn_cli = prog.startswith("uvicorn") or (prog == "__main__.py" and "uvicorn" in full0)
+        if not is_uvicorn_cli:
+            return None
+
+    host_val: str | None = None
+    idx = 1
+    while idx < len(args):
+        tok = args[idx]
+        if tok == "--":
+            break
+        if tok.startswith("--host="):
+            host_val = tok.split("=", 1)[1]
+            if not host_val:
+                raise ValueError("uvicorn --host must not be empty.")
+        elif tok == "--host":
+            if idx + 1 >= len(args):
+                raise ValueError("uvicorn --host requires a value.")
+            host_val = args[idx + 1]
+            if not host_val:
+                raise ValueError("uvicorn --host must not be empty.")
+            idx += 1
+        idx += 1
+    return host_val
 
 
 def _parse_env_int(name: str, default: int, *, min_value: int = 1) -> int:
@@ -158,6 +276,8 @@ class BackendSettings:
     max_concurrent_compares: int = 2
     torch_threads: int | None = None
     log_level: str = "INFO"
+    bind_host: str = "127.0.0.1"
+    allow_remote: bool = False
 
     def __post_init__(self) -> None:
         if self.max_workers < 1:
@@ -176,6 +296,9 @@ class BackendSettings:
             raise ValueError(f"shutdown_grace_s must be finite and >= 0, got {self.shutdown_grace_s}.")
         if self.torch_threads is not None and self.torch_threads < 1:
             raise ValueError(f"torch_threads must be >= 1 when set, got {self.torch_threads}.")
+        if not isinstance(self.allow_remote, bool):
+            raise ValueError(f"allow_remote must be a boolean, got {type(self.allow_remote).__name__}.")
+        validate_bind_host(self.bind_host, allow_remote=self.allow_remote, source="bind_host")
         norm_level = self.log_level.strip().upper()
         if norm_level not in _VALID_LOG_LEVELS:
             raise ValueError(f"log_level must be one of {sorted(_VALID_LOG_LEVELS)}, got {self.log_level!r}.")
@@ -184,6 +307,30 @@ class BackendSettings:
     @classmethod
     def from_env(cls) -> "BackendSettings":
         """Load settings from THERMOSIM_* environment variables with strict startup validation."""
+        allow_remote = parse_allow_remote_env(os.environ.get("THERMOSIM_ALLOW_REMOTE"))
+
+        raw_host = os.environ.get("THERMOSIM_HOST")
+        bind_host = "127.0.0.1"
+        if raw_host is not None:
+            s_host = raw_host.strip()
+            if not s_host:
+                raise ValueError("THERMOSIM_HOST must not be empty when set.")
+            bind_host = validate_bind_host(s_host, allow_remote=allow_remote, source="THERMOSIM_HOST")
+
+        raw_uv_host = os.environ.get("UVICORN_HOST")
+        if raw_uv_host is not None:
+            s_uv_host = raw_uv_host.strip()
+            if not s_uv_host:
+                raise ValueError("UVICORN_HOST must not be empty when set.")
+            uv_validated = validate_bind_host(s_uv_host, allow_remote=allow_remote, source="UVICORN_HOST")
+            if raw_host is None:
+                bind_host = uv_validated
+
+        cli_host = extract_uvicorn_cli_host()
+        if cli_host is not None:
+            cli_validated = validate_bind_host(cli_host, allow_remote=allow_remote, source="uvicorn --host")
+            bind_host = cli_validated
+
         raw_outputs = os.environ.get("THERMOSIM_OUTPUTS_DIR")
         if raw_outputs is None:
             outputs_dir = _default_repo_root() / "experiments" / "pinn" / "outputs"
@@ -233,6 +380,8 @@ class BackendSettings:
             max_concurrent_compares=_parse_env_int("THERMOSIM_MAX_CONCURRENT_COMPARES", 2, min_value=1),
             torch_threads=torch_threads,
             log_level=norm_lvl,
+            bind_host=bind_host,
+            allow_remote=allow_remote,
         )
 
 

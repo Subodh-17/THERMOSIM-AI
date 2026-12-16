@@ -24,18 +24,26 @@ THERMOSIM AI is a full-stack Physics-Informed Neural Network (PINN) engineering 
 Requires **Python 3.11** (CUDA `torch 2.14.0+cu130` tested on Windows 11 with NVIDIA GeForce RTX 5070 Laptop GPU; falls back cleanly to CPU when CUDA is unavailable).
 
 ```powershell
-# Create and activate Python 3.11 environment
+# Create a clean isolated Python 3.11 environment
 py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 
-# Option A: Install pinned core dependencies + editable thermosim package
+# Option A (Recommended — exact reproducible lockfile, preserves CUDA 13.0 torch==2.14.0+cu130):
+# requirements.lock.txt includes --extra-index-url https://download.pytorch.org/whl/cu130
+# and pins runtime, FastAPI/Uvicorn backend, dev/test (pytest/hypothesis), and Playwright E2E packages.
 .\.venv\Scripts\python.exe -m pip install -r requirements.lock.txt
+# Or via uv:
+uv pip install --python .\.venv\Scripts\python.exe --index-strategy unsafe-best-match -r requirements.lock.txt
 
-# Option B: Install editable package with backend, test, and Playwright E2E extras
-.\.venv\Scripts\python.exe -m pip install -e ".[all]"
+# Option B (Range-based editable install when not using the pinned CUDA 13.0 lockfile):
+# Pass --extra-index-url https://download.pytorch.org/whl/cu130 for CUDA Linux/Windows, or omit it
+# on CPU-only/macOS environments (macOS does not have +cu130 wheels, so Option A does not apply there).
+# Note: Option B may resolve newer PyPI versions (e.g., torch 2.15.0) rather than exact .venv pins;
+# use Option A (requirements.lock.txt) to guarantee exact CUDA 13.0 + verified package parity.
+.\.venv\Scripts\python.exe -m pip install --extra-index-url https://download.pytorch.org/whl/cu130 -e ".[all]"
 ```
 
-*(Note: Playwright tests launch headless Microsoft Edge via `channel="msedge"` on Windows; on Linux/macOS or non-Edge machines install Chromium via `.\.venv\Scripts\python.exe -m playwright install chromium`.)*
+*(CUDA compatibility: Never install `torch` from default PyPI alone on a CUDA 13.0 machine, as PyPI does not host PEP 440 `+cu130` builds and would fall back to an incompatible CPU wheel or fail locked `+cu130` resolution. Always use `requirements.lock.txt` or pass `--extra-index-url https://download.pytorch.org/whl/cu130` with `unsafe-best-match` resolution when using `uv`. Playwright tests launch headless Microsoft Edge via `channel="msedge"` on Windows; on Linux/macOS or non-Edge machines install Chromium via `.\.venv\Scripts\python.exe -m playwright install chromium`.)*
 
 ### 2. Frontend Dependencies (Node.js 20+ / npm)
 
@@ -51,9 +59,13 @@ cd ..
 
 Start the FastAPI backend and React/Vite frontend in two terminals from the repository root (`F:\wce 2027 thermosim AI\`):
 
-### Terminal 1 — FastAPI Scientific Backend (Port `8000`)
+### Terminal 1 — FastAPI Scientific Backend (Port `8000`, Loopback-Only Default)
 
 ```powershell
+# Managed launcher (defaults to 127.0.0.1:8000 and enforces loopback bind safety)
+.\.venv\Scripts\python.exe -m thermosim.backend
+
+# Equivalent explicit Uvicorn invocation (loopback-only)
 .\.venv\Scripts\python.exe -m uvicorn thermosim.backend.app:app --host 127.0.0.1 --port 8000
 ```
 
@@ -69,7 +81,7 @@ cd frontend
 npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
-Open **`http://127.0.0.1:5173`** in a browser. The Vite server automatically proxies `/api/*` requests to `http://127.0.0.1:8000`.
+Open **`http://127.0.0.1:5173`** in a browser. The Vite server binds loopback-only by default and automatically proxies `/api/*` requests to `http://127.0.0.1:8000`.
 
 ### Production Preview Build
 
@@ -79,12 +91,21 @@ npm run build
 npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
 ```
 
+### Deployment Boundary & Network Exposure Risks
+
+- **No Built-In Auth or TLS:** The FastAPI compute API executes CPU/GPU simulations and PINN training jobs and intentionally has **no built-in user authentication, authorization, or TLS termination**.
+- **Loopback-Only by Default:** Backend startup (`python -m thermosim.backend`, `uvicorn thermosim.backend.app:app`, `THERMOSIM_HOST`, and `UVICORN_HOST`) defaults to `127.0.0.1` and **refuses non-loopback hosts** (such as `0.0.0.0`, `::`, or LAN/WAN IPs) unless `THERMOSIM_ALLOW_REMOTE=1` is explicitly set.
+- **Remote Deployment Requirements:** Setting `THERMOSIM_ALLOW_REMOTE=1` only acknowledges remote binding; it is **not** a substitute for security controls. If you expose this service beyond loopback, place it behind TLS termination, authenticated reverse proxy access control, tight `THERMOSIM_CORS_ORIGINS`, and host/network firewall rules restricting ingress.
+
 ---
 
 ## Environment Variables
 
 | Variable | Component | Default | Purpose |
 |---|---|---|---|
+| `THERMOSIM_HOST` | Backend (`core.py` / `__main__`) | `127.0.0.1` | Bind host (`127.0.0.1`, `::1`, `localhost` allowed; non-loopback requires `THERMOSIM_ALLOW_REMOTE=1`). |
+| `THERMOSIM_PORT` | Backend (`app.py:main`) | `8000` | Default TCP port for `python -m thermosim.backend` (`1..65535`). |
+| `THERMOSIM_ALLOW_REMOTE` | Backend (`core.py` / `app.py`) | Unset (`0`) | Must be set explicitly to `1` (`0` disables) before non-loopback bind hosts are permitted. |
 | `THERMOSIM_CORS_ORIGINS` | Backend (`core.py`) | `http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000` | Comma-separated allowed CORS origins for browser requests. |
 | `THERMOSIM_RUNS_DIR` | Backend (`core.py`) | `<repo>/runs/backend` (`""` disables persistence) | Local persistence root directory for SQLite WAL `index.db`, instance lock, and `.npz` results. |
 | `THERMOSIM_OUTPUTS_DIR` | Backend (`core.py`) | `<repo>/experiments/pinn/outputs` | Directory holding canonical PINN checkpoints (`model.pt`, `manifest.json`, `metrics.json`). |

@@ -5,7 +5,7 @@
 THERMOSIM AI is a full-stack Physics-Informed Neural Network (PINN) engineering workbench designed to predict transient 1D/2D heat conduction and temperature distribution across space and time, enforce material physics and First-Law energy conservation, accelerate training and prediction via CPU/GPU parallelism, and visualize heat propagation against verified analytical and Crank–Nicolson reference solutions.
 
 > **Project Status:** **`LOCAL SCIENTIFIC DEMO READY` & `HYBRID INTEGRATION VERIFIED`** (`TASK 020` — `HeatPINN` + production `StepLiftedHeatPINN`, `reverify.py` `5/5 ALL PASS`, FastAPI local + torch-free `hybrid_api` control plane, PostgreSQL 18.6 concurrency/recovery, WebCrypto OAuth2 PKCE `S256` + RS256/ES256 JWKS, Ed25519 outbound-only RTX 5070 GPU worker, React 19 + Plotly workbench, and verified 15-slide hackathon deck `deliverables/THERMOSIM_AI_WCE_2027_FINAL.pptx`).  
-> **Live Cloud Status:** **Not Yet Deployed** (cloud infrastructure manifests cleanly in `infra/`, `infra/.env.*.example`, `frontend/.env.example`; provisioning Supabase Auth/PostgreSQL, Cloudflare R2/Pages, Render, and pushing to GitHub await external credentials and repository authorization).
+> **GitHub & Live Cloud Status:** Public repository published at [`Subodh-17/THERMOSIM-AI`](https://github.com/Subodh-17/THERMOSIM-AI) with release asset `v1.0.1` (`THERMOSIM_AI_FINAL_RELEASE.zip`). Live cloud hosting is **Not Yet Deployed** (cloud infrastructure manifests cleanly in `infra/`, `infra/.env.*.example`, `frontend/.env.example`; provisioning Supabase Auth/PostgreSQL, Cloudflare R2/Pages, and Render awaits external cloud credentials).
 
 ---
 

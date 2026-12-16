@@ -94,10 +94,11 @@ export const apiClient = {
     return requestJson<CaseDetailResponse>(`/api/simulations/cases/${encodeURIComponent(caseId)}`);
   },
 
-  runSimulation(payload: SimulationRunRequest): Promise<SimulationStatusResponse> {
+  runSimulation(payload: SimulationRunRequest, opts?: { signal?: AbortSignal }): Promise<SimulationStatusResponse> {
     return requestJson<SimulationStatusResponse>("/api/simulations/run", {
       method: "POST",
       body: JSON.stringify(payload),
+      signal: opts?.signal,
     });
   },
 

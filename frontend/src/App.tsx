@@ -1,10 +1,10 @@
 import { AlertCircle, RefreshCw, WifiOff, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { ApiClientError, apiClient } from "./api/client";
 import { Navbar, type ActiveTab } from "./components/Navbar";
 import { OverviewDashboard } from "./components/OverviewDashboard";
+import { PanelErrorBoundary } from "./components/PanelErrorBoundary";
 import { SimulationWorkspace } from "./components/SimulationWorkspace";
-import { VisualisationSuite } from "./components/VisualisationSuite";
 import type {
   CaseDetailResponse,
   CaseSummaryResponse,
@@ -17,19 +17,43 @@ import type {
   SimulationRunRequest,
   SimulationStatusResponse,
   SystemInfoResponse,
+  ThemeMode,
 } from "./types/api";
+import { applyTheme, readInitialTheme } from "./utils/theme";
 
 // Bounded exponential backoff: 250ms..4s cap across 11 retries (~31.75s total), spanning >=20s backend restarts.
 const POLL_BACKOFF_SCHEDULE_MS = [250, 500, 1000, 2000, 4000, 4000, 4000, 4000, 4000, 4000, 4000];
 const HEALTH_RECOVERY_INTERVAL_MS = 2500;
 
+const LazyVisualisationSuite = lazy(() => import("./components/VisualisationSuite"));
+const LazyBenchmarkLab = lazy(() => import("./components/BenchmarkLab"));
+
+function PanelLoadingFallback({ label }: { label: string }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="rounded-lg border px-6 py-12 text-center text-xs"
+      style={{
+        backgroundColor: "var(--bg-surface)",
+        borderColor: "var(--border-subtle)",
+        color: "var(--text-muted)",
+      }}
+    >
+      Loading {label}...
+    </div>
+  );
+}
+
 export default function App() {
+  const [theme, setTheme] = useState<ThemeMode>(() => readInitialTheme());
   const [activeTab, setActiveTab] = useState<ActiveTab>("overview");
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [systemInfo, setSystemInfo] = useState<SystemInfoResponse | null>(null);
   const [cases, setCases] = useState<CaseSummaryResponse[]>([]);
   const [selectedCaseId, setSelectedCaseId] = useState<string>("Case-2B");
   const [caseDetail, setCaseDetail] = useState<CaseDetailResponse | null>(null);
+  const [isLoadingCaseDetail, setIsLoadingCaseDetail] = useState(false);
 
   const [recentRuns, setRecentRuns] = useState<RecentRunSummary[]>([]);
   const [activeJob, setActiveJob] = useState<SimulationStatusResponse | null>(null);
@@ -59,6 +83,14 @@ export default function App() {
   const compareGenRef = useRef<number>(0);
   const compareRunIdRef = useRef<string | null>(null);
   const compareAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  };
 
   const isTerminalStatus = (st: SimulationStatusResponse["status"]): boolean =>
     st === "completed" || st === "failed" || st === "cancelled";
@@ -92,41 +124,38 @@ export default function App() {
     setPollingState(nextState);
   }, []);
 
-  const loadBootstrap = useCallback(async (clearBanner = true) => {
-    const myBootGen = ++bootstrapGenRef.current;
-    try {
-      const [h, sys, caseList] = await Promise.all([
-        apiClient.getHealth(),
-        apiClient.getSystemInfo(),
-        apiClient.listCases(),
-      ]);
-      if (bootstrapGenRef.current !== myBootGen) return;
-      setHealth(h);
-      setSystemInfo(sys);
-      setCases(caseList);
-      setConnectionError(null);
-      if (clearBanner) {
-        setBannerError(null);
-      }
-      if (pollingStateRef.current.phase === "unavailable" && pollingStateRef.current.canResume) {
-        resumePollRef.current?.(pollingStateRef.current.simulationId);
-      }
-      if (selectedCaseId) {
-        const detail = await apiClient.getCaseDetail(selectedCaseId);
-        if (bootstrapGenRef.current === myBootGen) {
-          setCaseDetail(detail);
+  const loadBootstrap = useCallback(
+    async (clearBanner = true) => {
+      const myBootGen = ++bootstrapGenRef.current;
+      try {
+        const [h, sys, caseList] = await Promise.all([
+          apiClient.getHealth(),
+          apiClient.getSystemInfo(),
+          apiClient.listCases(),
+        ]);
+        if (bootstrapGenRef.current !== myBootGen) return;
+        setHealth(h);
+        setSystemInfo(sys);
+        setCases(caseList);
+        setConnectionError(null);
+        if (clearBanner) {
+          setBannerError(null);
         }
+        if (pollingStateRef.current.phase === "unavailable" && pollingStateRef.current.canResume) {
+          resumePollRef.current?.(pollingStateRef.current.simulationId);
+        }
+      } catch (err) {
+        if (bootstrapGenRef.current !== myBootGen) return;
+        const msg = err instanceof Error ? err.message : "Failed to connect to backend.";
+        setHealth(null);
+        setCases([]);
+        setCaseDetail(null);
+        setConnectionError(msg);
+        setBannerError(msg);
       }
-    } catch (err) {
-      if (bootstrapGenRef.current !== myBootGen) return;
-      const msg = err instanceof Error ? err.message : "Failed to connect to backend.";
-      setHealth(null);
-      setCases([]);
-      setCaseDetail(null);
-      setConnectionError(msg);
-      setBannerError(msg);
-    }
-  }, [selectedCaseId]);
+    },
+    [],
+  );
 
   useEffect(() => {
     void loadBootstrap();
@@ -139,14 +168,30 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
-    if (!selectedCaseId) return;
+    if (!selectedCaseId) {
+      setCaseDetail(null);
+      return;
+    }
+    // L-2 fix: clear stale previous case detail cleanly during switch or on failure
+    setCaseDetail(null);
+    setIsLoadingCaseDetail(true);
     apiClient
       .getCaseDetail(selectedCaseId)
       .then((detail) => {
-        if (!cancelled) setCaseDetail(detail);
+        if (!cancelled) {
+          setCaseDetail(detail);
+        }
       })
       .catch((err) => {
-        if (!cancelled) setBannerError(err instanceof Error ? err.message : "Failed to load case specification.");
+        if (!cancelled) {
+          setCaseDetail(null);
+          setBannerError(err instanceof Error ? err.message : "Failed to load case specification.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoadingCaseDetail(false);
+        }
       });
     return () => {
       cancelled = true;
@@ -154,7 +199,7 @@ export default function App() {
   }, [selectedCaseId]);
 
   const loadSimulationOutput = useCallback(
-    async (simId: string) => {
+    async (simId: string, opts?: { autoDownsample?: boolean }) => {
       const myLoadGen = ++loadGenRef.current;
       activeLoadIdRef.current = simId;
       if (resultsAbortRef.current) {
@@ -165,7 +210,7 @@ export default function App() {
       invalidateComparison();
       try {
         const res = await apiClient.getSimulationResults(simId, {
-          autoDownsample: true,
+          autoDownsample: opts?.autoDownsample ?? true,
           signal: controller.signal,
         });
         if (
@@ -187,12 +232,16 @@ export default function App() {
               ? {
                   ...r,
                   status: "completed",
+                  status_unavailable: false,
                   scientifically_validated: res.metadata.scientifically_validated,
                   validation_status: metaStatus,
                   validation_label: metaLabel,
                   model_type: res.metadata.model_type,
                   compute_device: res.metadata.compute_device,
                   execution_time_s: res.execution_timing.total_elapsed_s,
+                  inference_or_solve_elapsed_s: res.execution_timing.inference_or_solve_elapsed_s,
+                  model_load_elapsed_s: res.execution_timing.model_load_elapsed_s,
+                  energy_audit_elapsed_s: res.execution_timing.energy_audit_elapsed_s,
                 }
               : r,
           ),
@@ -301,7 +350,8 @@ export default function App() {
           const errMsg = err instanceof Error ? err.message : "Status polling failed.";
           if (isTransient && consecutiveFailures < maxTransientFailures) {
             consecutiveFailures += 1;
-            const delayMs = POLL_BACKOFF_SCHEDULE_MS[Math.min(consecutiveFailures - 1, POLL_BACKOFF_SCHEDULE_MS.length - 1)];
+            const delayMs =
+              POLL_BACKOFF_SCHEDULE_MS[Math.min(consecutiveFailures - 1, POLL_BACKOFF_SCHEDULE_MS.length - 1)];
             setConnectionError(errMsg);
             setPollingState({
               phase: "reconnecting",
@@ -339,7 +389,6 @@ export default function App() {
             message: errMsg,
             canResume,
           });
-          // Retain the last confirmed activeJob.status (never fabricate "failed"); update Overview indicator truthfully.
           setRecentRuns((prev) =>
             prev.map((r) =>
               r.simulation_id === simId && !isTerminalStatus(r.status)
@@ -379,6 +428,7 @@ export default function App() {
           simulation_id: st.simulation_id,
           case_id: payload.case_id ?? "custom-problem",
           execution_mode: payload.execution_mode,
+          parallel_backend: payload.parallel_backend,
           status: st.status,
           is_canonical: st.is_canonical,
           scientifically_validated: st.scientifically_validated,
@@ -387,6 +437,9 @@ export default function App() {
           model_type: null,
           compute_device: payload.device,
           execution_time_s: st.execution_time_s,
+          nx: payload.nx ?? undefined,
+          ny: payload.ny ?? null,
+          nt: payload.nt,
           created_at_utc: st.created_at_utc,
         },
         ...prev.slice(0, 14),
@@ -417,6 +470,7 @@ export default function App() {
             ? {
                 ...r,
                 status: st.status,
+                status_unavailable: false,
                 scientifically_validated: st.scientifically_validated,
                 validation_status: st.validation_status,
                 validation_label: st.validation_label,
@@ -528,7 +582,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#080d17] text-slate-100">
+    <div className="min-h-screen" style={{ backgroundColor: "var(--bg-canvas)", color: "var(--text-primary)" }}>
       <Navbar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -537,6 +591,8 @@ export default function App() {
         backendError={connectionError}
         onRefreshHealth={() => void loadBootstrap()}
         hasResults={results !== null}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
 
       <main className="mx-auto max-w-[1480px] px-4 py-6 sm:px-6">
@@ -544,10 +600,15 @@ export default function App() {
           <div
             role="status"
             data-testid="polling-status-banner"
-            className="mb-5 flex items-start justify-between gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200"
+            className="mb-5 flex items-start justify-between gap-3 rounded-md border px-4 py-3 text-xs"
+            style={{
+              backgroundColor: "var(--warn-bg)",
+              borderColor: "var(--warn-border)",
+              color: "var(--warn-fg)",
+            }}
           >
             <div className="flex items-start gap-2.5">
-              <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+              <WifiOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
                 Backend connection lost while polling job {pollingState.simulationId}. Reconnecting (attempt{" "}
                 {pollingState.attempt}/{pollingState.maxAttempts}, retrying in{" "}
@@ -561,10 +622,15 @@ export default function App() {
           <div
             role="status"
             data-testid="polling-status-banner"
-            className="mb-5 flex items-center justify-between gap-3 rounded-md border border-slate-600/60 bg-slate-800/70 px-4 py-3 text-xs text-slate-200"
+            className="mb-5 flex items-center justify-between gap-3 rounded-md border px-4 py-3 text-xs"
+            style={{
+              backgroundColor: "var(--neutral-bg)",
+              borderColor: "var(--neutral-border)",
+              color: "var(--neutral-fg)",
+            }}
           >
             <div className="flex items-start gap-2.5">
-              <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+              <WifiOff className="mt-0.5 h-4 w-4 shrink-0" style={{ color: "var(--warn-fg)" }} aria-hidden="true" />
               <span>
                 Status unavailable for job {pollingState.simulationId} ({pollingState.reasonCode}):{" "}
                 {pollingState.message}. Last confirmed server state has been preserved without assuming failure.
@@ -574,7 +640,12 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => pollJobStatus(pollingState.simulationId)}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded border border-cyan-500/40 bg-cyan-500/15 px-2.5 py-1 text-xs font-medium text-cyan-200 hover:bg-cyan-500/25"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-medium"
+                style={{
+                  backgroundColor: "var(--accent-bg)",
+                  borderColor: "var(--accent-border)",
+                  color: "var(--accent-fg)",
+                }}
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Check status</span>
@@ -586,61 +657,92 @@ export default function App() {
         {bannerError && (
           <div
             role="alert"
-            className="mb-5 flex items-start justify-between gap-3 rounded-md border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200"
+            className="mb-5 flex items-start justify-between gap-3 rounded-md border px-4 py-3 text-xs"
+            style={{
+              backgroundColor: "var(--fail-bg)",
+              borderColor: "var(--fail-border)",
+              color: "var(--fail-fg)",
+            }}
           >
             <div className="flex items-start gap-2.5">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" aria-hidden="true" />
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{bannerError}</span>
             </div>
             <button
               type="button"
               aria-label="Dismiss error"
               onClick={() => setBannerError(null)}
-              className="text-rose-300 hover:text-white"
+              style={{ color: "var(--fail-fg)" }}
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         )}
 
         {activeTab === "overview" && (
-          <OverviewDashboard
-            health={health}
-            systemInfo={systemInfo}
-            cases={cases}
-            recentRuns={recentRuns}
-            onOpenCase={(caseId) => {
-              setSelectedCaseId(caseId);
-              setActiveTab("workspace");
-            }}
-            onInspectSimulation={(simId) => void loadSimulationOutput(simId)}
-            onGoToWorkspace={() => setActiveTab("workspace")}
-          />
+          <PanelErrorBoundary title="Overview Dashboard" resetKey={activeTab}>
+            <OverviewDashboard
+              health={health}
+              systemInfo={systemInfo}
+              cases={cases}
+              recentRuns={recentRuns}
+              onOpenCase={(caseId) => {
+                setSelectedCaseId(caseId);
+                setActiveTab("workspace");
+              }}
+              onInspectSimulation={(simId) => void loadSimulationOutput(simId)}
+              onGoToWorkspace={() => setActiveTab("workspace")}
+              onGoToBenchmarks={() => setActiveTab("benchmarks")}
+            />
+          </PanelErrorBoundary>
         )}
 
         {activeTab === "workspace" && (
-          <SimulationWorkspace
-            cases={cases}
-            selectedCaseId={selectedCaseId}
-            caseDetail={caseDetail}
-            systemInfo={systemInfo}
-            activeJob={activeJob}
-            pollingState={pollingState}
-            isSubmitting={isSubmitting}
-            onSelectCase={(cid) => setSelectedCaseId(cid)}
-            onSubmitSimulation={(req) => void handleSubmitSimulation(req)}
-            onCancelSimulation={(sid) => void handleCancelSimulation(sid)}
-            onResumePolling={(sid) => pollJobStatus(sid)}
-          />
+          <PanelErrorBoundary title="Simulation Workspace" resetKey={`${activeTab}-${selectedCaseId}`}>
+            <SimulationWorkspace
+              cases={cases}
+              selectedCaseId={selectedCaseId}
+              caseDetail={caseDetail}
+              isLoadingCaseDetail={isLoadingCaseDetail}
+              systemInfo={systemInfo}
+              activeJob={activeJob}
+              pollingState={pollingState}
+              isSubmitting={isSubmitting}
+              onSelectCase={(cid) => setSelectedCaseId(cid)}
+              onSubmitSimulation={(req) => void handleSubmitSimulation(req)}
+              onCancelSimulation={(sid) => void handleCancelSimulation(sid)}
+              onResumePolling={(sid) => pollJobStatus(sid)}
+            />
+          </PanelErrorBoundary>
         )}
 
         {activeTab === "results" && results && (
-          <VisualisationSuite
-            results={results}
-            comparison={comparison}
-            isComparing={isComparing}
-            onRunComparison={(solver) => void handleRunComparison(solver)}
-          />
+          <PanelErrorBoundary title="Results & Visualisation" resetKey={`${results.simulation_id}-${theme}`}>
+            <Suspense fallback={<PanelLoadingFallback label="Results & Visualisation Suite" />}>
+              <LazyVisualisationSuite
+                results={results}
+                comparison={comparison}
+                isComparing={isComparing}
+                theme={theme}
+                onRunComparison={(solver) => void handleRunComparison(solver)}
+                onLoadFullResolution={(sid) => void loadSimulationOutput(sid, { autoDownsample: false })}
+              />
+            </Suspense>
+          </PanelErrorBoundary>
+        )}
+
+        {activeTab === "benchmarks" && (
+          <PanelErrorBoundary title="Parallel Benchmark Lab" resetKey={`${activeTab}-${theme}`}>
+            <Suspense fallback={<PanelLoadingFallback label="Parallel Benchmark Lab" />}>
+              <LazyBenchmarkLab
+                cases={cases}
+                health={health}
+                systemInfo={systemInfo}
+                recentRuns={recentRuns}
+                theme={theme}
+              />
+            </Suspense>
+          </PanelErrorBoundary>
         )}
       </main>
     </div>

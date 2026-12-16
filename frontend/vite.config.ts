@@ -6,6 +6,15 @@ const apiTarget = process.env.VITE_API_PROXY_TARGET ?? "http://127.0.0.1:8000";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          plotly: ["plotly.js-dist-min"],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {

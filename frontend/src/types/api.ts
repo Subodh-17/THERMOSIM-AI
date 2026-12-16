@@ -1,6 +1,8 @@
 export type ExecutionMode = "pinn" | "pinn_pretrained" | "pinn_train" | "reference";
 export type ComputeDevice = "auto" | "cpu" | "cuda";
 export type ParallelBackend = "auto" | "seq_cpu" | "thread_cpu" | "cuda_gpu";
+export type ThemeMode = "dark" | "light";
+export type ThermalColormap = "inferno" | "cividis" | "viridis";
 export type ReferenceSolverChoice = "auto" | "analytical" | "crank_nicolson";
 export type BoundaryKind = "dirichlet" | "neumann" | "robin";
 export type InitialConditionKind = "uniform" | "gaussian_hotspot" | "sine";
@@ -446,6 +448,7 @@ export interface RecentRunSummary {
   simulation_id: string;
   case_id: string;
   execution_mode: string;
+  parallel_backend?: ParallelBackend;
   status: SimulationStatus;
   status_unavailable?: boolean;
   is_canonical: boolean;
@@ -455,5 +458,11 @@ export interface RecentRunSummary {
   model_type: string | null;
   compute_device: string;
   execution_time_s: number | null;
+  inference_or_solve_elapsed_s?: number | null;
+  model_load_elapsed_s?: number | null;
+  energy_audit_elapsed_s?: number | null;
+  nx?: number;
+  ny?: number | null;
+  nt?: number;
   created_at_utc: string;
 }

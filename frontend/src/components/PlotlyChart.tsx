@@ -1,28 +1,36 @@
 import Plotly from "plotly.js-dist-min";
 import { useEffect, useRef } from "react";
+import type { ThemeMode } from "../types/api";
+import { mergePlotlyThemeLayout, readInitialTheme } from "../utils/theme";
 
 interface PlotlyChartProps {
   data: Record<string, unknown>[];
   layout: Record<string, unknown>;
   config?: Record<string, unknown>;
+  theme?: ThemeMode;
   className?: string;
   testId?: string;
 }
 
-export function PlotlyChart({ data, layout, config, className = "h-[360px] w-full", testId }: PlotlyChartProps) {
+export function PlotlyChart({
+  data,
+  layout,
+  config,
+  theme,
+  className = "h-[360px] w-full",
+  testId,
+}: PlotlyChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const activeTheme = theme ?? readInitialTheme();
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
-    const mergedLayout: Record<string, unknown> = {
-      paper_bgcolor: "#0b1220",
-      plot_bgcolor: "#0b1220",
-      font: { color: "#cbd5e1", family: "Inter, Segoe UI, system-ui, sans-serif", size: 11 },
-      margin: { t: 42, r: 24, b: 48, l: 58 },
-      ...layout,
-    };
+    const mergedLayout = mergePlotlyThemeLayout(
+      { uirevision: "thermosim-camera", ...layout },
+      activeTheme,
+    );
 
     const mergedConfig: Record<string, unknown> = {
       responsive: true,
@@ -31,8 +39,8 @@ export function PlotlyChart({ data, layout, config, className = "h-[360px] w-ful
       ...config,
     };
 
-    void Plotly.react(el, data, mergedLayout, mergedConfig);
-  }, [data, layout, config]);
+    void Plotly.react(el, data, mergedLayout, mergedConfig).catch(() => undefined);
+  }, [data, layout, config, activeTheme]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -59,3 +67,5 @@ export function PlotlyChart({ data, layout, config, className = "h-[360px] w-ful
 
   return <div ref={containerRef} data-testid={testId} className={className} />;
 }
+
+export default PlotlyChart;

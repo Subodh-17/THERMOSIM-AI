@@ -1,0 +1,63 @@
+const INT_FORMATTER = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+
+export function formatIntEn(value: number): string {
+  return INT_FORMATTER.format(Math.round(value));
+}
+
+export function formatScientific(value: number, sigFigs = 4): string {
+  if (!Number.isFinite(value)) return "—";
+  if (value === 0) return "0";
+  const abs = Math.abs(value);
+  if (abs >= 1e-3 && abs < 1e4) {
+    return value.toPrecision(sigFigs);
+  }
+  return value.toExponential(sigFigs - 1);
+}
+
+export function computeDiffusivity(k: number, rho: number, cp: number): number | null {
+  if (!(k > 0) || !(rho > 0) || !(cp > 0)) return null;
+  return k / (rho * cp);
+}
+
+export interface PhysicalUnitLabels {
+  k: string;
+  rho: string;
+  cp: string;
+  alpha: string;
+  length: string;
+  time: string;
+  temperature: string;
+  flux: string;
+  h: string;
+}
+
+export function getPhysicalUnitLabels(isDimensionless: boolean): PhysicalUnitLabels {
+  if (isDimensionless) {
+    return {
+      k: "dimensionless",
+      rho: "dimensionless",
+      cp: "dimensionless",
+      alpha: "dimensionless",
+      length: "dimensionless",
+      time: "dimensionless",
+      temperature: "dimensionless",
+      flux: "dimensionless",
+      h: "dimensionless",
+    };
+  }
+  return {
+    k: "W/(m·K)",
+    rho: "kg/m³",
+    cp: "J/(kg·K)",
+    alpha: "m²/s",
+    length: "m",
+    time: "s",
+    temperature: "K",
+    flux: "W/m²",
+    h: "W/(m²·K)",
+  };
+}
+
+export function isCaseDimensionless(unitsText: string | undefined | null): boolean {
+  return Boolean(unitsText && unitsText.toLowerCase().startsWith("dimensionless"));
+}

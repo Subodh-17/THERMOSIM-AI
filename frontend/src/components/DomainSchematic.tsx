@@ -31,6 +31,14 @@ function formatBcShort(bc: BcDraft | undefined, uTemp: string, uFlux: string, uH
   return `h=${bc.h} ${uH}, T∞=${bc.t_inf} ${uTemp}`;
 }
 
+/** Side labels split onto two lines so they fit beside the plate at a readable size (R1-UI-3). */
+function formatBcLines(bc: BcDraft | undefined, uTemp: string, uFlux: string, uH: string): string[] {
+  if (!bc) return ["unset"];
+  if (bc.kind === "dirichlet") return [`T = ${bc.value} ${uTemp}`];
+  if (bc.kind === "neumann") return Number(bc.value) === 0 ? ["q'' = 0", "(Adiabatic)"] : [`q'' = ${bc.value}`, uFlux];
+  return [`h = ${bc.h} ${uH}`, `T∞ = ${bc.t_inf} ${uTemp}`];
+}
+
 function bcStrokeColor(bc: BcDraft | undefined): string {
   if (!bc) return "var(--border-strong)";
   if (bc.kind === "dirichlet") return "var(--warn-fg)";
@@ -75,10 +83,12 @@ export function DomainSchematic({
   const rightStr = formatBcShort(bcs.right, units.temperature, units.flux, units.h);
   const bottomStr = formatBcShort(bcs.bottom, units.temperature, units.flux, units.h);
   const topStr = formatBcShort(bcs.top, units.temperature, units.flux, units.h);
+  const leftLines = formatBcLines(bcs.left, units.temperature, units.flux, units.h);
+  const rightLines = formatBcLines(bcs.right, units.temperature, units.flux, units.h);
 
-  const plateW = 220;
+  const plateW = 180;
   const plateH = dim === 2 ? Math.max(90, Math.min(165, Math.round((plateW * Math.max(ly, 1e-6)) / Math.max(lx, 1e-6)))) : 52;
-  const x0 = 135;
+  const x0 = 155;
   const y0 = dim === 2 ? Math.round((210 - plateH) / 2) : 78;
 
   const isGaussianVisual = !manifestIc ? icKind === "gaussian_hotspot" : manifestIc.description.toLowerCase().includes("gaussian");
@@ -165,7 +175,7 @@ export function DomainSchematic({
           x={x0 + plateW / 2}
           y={y0 + plateH / 2 + 4}
           textAnchor="middle"
-          fontSize="11"
+          fontSize="13"
           fontFamily="monospace"
           fill="var(--text-primary)"
         >
@@ -173,31 +183,39 @@ export function DomainSchematic({
         </text>
 
         {/* Left & Right Labels */}
-        <text x={x0 - 8} y={y0 + plateH / 2 - 6} textAnchor="end" fontSize="10" fontWeight="600" fill={bcStrokeColor(bcs.left)}>
+        <text x={x0 - 8} y={y0 + plateH / 2 - 12} textAnchor="end" fontSize="13" fontWeight="600" fill={bcStrokeColor(bcs.left)}>
           LEFT
         </text>
-        <text x={x0 - 8} y={y0 + plateH / 2 + 8} textAnchor="end" fontSize="9.5" fontFamily="monospace" fill="var(--text-secondary)">
-          {leftStr}
+        <text x={x0 - 8} y={y0 + plateH / 2 + 5} textAnchor="end" fontSize="12.5" fontFamily="monospace" fill="var(--text-secondary)">
+          {leftLines.map((ln, i) => (
+            <tspan key={i} x={x0 - 8} dy={i === 0 ? 0 : 15}>
+              {ln}
+            </tspan>
+          ))}
         </text>
 
-        <text x={x0 + plateW + 8} y={y0 + plateH / 2 - 6} textAnchor="start" fontSize="10" fontWeight="600" fill={bcStrokeColor(bcs.right)}>
+        <text x={x0 + plateW + 8} y={y0 + plateH / 2 - 12} textAnchor="start" fontSize="13" fontWeight="600" fill={bcStrokeColor(bcs.right)}>
           RIGHT
         </text>
-        <text x={x0 + plateW + 8} y={y0 + plateH / 2 + 8} textAnchor="start" fontSize="9.5" fontFamily="monospace" fill="var(--text-secondary)">
-          {rightStr}
+        <text x={x0 + plateW + 8} y={y0 + plateH / 2 + 5} textAnchor="start" fontSize="12.5" fontFamily="monospace" fill="var(--text-secondary)">
+          {rightLines.map((ln, i) => (
+            <tspan key={i} x={x0 + plateW + 8} dy={i === 0 ? 0 : 15}>
+              {ln}
+            </tspan>
+          ))}
         </text>
 
         {/* Top & Bottom Labels (2D only) */}
         {dim === 2 && (
           <>
-            <text x={x0 + plateW / 2} y={y0 - 10} textAnchor="middle" fontSize="9.5" fontFamily="monospace" fill="var(--text-secondary)">
+            <text x={x0 + plateW / 2} y={y0 - 7} textAnchor="middle" fontSize="12.5" fontFamily="monospace" fill="var(--text-secondary)">
               TOP: {topStr}
             </text>
             <text
               x={x0 + plateW / 2}
-              y={y0 + plateH + 16}
+              y={y0 + plateH + 17}
               textAnchor="middle"
-              fontSize="9.5"
+              fontSize="12.5"
               fontFamily="monospace"
               fill="var(--text-secondary)"
             >

@@ -28,6 +28,10 @@ export interface HealthResponse {
   compares_in_flight?: number;
   store?: "ok" | "disabled" | "error";
   recovered_interrupted_jobs?: number;
+  deployment_mode?: string;
+  worker_status?: string;
+  active_workers?: number;
+  worker_cuda_available?: boolean | null;
 }
 
 export type ValidationAxisStatusCode =
@@ -96,7 +100,7 @@ export interface SystemInfoResponse {
   app_name: string;
   app_version: string;
   python_version: string;
-  torch_version: string;
+  torch_version: string | null;
   cuda_available: boolean;
   cuda_device_name: string | null;
   cpu_physical_cores: number;
@@ -106,6 +110,8 @@ export interface SystemInfoResponse {
   supported_execution_modes: string[];
   allow_tf32: boolean;
   resource_limits: ResourceLimitsInfo;
+  deployment_mode?: string;
+  worker_status?: string;
 }
 
 export interface CaseSummaryResponse {

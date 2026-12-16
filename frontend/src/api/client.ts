@@ -19,6 +19,22 @@ import { decodeBinaryCompare, decodeBinaryResults } from "../utils/binaryTranspo
 const RAW_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 export const API_BASE_URL = RAW_BASE.replace(/\/+$/, "");
 
+export type AuthTokenProvider = () => Promise<string | null> | string | null;
+export type AuthUnauthorizedHandler = () => Promise<string | null> | string | null;
+
+let _authTokenProvider: AuthTokenProvider | null = null;
+let _authUnauthorizedHandler: AuthUnauthorizedHandler | null = null;
+
+/** Register optional OIDC/Supabase Bearer token provider for hybrid Cloud API mode. */
+export function setAuthTokenProvider(provider: AuthTokenProvider | null): void {
+  _authTokenProvider = provider;
+}
+
+/** Register optional 401 refresh/recovery handler invoked once before surfacing 401 errors. */
+export function setAuthUnauthorizedHandler(handler: AuthUnauthorizedHandler | null): void {
+  _authUnauthorizedHandler = handler;
+}
+
 export class ApiClientError extends Error {
   status: number;
   code: string;
@@ -41,13 +57,26 @@ async function requestPayload<T>(
   const url = `${API_BASE_URL}${path}`;
   let response: Response;
   try {
-    response = await fetch(url, {
-      ...init,
-      headers: {
-        "Content-Type": "application/json",
-        ...(init?.headers ?? {}),
-      },
-    });
+    const execFetch = async (overrideToken?: string | null): Promise<Response> => {
+      const authToken = overrideToken !== undefined ? overrideToken : _authTokenProvider ? await _authTokenProvider() : null;
+      const authHeaders: Record<string, string> = authToken ? { Authorization: `Bearer ${authToken}` } : {};
+      return fetch(url, {
+        ...init,
+        headers: {
+          "Content-Type": "application/json",
+          ...authHeaders,
+          ...(init?.headers ?? {}),
+        },
+      });
+    };
+
+    response = await execFetch();
+    if (response.status === 401 && _authUnauthorizedHandler) {
+      const refreshedToken = await _authUnauthorizedHandler();
+      if (refreshedToken) {
+        response = await execFetch(refreshedToken);
+      }
+    }
 
     if (!response.ok) {
       const text = await response.text();
@@ -66,7 +95,10 @@ async function requestPayload<T>(
       throw new ApiClientError(
         response.status,
         "http_error",
-        `Request failed with HTTP ${response.status}`,
+        // No THERMOSIM error body: a proxy, gateway or host answered instead of the API (R1-UI-5).
+        response.status >= 500
+          ? `Backend unreachable or not responding (HTTP ${response.status} without an API error body).`
+          : `Request failed with HTTP ${response.status}`,
         parsed ?? text,
       );
     }
@@ -92,7 +124,11 @@ async function requestPayload<T>(
     throw new ApiClientError(
       0,
       "network_unreachable",
-      err instanceof Error ? `Backend unreachable (${err.message}). Verify FastAPI server on port 8000.` : "Backend unreachable.",
+      err instanceof Error
+        ? API_BASE_URL
+          ? `Backend unreachable at ${API_BASE_URL} (${err.message}).`
+          : `Backend unreachable (${err.message}). Verify FastAPI server is running.`
+        : "Backend unreachable.",
     );
   }
 }

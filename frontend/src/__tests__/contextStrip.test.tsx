@@ -59,3 +59,24 @@ describe("ContextStrip (TASK 011 A-L-4)", () => {
     expect(strip).not.toHaveTextContent("running (unavailable)");
   });
 });
+
+describe("ContextStrip results note (TASK 020 R1-UI-8)", () => {
+  const done = {
+    simulation_id: "sim_done01",
+    status: "completed",
+    stage: "completed",
+    validation_status: "pass",
+    validation_label: "Canonical Gates Passed",
+  } as unknown as SimulationStatusResponse;
+
+  it("explains a disabled Results tab only when a completed run's results are not loaded", () => {
+    const { rerender } = render(
+      <ContextStrip selectedCaseId="Case-1A" activeJob={done} activeJobCaseId="Case-1A" activeJobMode="pinn_pretrained" pollingState={{ phase: "idle" }} resultsLoaded={false} />,
+    );
+    expect(screen.getByTestId("context-strip-results-note")).toHaveTextContent("Results not loaded");
+    rerender(
+      <ContextStrip selectedCaseId="Case-1A" activeJob={done} activeJobCaseId="Case-1A" activeJobMode="pinn_pretrained" pollingState={{ phase: "idle" }} resultsLoaded />,
+    );
+    expect(screen.queryByTestId("context-strip-results-note")).toBeNull();
+  });
+});

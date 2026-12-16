@@ -174,10 +174,15 @@ describe("Package 4 core React components", () => {
     );
 
     expect(screen.getByText("Unavailable")).toBeInTheDocument();
-    expect(screen.getByText("—")).toBeInTheDocument();
-    expect(screen.getByText("250,000 pts max")).toBeInTheDocument();
-    expect(screen.getByText(/2D canonical 1,030,301/)).toBeInTheDocument();
+    // TASK 020 R1-UI-5: offline, no hard-coded limits or endless "Detecting..." that read as live telemetry.
+    expect(screen.getAllByText("—")).toHaveLength(3);
+    expect(screen.getAllByText("Not reported (backend unavailable)")).toHaveLength(2);
+    expect(screen.queryByText(/pts max/)).toBeNull();
+    expect(screen.queryByText(/Detecting|Querying hardware/)).toBeNull();
     expect(container.innerHTML).not.toContain("emerald");
+    // R1-UI-6: SI case cards carry units on domain and duration.
+    expect(screen.getByText("1 m")).toBeInTheDocument();
+    expect(screen.getByText("2000 s")).toBeInTheDocument();
   });
 
   it("renders Case-1B cosine IC truthfully from manifest when in canonical mode", () => {

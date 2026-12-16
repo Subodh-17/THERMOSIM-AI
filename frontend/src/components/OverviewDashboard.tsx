@@ -174,12 +174,16 @@ export function OverviewDashboard({
                   ? systemInfo.cuda_available
                     ? systemInfo.cuda_device_name ?? "CUDA GPU Ready"
                     : `${systemInfo.cpu_physical_cores}C CPU Mode`
-                  : "Detecting..."}
+                  : health
+                    ? "Detecting..."
+                    : "—"}
               </div>
               <div className="mono-num mt-1 text-[11px]" style={{ color: "var(--text-muted)" }}>
                 {systemInfo
-                  ? `PyTorch ${systemInfo.torch_version} · ${systemInfo.cpu_physical_cores}P / ${systemInfo.cpu_logical_cores}T`
-                  : "Querying hardware"}
+                  ? `${systemInfo.torch_version ? `PyTorch ${systemInfo.torch_version}` : "Torch-Free Cloud Control"} · ${systemInfo.cpu_physical_cores}P / ${systemInfo.cpu_logical_cores}T`
+                  : health
+                    ? "Querying hardware"
+                    : "Not reported (backend unavailable)"}
               </div>
             </div>
 
@@ -211,12 +215,19 @@ export function OverviewDashboard({
                 <span>API Resource Guardrails</span>
                 <ShieldCheck className="h-3.5 w-3.5" style={{ color: "var(--pass-fg)" }} aria-hidden="true" />
               </div>
+              {/* Limits come from the live backend only: offline, show nothing rather than defaults that look live. */}
               <div className="mono-num mt-1.5 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-                {formatIntEn(maxDefaultGrid)} pts max
+                {systemInfo ? `${formatIntEn(maxDefaultGrid)} pts max` : "—"}
               </div>
               <div className="mono-num mt-1 text-[11px]" style={{ color: "var(--text-muted)" }}>
-                2D canonical {formatIntEn(maxCanon2DGrid)} · timeout {systemInfo?.resource_limits.job_timeout_s ?? 120}s ·
-                train &le; {formatIntEn(maxAdamSteps)}
+                {systemInfo ? (
+                  <>
+                    2D canonical {formatIntEn(maxCanon2DGrid)} · timeout {systemInfo.resource_limits.job_timeout_s}s · train
+                    &le; {formatIntEn(maxAdamSteps)}
+                  </>
+                ) : (
+                  "Not reported (backend unavailable)"
+                )}
               </div>
             </div>
           </div>
@@ -252,6 +263,10 @@ export function OverviewDashboard({
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {cases.map((c) => {
               const badge = caseBadgeMeta(c);
+              // Dimensionless parity case (Case-0) has no physical units; every SI case is in m and s.
+              const isSI = c.units.startsWith("SI");
+              const lenU = isSI ? " m" : "";
+              const timeU = isSI ? " s" : "";
               return (
                 <article
                   key={c.case_id}
@@ -325,7 +340,9 @@ export function OverviewDashboard({
                           Domain
                         </dt>
                         <dd className="mono-num" style={{ color: "var(--text-primary)" }}>
-                          {c.dimension === 2 && c.Ly !== null ? `${c.Lx} × ${c.Ly}` : `Lx=${c.Lx}`}
+                          {c.dimension === 2 && c.Ly !== null
+                            ? `${c.Lx}${lenU} × ${c.Ly}${lenU}`
+                            : `${c.Lx}${lenU}`}
                         </dd>
                       </div>
                       <div>
@@ -334,16 +351,17 @@ export function OverviewDashboard({
                         </dt>
                         <dd className="mono-num" style={{ color: "var(--text-primary)" }}>
                           {c.t_max}
+                          {timeU}
                         </dd>
                       </div>
                     </dl>
                   </div>
 
                   <div
-                    className="mt-4 flex items-center justify-between border-t pt-3"
+                    className="mt-4 flex items-center justify-between gap-3 border-t pt-3"
                     style={{ borderColor: "var(--border-subtle)" }}
                   >
-                    <span className="mono-num text-[11px]" style={{ color: "var(--text-muted)" }}>
+                    <span className="mono-num min-w-0 text-[11px]" style={{ color: "var(--text-muted)" }}>
                       Modes: {c.supported_execution_modes.map(executionModeLabel).join(" · ")}
                     </span>
                     <button
@@ -383,8 +401,8 @@ export function OverviewDashboard({
             </h2>
             <p className="text-xs" style={{ color: "var(--text-muted)" }}>
               {historyStore === "disabled"
-                ? "In-memory session simulation runs (SQLite persistence disabled; zero fabricated history)."
-                : "Persistent simulation runs stored by the FastAPI backend (zero fabricated history)."}
+                ? "Runs from this session only, held in memory (SQLite persistence is disabled)."
+                : "Every run recorded and persisted by the backend. Nothing here is sample data."}
             </p>
           </div>
           {typeof historyTotal === "number" && historyTotal > 0 && (

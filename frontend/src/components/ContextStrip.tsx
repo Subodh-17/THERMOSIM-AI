@@ -8,6 +8,8 @@ interface ContextStripProps {
   activeJobCaseId: string | null;
   activeJobMode: string | null;
   pollingState: PollingStatusState;
+  /** False when the run completed but its results are not loaded (Results tab disabled); default: loaded. */
+  resultsLoaded?: boolean;
 }
 
 // Compact labels: the full validation label stays in the results header (single source of truth on screen).
@@ -30,7 +32,14 @@ const STATUS_COLOR: Record<string, string> = {
 };
 
 /** TASK 011 A-L-4: always-visible session context (active case, run state, validation), derived only from existing state. */
-export function ContextStrip({ selectedCaseId, activeJob, activeJobCaseId, activeJobMode, pollingState }: ContextStripProps) {
+export function ContextStrip({
+  selectedCaseId,
+  activeJob,
+  activeJobCaseId,
+  activeJobMode,
+  pollingState,
+  resultsLoaded = true,
+}: ContextStripProps) {
   const unconfirmed =
     activeJob !== null &&
     (pollingState.phase === "reconnecting" || pollingState.phase === "unavailable") &&
@@ -89,6 +98,12 @@ export function ContextStrip({ selectedCaseId, activeJob, activeJobCaseId, activ
             >
               {SHORT_VALIDATION[activeJob.validation_status] ?? activeJob.validation_status}
             </span>
+            {/* R1-UI-8: say why Results is disabled instead of implying they are on screen. */}
+            {activeJob.status === "completed" && !resultsLoaded && (
+              <span data-testid="context-strip-results-note" style={{ color: "var(--text-muted)" }}>
+                Results not loaded · open this run from Session History
+              </span>
+            )}
           </>
         ) : (
           <span style={{ color: "var(--text-muted)" }}>No active run</span>

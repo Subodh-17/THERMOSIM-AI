@@ -307,6 +307,10 @@ export function SimulationWorkspace({
       >
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           <div className="min-w-0 max-w-full">
+            {/* Page heading for the view (axe page-has-heading-one; R1-UI-7). */}
+            <h1 className="mb-2 text-base font-semibold" style={{ color: "var(--text-primary)" }}>
+              Configure Simulation
+            </h1>
             <label htmlFor="case-select" className="block text-[11px] font-medium" style={{ color: "var(--text-muted)" }}>
               Canonical Benchmark Preset
             </label>
@@ -544,7 +548,7 @@ export function SimulationWorkspace({
         {/* Panel 1: Execution, Device & Grid Resolution */}
         <section
           aria-labelledby="ws-panel-1"
-          className="min-w-0 space-y-4 rounded-lg border p-4 lg:col-span-4"
+          className="min-w-0 space-y-4 rounded-lg border p-4 lg:col-span-6"
           style={surfaceStyle}
         >
           <h2 id="ws-panel-1" className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
@@ -838,7 +842,7 @@ export function SimulationWorkspace({
         {/* Panel 2: Material, Geometry & Initial Conditions */}
         <section
           aria-labelledby="ws-panel-2"
-          className="min-w-0 space-y-4 rounded-lg border p-4 lg:col-span-4"
+          className="min-w-0 space-y-4 rounded-lg border p-4 lg:col-span-6"
           style={surfaceStyle}
         >
           <div className="flex items-center justify-between">
@@ -1076,7 +1080,7 @@ export function SimulationWorkspace({
         {/* Panel 3: Thermal Boundary Conditions & Live Domain Schematic */}
         <section
           aria-labelledby="ws-panel-3"
-          className="min-w-0 space-y-3 rounded-lg border p-4 lg:col-span-4"
+          className="min-w-0 space-y-3 rounded-lg border p-4 lg:col-span-12"
           style={surfaceStyle}
         >
           <div className="flex items-center justify-between">
@@ -1089,133 +1093,138 @@ export function SimulationWorkspace({
             />
           </div>
 
-          <DomainSchematic
-            dim={dim}
-            customMode={customMode}
-            isDimensionless={isDimless}
-            caseDetail={caseDetail}
-            lx={Number(lxStr) || 0}
-            ly={Number(lyStr) || 0}
-            k={Number(kStr) || 0}
-            rho={Number(rhoStr) || 0}
-            cp={Number(cpStr) || 0}
-            icKind={icKind}
-            t0={Number(t0Str) || 0}
-            amp={Number(ampStr) || 0}
-            cx={Number(cxStr) || 0}
-            cy={Number(cyStr) || 0}
-            sigma={Number(sigmaStr) || 0.05}
-            bcs={bcs}
-          />
+          {/* Full-width boundary row: schematic beside a 2x2 grid of face cards (was one tall column). */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+            <div className="min-w-0 lg:col-span-5">
+              <DomainSchematic
+                dim={dim}
+                customMode={customMode}
+                isDimensionless={isDimless}
+                caseDetail={caseDetail}
+                lx={Number(lxStr) || 0}
+                ly={Number(lyStr) || 0}
+                k={Number(kStr) || 0}
+                rho={Number(rhoStr) || 0}
+                cp={Number(cpStr) || 0}
+                icKind={icKind}
+                t0={Number(t0Str) || 0}
+                amp={Number(ampStr) || 0}
+                cx={Number(cxStr) || 0}
+                cy={Number(cyStr) || 0}
+                sigma={Number(sigmaStr) || 0.05}
+                bcs={bcs}
+              />
+            </div>
 
-          <div className="space-y-3">
-            {Object.entries(bcs).map(([face, bc]) => {
-              const kindId = `bc-${face}-kind`;
-              const hId = `bc-${face}-h`;
-              const tinfId = `bc-${face}-tinf`;
-              const valId = `bc-${face}-val`;
-              return (
-                <div
-                  key={face}
-                  className="rounded border p-3"
-                  style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}
-                >
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <label
-                      htmlFor={kindId}
-                      className="mono-num text-xs font-semibold uppercase"
-                      style={{ color: "var(--accent-fg)" }}
-                    >
-                      {face}
-                    </label>
-                    <select
-                      id={kindId}
-                      aria-label={`${face} boundary condition type`}
-                      disabled={!customMode}
-                      value={bc.kind}
-                      onChange={(e) => {
-                        const kind = e.target.value as BoundaryKind;
-                        setBcs((prev) => ({
-                          ...prev,
-                          [face]: { ...prev[face], kind },
-                        }));
-                      }}
-                      className="max-w-full min-w-0 rounded border px-2 py-1 text-xs disabled:opacity-60"
-                      style={inputStyle}
-                    >
-                      <option value="dirichlet">Dirichlet (Fixed T)</option>
-                      <option value="neumann">Neumann (Inward Flux q&apos;&apos;)</option>
-                      <option value="robin">Robin (Convection h, T∞)</option>
-                    </select>
-                  </div>
-
-                  {bc.kind === "robin" ? (
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <div>
-                        <label htmlFor={hId} className="flex justify-between text-[11px]" style={{ color: "var(--text-muted)" }}>
-                          <span>h</span>
-                          <span className="mono-num">{unitLabels.h}</span>
-                        </label>
-                        <input
-                          id={hId}
-                          type="number"
-                          step="any"
-                          aria-label={`${face} Robin h`}
-                          disabled={!customMode}
-                          value={bc.h}
-                          onChange={(e) =>
-                            setBcs((prev) => ({ ...prev, [face]: { ...prev[face], h: e.target.value } }))
-                          }
-                          className="mono-num mt-1 w-full rounded border px-2 py-1 text-xs disabled:opacity-60"
-                          style={inputStyle}
-                        />
-                      </div>
-                      <div>
-                        <label htmlFor={tinfId} className="flex justify-between text-[11px]" style={{ color: "var(--text-muted)" }}>
-                          <span>T∞</span>
-                          <span className="mono-num">{unitLabels.temperature}</span>
-                        </label>
-                        <input
-                          id={tinfId}
-                          type="number"
-                          step="any"
-                          aria-label={`${face} Robin T_inf`}
-                          disabled={!customMode}
-                          value={bc.t_inf}
-                          onChange={(e) =>
-                            setBcs((prev) => ({ ...prev, [face]: { ...prev[face], t_inf: e.target.value } }))
-                          }
-                          className="mono-num mt-1 w-full rounded border px-2 py-1 text-xs disabled:opacity-60"
-                          style={inputStyle}
-                        />
-                      </div>
-                    </div>
-                  ) : (
-                    <div>
-                      <label htmlFor={valId} className="flex justify-between text-[11px]" style={{ color: "var(--text-muted)" }}>
-                        <span>{bc.kind === "dirichlet" ? "Prescribed T_b" : "Inward Heat Flux q''_in"}</span>
-                        <span className="mono-num">
-                          {bc.kind === "dirichlet" ? unitLabels.temperature : unitLabels.flux}
-                        </span>
+            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-7">
+              {Object.entries(bcs).map(([face, bc]) => {
+                const kindId = `bc-${face}-kind`;
+                const hId = `bc-${face}-h`;
+                const tinfId = `bc-${face}-tinf`;
+                const valId = `bc-${face}-val`;
+                return (
+                  <div
+                    key={face}
+                    className="rounded border p-3"
+                    style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}
+                  >
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <label
+                        htmlFor={kindId}
+                        className="mono-num text-xs font-semibold uppercase"
+                        style={{ color: "var(--accent-fg)" }}
+                      >
+                        {face}
                       </label>
-                      <input
-                        id={valId}
-                        type="number"
-                        step="any"
-                        aria-label={`${face} boundary value`}
+                      <select
+                        id={kindId}
+                        aria-label={`${face} boundary condition type`}
                         disabled={!customMode}
-                        value={bc.value}
-                        onChange={(e) =>
-                          setBcs((prev) => ({ ...prev, [face]: { ...prev[face], value: e.target.value } }))
-                        }
-                        className="mono-num mt-1 w-full rounded border px-2 py-1 text-xs disabled:opacity-60"
+                        value={bc.kind}
+                        onChange={(e) => {
+                          const kind = e.target.value as BoundaryKind;
+                          setBcs((prev) => ({
+                            ...prev,
+                            [face]: { ...prev[face], kind },
+                          }));
+                        }}
+                        className="max-w-full min-w-0 rounded border px-2 py-1 text-xs disabled:opacity-60"
                         style={inputStyle}
-                      />
+                      >
+                        <option value="dirichlet">Dirichlet (Fixed T)</option>
+                        <option value="neumann">Neumann (Inward Flux q&apos;&apos;)</option>
+                        <option value="robin">Robin (Convection h, T∞)</option>
+                      </select>
                     </div>
-                  )}
-                </div>
-              );
-            })}
+
+                    {bc.kind === "robin" ? (
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <label htmlFor={hId} className="flex justify-between text-[11px]" style={{ color: "var(--text-muted)" }}>
+                            <span>h</span>
+                            <span className="mono-num">{unitLabels.h}</span>
+                          </label>
+                          <input
+                            id={hId}
+                            type="number"
+                            step="any"
+                            aria-label={`${face} Robin h`}
+                            disabled={!customMode}
+                            value={bc.h}
+                            onChange={(e) =>
+                              setBcs((prev) => ({ ...prev, [face]: { ...prev[face], h: e.target.value } }))
+                            }
+                            className="mono-num mt-1 w-full rounded border px-2 py-1 text-xs disabled:opacity-60"
+                            style={inputStyle}
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor={tinfId} className="flex justify-between text-[11px]" style={{ color: "var(--text-muted)" }}>
+                            <span>T∞</span>
+                            <span className="mono-num">{unitLabels.temperature}</span>
+                          </label>
+                          <input
+                            id={tinfId}
+                            type="number"
+                            step="any"
+                            aria-label={`${face} Robin T_inf`}
+                            disabled={!customMode}
+                            value={bc.t_inf}
+                            onChange={(e) =>
+                              setBcs((prev) => ({ ...prev, [face]: { ...prev[face], t_inf: e.target.value } }))
+                            }
+                            className="mono-num mt-1 w-full rounded border px-2 py-1 text-xs disabled:opacity-60"
+                            style={inputStyle}
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div>
+                        <label htmlFor={valId} className="flex justify-between text-[11px]" style={{ color: "var(--text-muted)" }}>
+                          <span>{bc.kind === "dirichlet" ? "Prescribed T_b" : "Inward Heat Flux q''_in"}</span>
+                          <span className="mono-num">
+                            {bc.kind === "dirichlet" ? unitLabels.temperature : unitLabels.flux}
+                          </span>
+                        </label>
+                        <input
+                          id={valId}
+                          type="number"
+                          step="any"
+                          aria-label={`${face} boundary value`}
+                          disabled={!customMode}
+                          value={bc.value}
+                          onChange={(e) =>
+                            setBcs((prev) => ({ ...prev, [face]: { ...prev[face], value: e.target.value } }))
+                          }
+                          className="mono-num mt-1 w-full rounded border px-2 py-1 text-xs disabled:opacity-60"
+                          style={inputStyle}
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </section>
       </div>

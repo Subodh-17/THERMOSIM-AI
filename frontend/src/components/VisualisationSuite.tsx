@@ -267,7 +267,8 @@ export function VisualisationSuite({
     <div className="space-y-5">
       {/* Header Summary & Validation Banner */}
       <section className="rounded-lg border p-4" style={cardStyle}>
-        <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
+        {/* Tabs sit beside the title only from 2xl: at 1440 px they wrapped to two rows (TASK 020 UI audit). */}
+        <div className="flex flex-col justify-between gap-3 2xl:flex-row 2xl:items-center">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="mono-num text-base font-semibold" style={{ color: "var(--accent-fg)" }}>
@@ -356,7 +357,7 @@ export function VisualisationSuite({
             </p>
           </div>
 
-          <div role="tablist" aria-label="Results view modes" className="flex flex-wrap gap-1.5">
+          <div role="tablist" aria-label="Results view modes" className="flex flex-wrap gap-1.5 2xl:shrink-0">
             {(
               [
                 ["field", "Heatmap & Animation"],

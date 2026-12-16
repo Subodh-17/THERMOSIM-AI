@@ -1,6 +1,7 @@
-import { AlertCircle, RefreshCw, WifiOff, X } from "lucide-react";
+import { AlertCircle, LogIn, RefreshCw, ShieldAlert, WifiOff, X } from "lucide-react";
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
-import { ApiClientError, apiClient } from "./api/client";
+import { ApiClientError, apiClient, setAuthTokenProvider, setAuthUnauthorizedHandler } from "./api/client";
+import { authManager, type AuthSession } from "./auth/pkceAuth";
 import { ContextStrip } from "./components/ContextStrip";
 import { Navbar, type ActiveTab } from "./components/Navbar";
 import { OverviewDashboard } from "./components/OverviewDashboard";
@@ -156,6 +157,10 @@ export default function App() {
   const [isComparing, setIsComparing] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [authSession, setAuthSession] = useState<AuthSession | null>(() => authManager.getSession());
+  const [authError, setAuthError] = useState<string | null>(null);
+  const authConfig = authManager.getConfig();
+  const authConfigured = authConfig.mode !== "unconfigured";
   const [pollingState, setPollingState] = useState<PollingStatusState>({ phase: "idle" });
 
   const pollTimerRef = useRef<number | null>(null);
@@ -280,7 +285,13 @@ export default function App() {
           return;
         }
         const msg = err instanceof Error ? err.message : "Failed to load simulation history.";
-        if (err instanceof ApiClientError && err.code === "network_unreachable") {
+        if (err instanceof ApiClientError && err.status === 401) {
+          authManager.clearSession();
+          setHistoryState({
+            phase: "unavailable",
+            message: "Sign in via OAuth to view your private simulation history and execute jobs.",
+          });
+        } else if (err instanceof ApiClientError && err.code === "network_unreachable") {
           setHistoryState({ phase: "reconnecting", message: msg });
         } else if (err instanceof ApiClientError && err.status >= 500) {
           setHistoryState({ phase: "unavailable", message: msg });
@@ -466,9 +477,72 @@ export default function App() {
     [refreshHistory, loadSimulationOutput],
   );
 
+  const handleSignIn = useCallback(async () => {
+    setAuthError(null);
+    try {
+      const targetUrl = await authManager.createAuthorizeRedirectUrl();
+      window.location.assign(targetUrl);
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : "Unable to start OAuth sign-in.");
+    }
+  }, []);
+
+  const handleSignOut = useCallback(async () => {
+    stopPolling();
+    invalidateComparison();
+    resultsAbortRef.current?.abort();
+    historyAbortRef.current?.abort();
+    await authManager.logout();
+    sessionSubmittedIdsRef.current.clear();
+    knownUnretrievableRef.current.clear();
+    writeStoredActiveSimulationId(null);
+    activeResultSimIdRef.current = null;
+    setActiveJob(null);
+    setResults(null);
+    setComparison(null);
+    setRecentRuns([]);
+    setHistoryTotal(0);
+    setHistoryHasMore(false);
+    setAuthError(null);
+    if (activeTabRef.current === "results") {
+      setActiveTab("overview");
+    }
+    setHistoryState({
+      phase: "unavailable",
+      message: "Signed out. Sign in again to access private simulation history and GPU compute.",
+    });
+  }, [stopPolling, invalidateComparison]);
+
   useEffect(() => {
-    void loadBootstrap();
+    const unsub = authManager.subscribe(setAuthSession);
+    setAuthTokenProvider(() => authManager.getValidAccessToken());
+    setAuthUnauthorizedHandler(async () => {
+      const hadSession = Boolean(authManager.getSession());
+      if (!hadSession) {
+        return null;
+      }
+      const refreshed = await authManager.refreshSession();
+      if (refreshed?.accessToken) {
+        return refreshed.accessToken;
+      }
+      authManager.clearSession();
+      setAuthError("Session expired or unauthorized (HTTP 401). Please sign in again.");
+      return null;
+    });
+    let cancelled = false;
+    void (async () => {
+      const cb = await authManager.handleRedirectCallbackIfPresent();
+      if (cancelled) return;
+      if (cb.error) {
+        setAuthError(cb.error);
+      }
+      await loadBootstrap();
+    })();
     return () => {
+      cancelled = true;
+      unsub();
+      setAuthTokenProvider(null);
+      setAuthUnauthorizedHandler(null);
       stopPolling();
       invalidateComparison();
       resultsAbortRef.current?.abort();
@@ -701,6 +775,10 @@ export default function App() {
       }
     } catch (err) {
       if (err instanceof ApiClientError) {
+        if (err.status === 401) {
+          authManager.clearSession();
+          setAuthError("Authentication expired or required (401). Please sign in before submitting compute jobs.");
+        }
         setBannerError(`${err.code}: ${err.message}`);
       } else {
         setBannerError(err instanceof Error ? err.message : "Simulation submission failed.");
@@ -850,6 +928,10 @@ export default function App() {
         hasResults={results !== null}
         theme={theme}
         onToggleTheme={toggleTheme}
+        authSession={authSession}
+        authConfigured={authConfigured}
+        onSignIn={() => void handleSignIn()}
+        onSignOut={() => void handleSignOut()}
       />
       <ContextStrip
         selectedCaseId={selectedCaseId}
@@ -857,6 +939,7 @@ export default function App() {
         activeJobCaseId={activeRun?.case_id ?? null}
         activeJobMode={activeRun?.execution_mode ?? null}
         pollingState={pollingState}
+        resultsLoaded={results !== null}
       />
 
       <main className="mx-auto max-w-[1480px] px-4 py-6 sm:px-6">
@@ -913,6 +996,89 @@ export default function App() {
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Check status</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {authError && (
+          <div
+            role="alert"
+            data-testid="auth-error-banner"
+            className="mb-5 flex items-center justify-between gap-3 rounded-md border px-4 py-3 text-xs"
+            style={{
+              backgroundColor: "var(--fail-bg)",
+              borderColor: "var(--fail-border)",
+              color: "var(--fail-fg)",
+            }}
+          >
+            <div className="flex items-center gap-2.5">
+              <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{authError}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              {authConfigured && (
+                <button
+                  type="button"
+                  onClick={() => void handleSignIn()}
+                  className="inline-flex items-center gap-1 rounded border px-2 py-1 text-xs font-medium"
+                  style={{
+                    backgroundColor: "var(--accent-bg)",
+                    borderColor: "var(--accent-border)",
+                    color: "var(--accent-fg)",
+                  }}
+                >
+                  <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Sign in</span>
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label="Dismiss auth error"
+                onClick={() => setAuthError(null)}
+                style={{ color: "var(--fail-fg)" }}
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {systemInfo?.deployment_mode === "hybrid_api" && !authSession && (
+          <div
+            role="region"
+            aria-label="Authentication required for hybrid execution"
+            data-testid="hybrid-auth-prompt"
+            className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-md border px-4 py-3 text-xs"
+            style={{
+              backgroundColor: "var(--neutral-bg)",
+              borderColor: "var(--border-strong)",
+              color: "var(--text-primary)",
+            }}
+          >
+            <div className="space-y-0.5">
+              <div className="font-semibold">Hybrid Cloud Mode Active &mdash; Read-Only Catalog Mode</div>
+              <div style={{ color: "var(--text-secondary)" }}>
+                Canonical PS3 problem definitions are publicly inspectable below.{" "}
+                {authConfigured
+                  ? "Sign in with OAuth2 PKCE to submit RTX 5070 simulations, view your private job history, and run reference comparisons."
+                  : "Configure VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY (or VITE_OIDC_* PKCE settings) to enable browser sign-in."}
+              </div>
+            </div>
+            {authConfigured && (
+              <button
+                type="button"
+                data-testid="hybrid-prompt-signin"
+                onClick={() => void handleSignIn()}
+                className="inline-flex items-center gap-1.5 rounded border px-3 py-1.5 text-xs font-medium"
+                style={{
+                  backgroundColor: "var(--accent-bg)",
+                  borderColor: "var(--accent-border)",
+                  color: "var(--accent-fg)",
+                }}
+              >
+                <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Sign in with OAuth</span>
               </button>
             )}
           </div>

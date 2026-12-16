@@ -51,20 +51,33 @@ export function ValidationAssessmentPanel({ assessment }: ValidationAssessmentPa
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-4">
         {axes.map(([title, axis]) => {
           const tone = axisTone(axis.status);
+          // Neutral tile + tone-coloured edge and verdict: eight fully tinted tiles read as noise (TASK 020 UI audit).
+          const toneColor = badgeStyleForTone(tone).color;
           return (
             <div
               key={title}
               title={axis.summary}
+              data-validation-tone={tone}
               className="rounded border px-2.5 py-2 text-[11px]"
-              style={badgeStyleForTone(tone)}
+              style={{
+                backgroundColor: "var(--bg-subtle)",
+                borderColor: "var(--border-subtle)",
+                borderLeftColor: toneColor,
+                borderLeftWidth: 3,
+              }}
             >
-              <div className="flex items-center justify-between gap-1 text-[10px]">
+              <div className="flex items-center justify-between gap-1 text-[11px]" style={{ color: "var(--text-secondary)" }}>
                 <span className="font-medium">{title}</span>
                 <span title={`Evidence scope: ${axis.evidence_scope}`}>{evidenceScopeLabel(axis.evidence_scope)}</span>
               </div>
-              <div className="mt-0.5 font-semibold leading-snug">{axis.label}</div>
+              <div className="mt-0.5 text-xs font-semibold leading-snug" style={{ color: toneColor }}>
+                {axis.label}
+              </div>
               {expanded && (
-                <p className="mt-1 border-t pt-1 text-[10px] leading-snug" style={{ borderColor: "currentColor" }}>
+                <p
+                  className="mt-1 border-t pt-1 text-[11px] leading-snug"
+                  style={{ borderColor: "var(--border-subtle)", color: "var(--text-secondary)" }}
+                >
                   {axis.summary}
                 </p>
               )}

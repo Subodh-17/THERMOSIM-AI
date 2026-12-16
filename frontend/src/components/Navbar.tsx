@@ -1,4 +1,5 @@
-import { Activity, ChevronLeft, ChevronRight, Cpu, Flame, Gauge, Layers, Moon, SlidersHorizontal, Sun } from "lucide-react";
+import { Activity, ChevronLeft, ChevronRight, Cpu, Flame, Gauge, Layers, LogIn, LogOut, Moon, SlidersHorizontal, Sun, UserCheck } from "lucide-react";
+import type { AuthSession } from "../auth/pkceAuth";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { HealthResponse, SystemInfoResponse, ThemeMode } from "../types/api";
 
@@ -14,6 +15,10 @@ interface NavbarProps {
   hasResults: boolean;
   theme: ThemeMode;
   onToggleTheme: () => void;
+  authSession?: AuthSession | null;
+  authConfigured?: boolean;
+  onSignIn?: () => void;
+  onSignOut?: () => void;
 }
 
 export function Navbar({
@@ -26,6 +31,10 @@ export function Navbar({
   hasResults,
   theme,
   onToggleTheme,
+  authSession = null,
+  authConfigured = false,
+  onSignIn,
+  onSignOut,
 }: NavbarProps) {
   const navItems: { id: ActiveTab; label: string; icon: typeof Layers; disabled?: boolean }[] = [
     { id: "overview", label: "Overview", icon: Layers },
@@ -219,6 +228,78 @@ export function Navbar({
               </span>
               <span style={{ color: "var(--text-muted)" }}>· TF32: {systemInfo.allow_tf32 ? "ON" : "OFF"}</span>
             </div>
+          )}
+
+          {(systemInfo?.deployment_mode === "hybrid_api" || authSession !== null) && (
+            authSession ? (
+              <div className="flex items-center gap-1.5">
+                <span
+                  data-testid="auth-user-badge"
+                  title={authSession.subject ?? undefined}
+                  className="hidden items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium sm:inline-flex"
+                  style={{
+                    backgroundColor: "var(--bg-elevated)",
+                    borderColor: "var(--border-subtle)",
+                    color: "var(--text-primary)",
+                  }}
+                >
+                  <UserCheck className="h-3.5 w-3.5" style={{ color: "var(--pass-fg)" }} aria-hidden="true" />
+                  <span className="max-w-[140px] truncate">{authSession.email ?? authSession.subject ?? "Signed in"}</span>
+                  {authSession.role && (
+                    <span
+                      className="rounded border px-1 text-[10px] uppercase"
+                      style={{ borderColor: "var(--border-strong)", color: "var(--text-muted)" }}
+                    >
+                      {authSession.role}
+                    </span>
+                  )}
+                </span>
+                {onSignOut && (
+                  <button
+                    type="button"
+                    data-testid="auth-signout-button"
+                    onClick={onSignOut}
+                    aria-label="Sign out"
+                    className="inline-flex h-11 items-center gap-1.5 rounded border px-2.5 text-xs font-medium transition-colors sm:h-8"
+                    style={{
+                      backgroundColor: "transparent",
+                      borderColor: "var(--border-subtle)",
+                      color: "var(--text-secondary)",
+                    }}
+                  >
+                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="hidden sm:inline">Sign out</span>
+                  </button>
+                )}
+              </div>
+            ) : authConfigured && onSignIn ? (
+              <button
+                type="button"
+                data-testid="auth-signin-button"
+                onClick={onSignIn}
+                className="inline-flex h-11 items-center gap-1.5 rounded border px-2.5 text-xs font-medium transition-colors sm:h-8"
+                style={{
+                  backgroundColor: "var(--accent-bg)",
+                  borderColor: "var(--accent-border)",
+                  color: "var(--accent-fg)",
+                }}
+              >
+                <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Sign in</span>
+              </button>
+            ) : (
+              <span
+                data-testid="auth-unconfigured-badge"
+                className="hidden rounded border px-2 py-1 text-[11px] font-medium sm:inline-flex"
+                style={{
+                  backgroundColor: "var(--warn-bg)",
+                  borderColor: "var(--warn-border)",
+                  color: "var(--warn-fg)",
+                }}
+              >
+                Auth Unconfigured
+              </span>
+            )
           )}
 
           <button

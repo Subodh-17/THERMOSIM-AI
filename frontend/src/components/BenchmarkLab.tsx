@@ -560,6 +560,13 @@ export function BenchmarkLab({
             <h2 className="mb-3 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
               Measured Execution &amp; Parity Table ({formatIntEn(benchRun.totalPoints)} pts)
             </h2>
+            {/* R1-UI-1: frame live numbers against the README's offline figure instead of letting them contradict it. */}
+            <p className="-mt-1 mb-3 text-xs leading-relaxed" style={{ color: "var(--text-muted)" }}>
+              One cold-start run per backend on this grid. At this size, fixed costs (CUDA launch and host–device
+              transfer, thread and process start-up) can outweigh the parallel gain, so speedups below 1× are real
+              measurements, not errors. The README&apos;s historical 84.06× CUDA figure comes from a separate
+              1,000,000-point offline benchmark and is not comparable to these small grids.
+            </p>
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b text-[11px] uppercase" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
@@ -585,7 +592,25 @@ export function BenchmarkLab({
                     <td className="py-2 pr-3">{m.model_load_elapsed_s.toFixed(4)} s</td>
                     <td className="py-2 pr-3">{m.energy_audit_elapsed_s.toFixed(4)} s</td>
                     <td className="py-2 pr-3">{m.total_elapsed_s.toFixed(4)} s</td>
-                    <td className="py-2 pr-3 font-semibold" style={{ color: "var(--pass-fg)" }}>
+                    <td
+                      className="py-2 pr-3 font-semibold"
+                      title={
+                        m.speedup_vs_seq === null
+                          ? "Sequential CPU baseline"
+                          : m.speedup_vs_seq < 1
+                            ? "Slower than the sequential CPU baseline on this grid"
+                            : "Faster than the sequential CPU baseline"
+                      }
+                      style={{
+                        // Colour follows the measured value (R1-UI-2): <1x is a slowdown, not a pass.
+                        color:
+                          m.speedup_vs_seq === null
+                            ? "var(--text-secondary)"
+                            : m.speedup_vs_seq < 1
+                              ? "var(--warn-fg)"
+                              : "var(--pass-fg)",
+                      }}
+                    >
                       {m.speedup_vs_seq !== null ? `${m.speedup_vs_seq.toFixed(2)}×` : "1.00×"}
                     </td>
                     <td className="py-2 pr-3">

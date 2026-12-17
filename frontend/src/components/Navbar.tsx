@@ -1,4 +1,4 @@
-import { Activity, ChevronLeft, ChevronRight, Cpu, Flame, Gauge, Layers, LogIn, LogOut, Moon, SlidersHorizontal, Sun, UserCheck } from "lucide-react";
+import { Activity, ChevronLeft, ChevronRight, Flame, Gauge, Layers, LogIn, LogOut, Moon, SlidersHorizontal, Sun, UserCheck } from "lucide-react";
 import type { AuthSession } from "../auth/pkceAuth";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { HealthResponse, SystemInfoResponse, ThemeMode } from "../types/api";
@@ -130,19 +130,11 @@ export function Navbar({
         <div className="flex h-14 shrink-0 items-center gap-2.5">
           <Flame className="h-5 w-5 shrink-0" style={{ color: "var(--accent-fg)" }} aria-hidden="true" />
           <div className="leading-tight">
-            <div className="flex items-center gap-2">
-              <span className="text-[15px] font-semibold tracking-wide" style={{ color: "var(--text-primary)" }}>
-                THERMOSIM AI
-              </span>
-              <span
-                className="hidden rounded border px-1.5 text-[11px] font-medium sm:inline"
-                style={{ borderColor: "var(--border-strong)", color: "var(--text-secondary)" }}
-              >
-                WCE PS3
-              </span>
-            </div>
+            <span className="text-[15px] font-semibold tracking-wide" style={{ color: "var(--text-primary)" }}>
+              THERMOSIM AI
+            </span>
             <p className="hidden text-xs 2xl:block" style={{ color: "var(--text-muted)" }}>
-              PINN Heat Conduction &amp; Thermal Conservation Workbench
+              Physics-Informed Heat Transfer Simulation
             </p>
           </div>
         </div>
@@ -217,20 +209,6 @@ export function Navbar({
         </div>
 
         <div className="ml-auto flex h-14 items-center gap-2">
-          {systemInfo && (
-            <div
-              className="hidden items-center gap-1.5 text-xs 2xl:flex"
-              style={{ color: "var(--text-secondary)" }}
-              title={systemInfo.allow_tf32 ? "TF32 enabled (reduced-precision matmul)" : "TF32 disabled (full-precision float32 matmul)"}
-            >
-              <Cpu className="h-3.5 w-3.5" style={{ color: "var(--text-muted)" }} aria-hidden="true" />
-              <span className="mono-num">
-                {systemInfo.cuda_available ? systemInfo.cuda_device_name ?? "CUDA" : `${systemInfo.cpu_physical_cores}C CPU`}
-              </span>
-              <span style={{ color: "var(--text-muted)" }}>· TF32: {systemInfo.allow_tf32 ? "ON" : "OFF"}</span>
-            </div>
-          )}
-
           {(systemInfo?.deployment_mode === "hybrid_api" || authSession !== null) && (
             authSession ? (
               <div className="flex items-center gap-1.5">

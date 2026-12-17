@@ -36,5 +36,5 @@ Build a scientifically accurate, modular Physics-Informed Neural Network (PINN) 
 - `src/thermosim/` — Scientific core (`physics/`, `reference/`, `pinn/`, `parallel/`, `backend/`)
 - `frontend/` — React 19 + TypeScript + Vite 6 + Tailwind CSS 4 + Plotly.js interactive web workbench
 - `experiments/` — Canonical training configs/checkpoints (`pinn/`) and ADR-021 parallel benchmark outputs (`benchmarks/`)
-- `tests/` — 79 automated tests across physics, solvers, PINNs, parallel backends, FastAPI backend, full-stack, and Playwright E2E
-- `reports/` — Phase 1 through TASK 005D audit, benchmark, visual QA, demo runbook, and final verification deliverables
+- `tests/` — 266 Python automated tests + 70 frontend Vitest tests across physics, solvers, PINNs, parallel backends, FastAPI/hybrid backends, full-stack, accessibility, and Playwright E2E
+- `reports/` — Phase 1 through TASK 024 audit, benchmark, visual QA, history migration, reconciliation, and final verification deliverables

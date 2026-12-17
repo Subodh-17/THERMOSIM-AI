@@ -4,8 +4,8 @@
 
 THERMOSIM AI is a full-stack Physics-Informed Neural Network (PINN) engineering workbench designed to predict transient 1D/2D heat conduction and temperature distribution across space and time, enforce material physics and First-Law energy conservation, accelerate training and prediction via CPU/GPU parallelism, and visualize heat propagation against verified analytical and Crank–Nicolson reference solutions.
 
-> **Project Status:** **`LOCAL SCIENTIFIC DEMO READY` & `HYBRID INTEGRATION VERIFIED`** (`TASK 020` — `HeatPINN` + production `StepLiftedHeatPINN`, `reverify.py` `5/5 ALL PASS`, FastAPI local + torch-free `hybrid_api` control plane, PostgreSQL 18.6 concurrency/recovery, WebCrypto OAuth2 PKCE `S256` + RS256/ES256 JWKS, Ed25519 outbound-only RTX 5070 GPU worker, React 19 + Plotly workbench, and verified 15-slide hackathon deck `deliverables/THERMOSIM_AI_WCE_2027_FINAL.pptx`).  
-> **GitHub & Live Cloud Status:** Public repository published at [`Subodh-17/THERMOSIM-AI`](https://github.com/Subodh-17/THERMOSIM-AI) with release asset `v1.0.1` (`THERMOSIM_AI_FINAL_RELEASE.zip`). Live cloud hosting is **Not Yet Deployed** (cloud infrastructure manifests cleanly in `infra/`, `infra/.env.*.example`, `frontend/.env.example`; provisioning Supabase Auth/PostgreSQL, Cloudflare R2/Pages, and Render awaits external cloud credentials).
+> **Project Status:** **`LOCAL SCIENTIFIC DEMO READY` & `HYBRID INTEGRATION VERIFIED` (`TASK 024` Reconciled Baseline)** (`TASK 020`–`TASK 024` — `HeatPINN` + production `StepLiftedHeatPINN`, `reverify.py` `5/5 ALL PASS`, FastAPI local + torch-free `hybrid_api` control plane, PostgreSQL 18.6 concurrency/recovery, WebCrypto OAuth2 PKCE `S256` + RS256/ES256 JWKS, Ed25519 outbound-only RTX 5070 GPU worker, React 19 + Plotly workbench with TASK 022 UI/UX polish, and TASK 023–024 controlled history attribution cleanup).  
+> **GitHub & Live Cloud Status:** Public repository published at [`Subodh-17/THERMOSIM-AI`](https://github.com/Subodh-17/THERMOSIM-AI) (`master @ dd011e8d...`, green CI) with preserved releases `v1.0.0` & `v1.0.1` (`THERMOSIM_AI_FINAL_RELEASE.zip`). Live cloud hosting is **Not Yet Deployed** (`Not Tested Live` against external Render/Supabase PostgreSQL 16/R2 infrastructure; manifests ready in `infra/`, `infra/.env.*.example`, `frontend/.env.example`).
 
 ---
 
@@ -220,5 +220,7 @@ Canonical pretrained checkpoints and reference artifacts live under `experiments
 | [TASK_005D_DEMO_RUNBOOK.md](reports/TASK_005D_DEMO_RUNBOOK.md) | Step-by-step live hackathon demonstration runbook |
 | [TASK_005D_DEMO_SCRIPT.md](reports/TASK_005D_DEMO_SCRIPT.md) | Judge-facing presentation walkthrough script |
 | [TASK_005D_FINAL_VERIFICATION.md](reports/TASK_005D_FINAL_VERIFICATION.md) | Master release-readiness verdict & integrity ledger |
-| [DECISIONS.md](DECISIONS.md) | Architecture Decision Records (ADR-001 through ADR-026) |
-| [PROGRESS.md](PROGRESS.md) | Complete project milestone ledger |
+| [DECISIONS.md](DECISIONS.md) | Architecture Decision Records (ADR-001 through ADR-032) |
+| [PROGRESS.md](PROGRESS.md) | Complete project milestone ledger (through TASK 024) |
+| [TASK_022_FINAL_ACCEPTANCE.md](reports/TASK_022_FINAL_ACCEPTANCE.md) | Product polish, Vitest `ResizeObserver` fix & backend/scientific QA |
+| [TASK_024_FINAL_ACCEPTANCE.md](reports/TASK_024/TASK_024_FINAL_ACCEPTANCE.md) | GitHub attribution root cause, repo reconciliation & production baseline |

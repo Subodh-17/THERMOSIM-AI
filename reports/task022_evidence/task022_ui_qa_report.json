@@ -1,0 +1,67 @@
+{
+  "checks": {
+    "has_wce_ps3_in_page": false,
+    "has_gpu_in_header": false,
+    "has_new_sim_cta": true,
+    "has_sys_panel": true,
+    "inline_nx_err_visible": true,
+    "desk_1440_overflow": [
+      1440,
+      1440
+    ],
+    "tablet_1024_overview_overflow": [
+      1024,
+      1024
+    ],
+    "tablet_1024_workspace_overflow": [
+      1024,
+      1024
+    ],
+    "mobile_390_overview_overflow": [
+      390,
+      390
+    ],
+    "mobile_390_results_overflow": [
+      390,
+      390
+    ]
+  },
+  "axe_accessibility": [
+    {
+      "label": "overview_dark",
+      "violations": [],
+      "passes_count": 23
+    },
+    {
+      "label": "overview_light",
+      "violations": [],
+      "passes_count": 23
+    },
+    {
+      "label": "workspace_1c",
+      "violations": [],
+      "passes_count": 25
+    },
+    {
+      "label": "results_2d",
+      "violations": [],
+      "passes_count": 26
+    }
+  ],
+  "console_errors": [],
+  "page_errors": [],
+  "failed_requests": [],
+  "screenshots": {
+    "01_desk1440_overview_dark": "reports\\task022_evidence\\screenshots\\01_desk1440_overview_dark.png",
+    "02_desk1440_overview_light": "reports\\task022_evidence\\screenshots\\02_desk1440_overview_light.png",
+    "03_desk1440_workspace_validation": "reports\\task022_evidence\\screenshots\\03_desk1440_workspace_validation.png",
+    "04_desk1440_results_2d": "reports\\task022_evidence\\screenshots\\04_desk1440_results_2d.png",
+    "05_desk1440_compare_2d": "reports\\task022_evidence\\screenshots\\05_desk1440_compare_2d.png",
+    "06_desk1440_metadata": "reports\\task022_evidence\\screenshots\\06_desk1440_metadata.png",
+    "07_desk1440_benchmarks": "reports\\task022_evidence\\screenshots\\07_desk1440_benchmarks.png",
+    "08_tab1024_overview": "reports\\task022_evidence\\screenshots\\08_tab1024_overview.png",
+    "09_tab1024_workspace": "reports\\task022_evidence\\screenshots\\09_tab1024_workspace.png",
+    "10_m390_overview": "reports\\task022_evidence\\screenshots\\10_m390_overview.png",
+    "11_m390_results_2d": "reports\\task022_evidence\\screenshots\\11_m390_results_2d.png"
+  }
+}

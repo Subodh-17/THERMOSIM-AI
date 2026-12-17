@@ -372,7 +372,25 @@ class SimulationManager:
                     }
                 )
             self._jobs[sim_id] = job
-            job.future = self.runtime.executor.submit(self._execute_job, job, req, resolved)
+            try:
+                job.future = self.runtime.executor.submit(self._execute_job, job, req, resolved)
+            except Exception as exc:
+                err_detail = ErrorDetail(
+                    code="job_interrupted",
+                    message=f"Simulation submission failed before execution: {type(exc).__name__}.",
+                )
+                self._transition_locked(
+                    job,
+                    status="failed",
+                    stage="interrupted",
+                    scientifically_validated=False,
+                    validation_status="fail",
+                    validation_label="Not Validated (Execution Failed)",
+                    completed_at_utc=_utc_now_iso(),
+                    error=err_detail,
+                )
+                self._jobs.pop(sim_id, None)
+                raise BackendError(503, "executor_unavailable", "Backend execution pool is shutting down or unavailable.") from exc
 
         log.info(
             "job_submitted job_id=%s case=%s mode=%s device=%s nx=%s ny=%s nt=%s",

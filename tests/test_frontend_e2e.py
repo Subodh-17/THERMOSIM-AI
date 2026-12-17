@@ -132,7 +132,8 @@ def test_frontend_real_backend_e2e_and_visual_qa() -> None:
             # 1. Load Overview Dashboard & verify backend connectivity + 6 canonical cases
             t_nav0 = time.perf_counter()
             page.goto(fe_url, wait_until="networkidle")
-            page.get_by_text("THERMOSIM AI Scientific Simulation Portal").wait_for(timeout=10000)
+            page.get_by_role("heading", name="THERMOSIM AI", exact=True).wait_for(timeout=10000)
+            page.get_by_text("Physics-informed temperature prediction and heat-transfer simulation.").wait_for(timeout=5000)
             page.get_by_text("API v0.2.0").wait_for(timeout=10000)
             page.get_by_text("Connected").wait_for(timeout=10000)
             browser_metrics["overview_load_s"] = round(time.perf_counter() - t_nav0, 3)

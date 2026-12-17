@@ -171,7 +171,11 @@ class ProblemResolver:
                 )
 
         t_max = req.t_max if req.t_max is not None else (base_prob.t_max if base_prob else 1000.0)
-        is_si = (base_prob is None) or (base_prob.units != "Dimensionless (DeepXDE parity)")
+        is_si = (
+            (base_prob is None)
+            or (base_prob.units != "Dimensionless (DeepXDE parity)")
+            or (req.material is not None)
+        )
 
         if req.material is not None:
             mat = MaterialProperties(
@@ -199,9 +203,10 @@ class ProblemResolver:
                     "Initial temperature perturbation produces non-positive absolute Kelvin temperature.",
                 )
             ic_fn = build_ic_callable(req.initial_temperature, lx, ly, dim)
+            ic_unit = "K" if is_si else "dimensionless"
             ic_desc = (
-                f"Custom {req.initial_temperature.kind} IC (T0={req.initial_temperature.t0_k} K, "
-                f"amp={req.initial_temperature.amplitude_k} K)"
+                f"Custom {req.initial_temperature.kind} IC (T0={req.initial_temperature.t0_k} {ic_unit}, "
+                f"amp={req.initial_temperature.amplitude_k} {ic_unit})"
             )
         else:
             assert base_prob is not None
@@ -306,6 +311,12 @@ class ProblemResolver:
             )
             raise BackendError(422, "resource_limit_exceeded", msg)
 
+        if req.parallel_backend == "cuda_gpu" and exec_mode == "reference":
+            raise BackendError(
+                422,
+                "conflicting_device",
+                "Reference analytical/Crank-Nicolson solvers run strictly on CPU; cannot combine with parallel_backend='cuda_gpu'.",
+            )
         if req.device == "cuda" and not self.capability.cuda_available():
             raise BackendError(422, "cuda_unavailable", "CUDA device requested, but CUDA is not available.")
         if req.parallel_backend == "cuda_gpu" and not self.capability.cuda_available():
@@ -315,10 +326,19 @@ class ProblemResolver:
         if req.parallel_backend in ("seq_cpu", "thread_cpu") and req.device == "cuda":
             raise BackendError(422, "conflicting_device", "Cannot combine device='cuda' with CPU parallel_backend.")
 
+        # Analytical and sparse Crank-Nicolson reference solvers always execute on CPU; never misreport CUDA or bill VRAM.
         target_device = (
-            "cuda"
-            if (req.device == "cuda" or req.parallel_backend == "cuda_gpu")
-            else ("cpu" if (req.device == "cpu" or req.parallel_backend in ("seq_cpu", "thread_cpu") or exec_mode == "reference") else ("cuda" if self.capability.cuda_available() else "cpu"))
+            "cpu"
+            if exec_mode == "reference"
+            else (
+                "cuda"
+                if (req.device == "cuda" or req.parallel_backend == "cuda_gpu")
+                else (
+                    "cpu"
+                    if (req.device == "cpu" or req.parallel_backend in ("seq_cpu", "thread_cpu"))
+                    else ("cuda" if self.capability.cuda_available() else "cpu")
+                )
+            )
         )
 
         if exec_mode == "pinn_pretrained":

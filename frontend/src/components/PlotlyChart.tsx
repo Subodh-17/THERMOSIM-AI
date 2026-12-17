@@ -85,17 +85,20 @@ export function PlotlyChart({
     const el = containerRef.current;
     if (!el) return;
 
-    const ro = new ResizeObserver(() => {
-      try {
-        Plotly.Plots.resize(el);
-      } catch {
-        // Ignore resize prior to mount
-      }
-    });
-    ro.observe(el);
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            try {
+              Plotly.Plots.resize(el);
+            } catch {
+              // Ignore resize prior to mount
+            }
+          })
+        : null;
+    ro?.observe(el);
 
     return () => {
-      ro.disconnect();
+      ro?.disconnect();
       try {
         Plotly.purge(el);
       } catch {

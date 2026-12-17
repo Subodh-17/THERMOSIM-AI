@@ -333,14 +333,14 @@ export function BenchmarkLab({
             <div className="flex items-center gap-2">
               <Gauge className="h-4 w-4" style={{ color: "var(--accent-fg)" }} aria-hidden="true" />
               <h1 id="bench-heading" className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>
-                Sequential vs Parallel PINN Inference Benchmark Lab
+                Sequential vs Parallel Inference Benchmarks
               </h1>
             </div>
             <p className="mt-1 max-w-3xl text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-              Dispatches live PINN grid evaluations strictly sequentially across{" "}
+              Runs PINN grid evaluations sequentially across{" "}
               <span className="mono-num">seq_cpu</span>, <span className="mono-num">thread_cpu</span>, and{" "}
-              <span className="mono-num">cuda_gpu</span> via <span className="mono-num">/api/simulations/run</span>{" "}
-              with exact full-grid parity verification against sequential execution.
+              <span className="mono-num">cuda_gpu</span> and checks full-grid numerical parity against sequential CPU
+              execution.
             </p>
           </div>
 
@@ -547,9 +547,10 @@ export function BenchmarkLab({
                     },
                   ]}
                   layout={{
-                    title: { text: "Measured Inference Compute Speedup (Higher = Faster)", font: { size: 13 } },
+                    title: { text: "Measured Inference Speedup (Higher = Faster)", x: 0.02, xanchor: "left", font: { size: 13 } },
                     xaxis: { title: { text: "Backend" } },
                     yaxis: { title: { text: "Speedup (×)" } },
+                    margin: { t: 48, r: 20, b: 56, l: 56 },
                   }}
                 />
               </PanelErrorBoundary>

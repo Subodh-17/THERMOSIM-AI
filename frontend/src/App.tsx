@@ -1059,7 +1059,7 @@ export default function App() {
             <div className="space-y-0.5">
               <div className="font-semibold">Hybrid Cloud Mode Active &mdash; Read-Only Catalog Mode</div>
               <div style={{ color: "var(--text-secondary)" }}>
-                Canonical PS3 problem definitions are publicly inspectable below.{" "}
+                Canonical problem definitions are publicly inspectable below.{" "}
                 {authConfigured
                   ? "Sign in with OAuth2 PKCE to submit RTX 5070 simulations, view your private job history, and run reference comparisons."
                   : "Configure VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY (or VITE_OIDC_* PKCE settings) to enable browser sign-in."}

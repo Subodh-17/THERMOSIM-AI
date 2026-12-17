@@ -68,11 +68,12 @@ export function DomainSchematic({
   const alpha = computeDiffusivity(k, rho, cp);
 
   // Truthful canonical IC summary (Case-1B uses cosine T0=350+50cos(...) even if workspace form holds uniform defaults)
+  const fmtBound = (v: number): string => (Number.isInteger(v) ? String(v) : String(Number(v.toFixed(2))));
   const manifestIc = !customMode ? caseDetail?.manifest.initial_temperature : undefined;
   const icSummary = manifestIc
     ? manifestIc.is_uniform
-      ? `Uniform ${manifestIc.min} ${units.temperature}`
-      : `${manifestIc.description} [${manifestIc.min}..${manifestIc.max} ${units.temperature}]`
+      ? `Uniform ${fmtBound(manifestIc.min)} ${units.temperature}`
+      : `${manifestIc.description} [${fmtBound(manifestIc.min)}..${fmtBound(manifestIc.max)} ${units.temperature}]`
     : icKind === "uniform"
       ? `Uniform T₀ = ${t0} ${units.temperature}`
       : icKind === "gaussian_hotspot"

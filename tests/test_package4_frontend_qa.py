@@ -134,7 +134,7 @@ def test_package4_accessibility_themes_responsive_and_benchmark_lab() -> None:
             page.goto(fe_url, wait_until="networkidle")
             page.get_by_text("Connected").wait_for(timeout=10000)
             page.get_by_text("250,000 pts max").wait_for(timeout=5000)
-            page.get_by_text("2D canonical 1,030,301").wait_for(timeout=5000)
+            page.get_by_text("2D preset 1,030,301").wait_for(timeout=5000)
             initial_theme = page.evaluate("document.documentElement.getAttribute('data-theme')")
             assert initial_theme in ("dark", "light")
             if initial_theme != "dark":

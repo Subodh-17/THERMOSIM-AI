@@ -40,7 +40,7 @@ export function ProvenancePanel({ results, comparison, safeFrame }: ProvenancePa
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4" style={cardStyle}>
         <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
-          Export backend-verified results and exact scientific provenance metadata (WCE PS3 &sect;3.5).
+          Export backend-verified results and complete scientific provenance metadata.
         </div>
         <div className="flex flex-wrap gap-2">
           <button
@@ -120,7 +120,7 @@ export function ProvenancePanel({ results, comparison, safeFrame }: ProvenancePa
 
         <div className="rounded-lg border p-4" style={cardStyle}>
           <h2 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-            Physical Configuration &amp; &sect;3.5 Metadata
+            Physical Configuration &amp; Dataset Metadata
           </h2>
           <dl className="mono-num mt-3 space-y-2 text-xs">
             <div className="flex justify-between gap-4 border-b pb-1.5" style={rowBorder}>

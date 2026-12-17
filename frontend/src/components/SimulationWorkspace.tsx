@@ -591,13 +591,14 @@ export function SimulationWorkspace({
               </label>
               <select
                 id="compute-device"
-                value={device}
+                value={executionMode === "reference" ? "cpu" : device}
+                disabled={executionMode === "reference"}
                 onChange={(e) => setDevice(e.target.value as ComputeDevice)}
-                className="mt-1 w-full max-w-full min-w-0 rounded border px-2.5 py-1.5 text-xs"
+                className="mt-1 w-full max-w-full min-w-0 rounded border px-2.5 py-1.5 text-xs disabled:opacity-60"
                 style={inputStyle}
               >
                 <option value="auto">Auto ({systemInfo?.cuda_available ? "CUDA" : "CPU"})</option>
-                <option value="cpu">CPU</option>
+                <option value="cpu">CPU{executionMode === "reference" ? " (Reference Solvers)" : ""}</option>
                 <option value="cuda" disabled={Boolean(systemInfo && !systemInfo.cuda_available)}>
                   CUDA GPU
                 </option>
@@ -774,6 +775,11 @@ export function SimulationWorkspace({
                   className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-xs"
                   style={inputStyle}
                 />
+                {nxInvalid && (
+                  <p className="mt-1 text-[11px]" style={{ color: "var(--fail-fg)" }}>
+                    Enter an odd integer in [3, {maxSpatial}].
+                  </p>
+                )}
               </div>
               {dim === 2 && (
                 <div>
@@ -793,6 +799,11 @@ export function SimulationWorkspace({
                     className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-xs"
                     style={inputStyle}
                   />
+                  {nyInvalid && (
+                    <p className="mt-1 text-[11px]" style={{ color: "var(--fail-fg)" }}>
+                      Enter an odd integer in [3, {maxSpatial}].
+                    </p>
+                  )}
                 </div>
               )}
               <div>
@@ -812,6 +823,11 @@ export function SimulationWorkspace({
                   className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-xs"
                   style={inputStyle}
                 />
+                {ntInvalid && (
+                  <p className="mt-1 text-[11px]" style={{ color: "var(--fail-fg)" }}>
+                    Enter an odd integer in [3, {maxTime}].
+                  </p>
+                )}
               </div>
               <div>
                 <label htmlFor="param-tmax" className="block text-[11px]" style={{ color: "var(--text-muted)" }}>

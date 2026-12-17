@@ -39,7 +39,9 @@ export function ComparisonPanel({
   useEffect(() => {
     setCompareSolver("auto");
   }, [results.simulation_id]);
-  const { coordinates, temperature_field, metadata } = results;
+  const { coordinates, temperature_field, metadata, prediction_provenance } = results;
+  const primaryLabel = prediction_provenance.is_prediction ? "PINN Prediction" : "Primary Solver";
+  const referenceLabel = "Reference Solution";
   const activeComparison = comparison && comparison.simulation_id === results.simulation_id ? comparison : null;
   const compareAssessment = activeComparison?.validation_assessment ?? null;
   const is2D = coordinates.y !== null;
@@ -80,7 +82,7 @@ export function ComparisonPanel({
           {
             type: "scatter",
             mode: "lines",
-            name: "Primary",
+            name: primaryLabel,
             x: coordinates.x,
             y: prim,
             line: { color: palette.linePrimary, width: 2.5 },
@@ -88,14 +90,14 @@ export function ComparisonPanel({
           {
             type: "scatter",
             mode: "lines",
-            name: "Reference",
+            name: referenceLabel,
             x: coordinates.x,
             y: ref,
             line: { color: palette.lineRef, width: 2, dash: "dash" },
           },
         ],
         overlayLayout: {
-          title: { text: `Primary vs Reference (${tLabel})`, font: { size: 13 } },
+          title: { text: `${primaryLabel} vs ${referenceLabel} (${tLabel})`, font: { size: 13 } },
           xaxis: { title: { text: `x [${spaceU}]` } },
           yaxis: { title: { text: `T [${tempU}]` } },
           legend: { orientation: "h", y: -0.2 },
@@ -169,7 +171,7 @@ export function ComparisonPanel({
         margin: { t: 40, r: 16, b: 52, l: 56 },
       }),
     };
-  }, [activeComparison, is2D, primSrc, refSrc, errSrc, unionRange2D, safeFrame, currentTime, coordinates, temperature_field.temperature_min, temperature_field.temperature_max, spaceU, timeU, tempU, colormap, palette]);
+  }, [activeComparison, is2D, primSrc, refSrc, errSrc, unionRange2D, safeFrame, currentTime, coordinates, temperature_field.temperature_min, temperature_field.temperature_max, spaceU, timeU, tempU, colormap, palette, primaryLabel, referenceLabel]);
 
   const cardStyle = { backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" };
   const subtleStyle = { backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" };
@@ -396,7 +398,7 @@ export function ComparisonPanel({
                       theme={theme}
                       className="h-[340px] w-full"
                       data={comparePlots.primData}
-                      layout={comparePlots.sharedLayout(`Primary (t=${tTitleFmt}${timeShortUnit})`)}
+                      layout={comparePlots.sharedLayout(`${primaryLabel} (t=${tTitleFmt}${timeShortUnit})`)}
                     />
                   </PanelErrorBoundary>
                 </div>
@@ -407,7 +409,7 @@ export function ComparisonPanel({
                       theme={theme}
                       className="h-[340px] w-full"
                       data={comparePlots.refData}
-                      layout={comparePlots.sharedLayout(`Reference (t=${tTitleFmt}${timeShortUnit})`)}
+                      layout={comparePlots.sharedLayout(`${referenceLabel} (t=${tTitleFmt}${timeShortUnit})`)}
                     />
                   </PanelErrorBoundary>
                 </div>

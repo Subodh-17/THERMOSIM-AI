@@ -63,52 +63,36 @@ export function OverviewDashboard({
         }}
       >
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-          <div className="space-y-3 lg:col-span-7">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span
-                className="rounded border px-2 py-0.5 font-medium"
-                style={{
-                  backgroundColor: "var(--accent-bg)",
-                  borderColor: "var(--accent-border)",
-                  color: "var(--accent-fg)",
-                }}
-              >
-                Physics-Informed Heat Transfer Workbench
-              </span>
-              <span className="mono-num text-xs" style={{ color: "var(--text-muted)" }}>
-                Governing PDE: ρ · cₚ · ∂T/∂t = ∇·(k ∇T) + q‴
-              </span>
-            </div>
-
+          <div className="space-y-3.5 lg:col-span-7">
             <h1
               id="overview-portal-heading"
-              className="text-xl font-semibold tracking-tight sm:text-2xl"
+              className="text-2xl font-semibold tracking-tight sm:text-3xl"
               style={{ color: "var(--text-primary)" }}
             >
-              THERMOSIM AI Scientific Simulation Portal
+              THERMOSIM AI
             </h1>
 
-            <p className="max-w-3xl text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-              Run and verify 1D and 2D transient heat conduction across{" "}
-              <span className="mono-num font-medium" style={{ color: "var(--text-primary)" }}>
-                HeatPINN
-              </span>{" "}
-              and{" "}
-              <span className="mono-num font-medium" style={{ color: "var(--text-primary)" }}>
-                StepLiftedHeatPINN
-              </span>{" "}
-              checkpoints, audit composite Simpson First-Law energy balance, compare against analytical or sparse
-              Crank&ndash;Nicolson solvers, and benchmark parallel grid execution.
+            <p className="text-base font-medium leading-snug" style={{ color: "var(--accent-fg)" }}>
+              Physics-informed temperature prediction and heat-transfer simulation.
             </p>
 
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            <p className="max-w-3xl text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              Simulate transient heat conduction, predict temperature distributions and evaluate physical consistency
+              using PINNs and numerical reference solvers.
+            </p>
+
+            <div className="mono-num text-xs" style={{ color: "var(--text-muted)" }}>
+              Governing equation: ρ · cₚ · ∂T/∂t = ∇·(k ∇T) + q‴
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
                 type="button"
                 onClick={onGoToWorkspace}
                 className="btn-primary inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium"
               >
                 <PlayCircle className="h-4 w-4" aria-hidden="true" />
-                <span>Open Simulation Workspace</span>
+                <span>New Simulation</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
               <button
@@ -122,115 +106,124 @@ export function OverviewDashboard({
                 }}
               >
                 <Gauge className="h-4 w-4" aria-hidden="true" />
-                <span>Parallel Benchmark Lab</span>
+                <span>Performance Benchmarks</span>
               </button>
             </div>
           </div>
 
-          {/* Right Compact Telemetry Readout Panel */}
-          <div
+          {/* Right Compact System & Compute Details Panel */}
+          <aside
+            aria-label="System and compute details"
             aria-live="polite"
-            className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:col-span-5"
+            className="space-y-2.5 lg:col-span-5"
           >
-            <div
-              className="rounded-md border p-3.5"
-              style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}
-            >
-              <div className="flex items-center justify-between text-xs" style={{ color: "var(--text-muted)" }}>
-                <span>Backend Connection</span>
-                <Server className="h-3.5 w-3.5" style={{ color: "var(--accent-fg)" }} aria-hidden="true" />
-              </div>
-              <div className="mt-1.5 flex items-baseline gap-2">
-                <span
-                  className="text-sm font-semibold"
-                  style={{ color: health ? "var(--pass-fg)" : "var(--fail-fg)" }}
-                >
-                  {health ? "Connected" : "Unavailable"}
+            <div className="flex items-center justify-between text-xs font-medium" style={{ color: "var(--text-muted)" }}>
+              <span>System &amp; Compute Details</span>
+              {systemInfo && (
+                <span className="mono-num" style={{ color: "var(--text-secondary)" }}>
+                  TF32: {systemInfo.allow_tf32 ? "ON" : "OFF"}
                 </span>
-                {health && (
-                  <span className="mono-num text-xs" style={{ color: "var(--text-secondary)" }}>
-                    active {health.active_jobs} / queued {health.queued_jobs}
-                  </span>
-                )}
-              </div>
-              {health?.store && (
-                <div className="mono-num mt-1 text-[11px]" style={{ color: "var(--text-muted)" }}>
-                  store: {health.store}
-                  {health.recovered_interrupted_jobs ? ` (recovered ${health.recovered_interrupted_jobs})` : ""}
-                </div>
               )}
             </div>
-
-            <div
-              className="rounded-md border p-3.5"
-              style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}
-            >
-              <div className="flex items-center justify-between text-xs" style={{ color: "var(--text-muted)" }}>
-                <span>Compute Acceleration</span>
-                <Cpu className="h-3.5 w-3.5" style={{ color: "var(--accent-fg)" }} aria-hidden="true" />
-              </div>
-              <div className="mt-1.5 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-                {systemInfo
-                  ? systemInfo.cuda_available
-                    ? systemInfo.cuda_device_name ?? "CUDA GPU Ready"
-                    : `${systemInfo.cpu_physical_cores}C CPU Mode`
-                  : health
-                    ? "Detecting..."
-                    : "—"}
-              </div>
-              <div className="mono-num mt-1 text-[11px]" style={{ color: "var(--text-muted)" }}>
-                {systemInfo
-                  ? `${systemInfo.torch_version ? `PyTorch ${systemInfo.torch_version}` : "Torch-Free Cloud Control"} · ${systemInfo.cpu_physical_cores}P / ${systemInfo.cpu_logical_cores}T`
-                  : health
-                    ? "Querying hardware"
-                    : "Not reported (backend unavailable)"}
-              </div>
-            </div>
-
-            <div
-              className="rounded-md border p-3.5"
-              style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}
-            >
-              <div className="flex items-center justify-between text-xs" style={{ color: "var(--text-muted)" }}>
-                <span>Supported Model Types</span>
-                <Database className="h-3.5 w-3.5" style={{ color: "var(--accent-fg)" }} aria-hidden="true" />
-              </div>
-              <div className="mono-num mt-1.5 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-                {systemInfo ? systemInfo.supported_model_types.join(", ") : "—"}
-              </div>
-              <div className="mt-1 text-[11px]" style={{ color: "var(--text-muted)" }}>
-                {systemInfo
-                  ? `TF32 ${systemInfo.allow_tf32 ? "enabled" : "strictly disabled"} (allow_tf32=${String(
-                      systemInfo.allow_tf32,
-                    )})`
-                  : "Checking numerical precision policy"}
-              </div>
-            </div>
-
-            <div
-              className="rounded-md border p-3.5"
-              style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}
-            >
-              <div className="flex items-center justify-between text-xs" style={{ color: "var(--text-muted)" }}>
-                <span>API Resource Guardrails</span>
-                <ShieldCheck className="h-3.5 w-3.5" style={{ color: "var(--pass-fg)" }} aria-hidden="true" />
-              </div>
-              {/* Limits come from the live backend only: offline, show nothing rather than defaults that look live. */}
-              <div className="mono-num mt-1.5 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-                {systemInfo ? `${formatIntEn(maxDefaultGrid)} pts max` : "—"}
-              </div>
-              <div className="mono-num mt-1 text-[11px]" style={{ color: "var(--text-muted)" }}>
-                {systemInfo ? (
-                  <>
-                    2D canonical {formatIntEn(maxCanon2DGrid)} · timeout {systemInfo.resource_limits.job_timeout_s}s · train
-                    &le; {formatIntEn(maxAdamSteps)}
-                  </>
-                ) : (
-                  "Not reported (backend unavailable)"
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div
+                className="rounded-md border p-3.5"
+                style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}
+              >
+                <div className="flex items-center justify-between text-xs" style={{ color: "var(--text-muted)" }}>
+                  <span>Backend Connection</span>
+                  <Server className="h-3.5 w-3.5" style={{ color: "var(--accent-fg)" }} aria-hidden="true" />
+                </div>
+                <div className="mt-1.5 flex items-baseline gap-2">
+                  <span
+                    className="text-sm font-semibold"
+                    style={{ color: health ? "var(--pass-fg)" : "var(--fail-fg)" }}
+                  >
+                    {health ? "Connected" : "Unavailable"}
+                  </span>
+                  {health && (
+                    <span className="mono-num text-xs" style={{ color: "var(--text-secondary)" }}>
+                      {health.active_jobs} active · {health.queued_jobs} queued
+                    </span>
+                  )}
+                </div>
+                {health?.store && (
+                  <div className="mono-num mt-1 text-[11px]" style={{ color: "var(--text-muted)" }}>
+                    Store: {health.store}
+                    {health.recovered_interrupted_jobs ? ` (recovered ${health.recovered_interrupted_jobs})` : ""}
+                  </div>
                 )}
               </div>
+
+              <div
+                className="rounded-md border p-3.5"
+                style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}
+              >
+                <div className="flex items-center justify-between text-xs" style={{ color: "var(--text-muted)" }}>
+                  <span>Compute Device</span>
+                  <Cpu className="h-3.5 w-3.5" style={{ color: "var(--accent-fg)" }} aria-hidden="true" />
+                </div>
+                <div className="mt-1.5 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+                  {systemInfo
+                    ? systemInfo.cuda_available
+                      ? systemInfo.cuda_device_name ?? "CUDA GPU Ready"
+                      : `${systemInfo.cpu_physical_cores}C CPU Mode`
+                    : health
+                      ? "Detecting..."
+                      : "—"}
+                </div>
+                <div className="mono-num mt-1 text-[11px]" style={{ color: "var(--text-muted)" }}>
+                  {systemInfo
+                    ? `${systemInfo.torch_version ? `PyTorch ${systemInfo.torch_version}` : "Control Plane"} · ${systemInfo.cpu_physical_cores}P / ${systemInfo.cpu_logical_cores}T`
+                    : health
+                      ? "Querying hardware"
+                      : "Not reported (backend unavailable)"}
+                </div>
+              </div>
+
+              <div
+                className="rounded-md border p-3.5"
+                style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}
+              >
+                <div className="flex items-center justify-between text-xs" style={{ color: "var(--text-muted)" }}>
+                  <span>Model Architectures</span>
+                  <Database className="h-3.5 w-3.5" style={{ color: "var(--accent-fg)" }} aria-hidden="true" />
+                </div>
+                <div className="mono-num mt-1.5 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+                  {systemInfo ? systemInfo.supported_model_types.join(", ") : "—"}
+                </div>
+                <div className="mt-1 text-[11px]" style={{ color: "var(--text-muted)" }}>
+                  {systemInfo
+                    ? `FP32 precision (allow_tf32=${String(systemInfo.allow_tf32)})`
+                    : "Precision policy unavailable"}
+                </div>
+              </div>
+
+              <div
+                className="rounded-md border p-3.5"
+                style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}
+              >
+                <div className="flex items-center justify-between text-xs" style={{ color: "var(--text-muted)" }}>
+                  <span>Grid &amp; Resource Limits</span>
+                  <ShieldCheck className="h-3.5 w-3.5" style={{ color: "var(--pass-fg)" }} aria-hidden="true" />
+                </div>
+                {/* Limits come from the live backend only: offline, show nothing rather than defaults that look live. */}
+                <div className="mono-num mt-1.5 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+                  {systemInfo ? `${formatIntEn(maxDefaultGrid)} pts max` : "—"}
+                </div>
+                <div className="mono-num mt-1 text-[11px]" style={{ color: "var(--text-muted)" }}>
+                  {systemInfo ? (
+                    <>
+                      2D preset {formatIntEn(maxCanon2DGrid)} · timeout {systemInfo.resource_limits.job_timeout_s}s · train
+                      &le; {formatIntEn(maxAdamSteps)}
+                    </>
+                  ) : (
+                    "Not reported (backend unavailable)"
+                  )}
+                </div>
+              </div>
             </div>
-          </div>
+          </aside>
         </div>
       </section>
 
@@ -239,11 +232,11 @@ export function OverviewDashboard({
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <h2 id="overview-cases-heading" className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>
-              Canonical Benchmark Configurations
+              Physical Benchmark Configurations
             </h2>
             <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-              Validated physical presets from <span className="mono-num">thermosim.physics</span> with material
-              properties, boundary conditions, and checkpoint provenance.
+              Validated transient heat-conduction setups with material properties, boundary conditions, and checkpoint
+              provenance.
             </p>
           </div>
         </div>
@@ -401,8 +394,8 @@ export function OverviewDashboard({
             </h2>
             <p className="text-xs" style={{ color: "var(--text-muted)" }}>
               {historyStore === "disabled"
-                ? "Runs from this session only, held in memory (SQLite persistence is disabled)."
-                : "Every run recorded and persisted by the backend. Nothing here is sample data."}
+                ? "Runs from this session only, held in memory (persistent storage is disabled)."
+                : "Simulation runs recorded and persisted by the backend."}
             </p>
           </div>
           {typeof historyTotal === "number" && historyTotal > 0 && (

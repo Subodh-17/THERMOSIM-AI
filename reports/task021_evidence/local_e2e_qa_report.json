@@ -1,0 +1,178 @@
+{
+  "phase2_startup": {
+    "default_config": {
+      "command": ".\\.venv\\Scripts\\python.exe -m thermosim.backend",
+      "health_status": 200,
+      "health": {
+        "status": "ok",
+        "app_name": "THERMOSIM AI Scientific Backend",
+        "app_version": "0.2.0",
+        "active_jobs": 0,
+        "queued_jobs": 0,
+        "cuda_available": true,
+        "compares_in_flight": 0,
+        "store": "ok",
+        "recovered_interrupted_jobs": 0,
+        "deployment_mode": "local",
+        "worker_status": "local",
+        "active_workers": 0,
+        "worker_cuda_available": null
+      },
+      "system_info_status": 200,
+      "gpu_detected": null,
+      "cuda_available": true,
+      "cases_count": 6,
+      "existing_jobs_preserved": 0
+    },
+    "vite_dev": {
+      "command": "npm run dev -- --host 127.0.0.1 --port 5173",
+      "url": "http://127.0.0.1:5173/",
+      "proxy_target": "http://127.0.0.1:8000",
+      "accessible": true
+    }
+  },
+  "phase5_workflows": {
+    "desktop_1440": {
+      "overflow_scroll_vs_inner": [
+        1440,
+        1440
+      ],
+      "disabled_results_tooltip": "Run a simulation, or open one from Session History, first",
+      "case1c_pretrained_pinn_disabled": true,
+      "odd_grid_validation_warning_visible": true,
+      "odd_grid_validation_text": "Input Validation Issues (submission blocked):\nnx must be an odd integer in [3, 401].",
+      "run_disabled_on_invalid_grid": true,
+      "benchmark_rows": [
+        [
+          "seq_cpu",
+          "01ad3c2358bc4bf8",
+          "0.2168 s",
+          "0.0006 s",
+          "0.0104 s",
+          "0.2285 s",
+          "1.00\u00d7",
+          "0 (baseline)",
+          "0 K (baseline)"
+        ],
+        [
+          "thread_cpu",
+          "d440f6f130474823",
+          "0.1813 s",
+          "0.0008 s",
+          "0.0052 s",
+          "0.1883 s",
+          "1.20\u00d7",
+          "0",
+          "0 K"
+        ],
+        [
+          "cuda_gpu",
+          "e8b089e09e784186",
+          "0.2192 s",
+          "0.0008 s",
+          "0.0053 s",
+          "0.2263 s",
+          "0.99\u00d7",
+          "4.54e-8",
+          "6.56e-5 K"
+        ],
+        [
+          "e8b089e09e784186",
+          "Case-1A",
+          "Pretrained PINN",
+          "cuda_gpu",
+          "0.226 s"
+        ],
+        [
+          "d440f6f130474823",
+          "Case-1A",
+          "Pretrained PINN",
+          "thread_cpu",
+          "0.188 s"
+        ],
+        [
+          "01ad3c2358bc4bf8",
+          "Case-1A",
+          "Pretrained PINN",
+          "seq_cpu",
+          "0.228 s"
+        ],
+        [
+          "46b0633aed784b82",
+          "Case-2B",
+          "Pretrained PINN",
+          "auto",
+          "0.288 s"
+        ],
+        [
+          "c3310c3e255e48e1",
+          "Case-1A",
+          "Pretrained PINN",
+          "auto",
+          "0.269 s"
+        ]
+      ],
+      "pre_restart_jobs_count": 5
+    },
+    "mobile_390": {
+      "overflow_scroll_vs_inner": [
+        390,
+        390
+      ]
+    },
+    "offline_error_state": {
+      "offline_error_indicator_visible": true
+    }
+  },
+  "phase6_reliability": {
+    "pre_restart_jobs_count": 5,
+    "post_restart_jobs_count": 6,
+    "sqlite_total_rows": 6,
+    "sqlite_completed_rows": 6,
+    "pre_restart_case2b": {
+      "simulation_id": "46b0633aed784b82",
+      "temp_min": 299.7954193230427,
+      "temp_max": 400.18110208436804,
+      "energy_max_imbalance": 0.00760109576815491,
+      "shape": [
+        21,
+        51,
+        51
+      ]
+    },
+    "post_restart_case2b": {
+      "simulation_id": "46b0633aed784b82",
+      "temp_min": 299.7954193230427,
+      "temp_max": 400.18110208436804,
+      "energy_max_imbalance": 0.00760109576815491,
+      "shape": [
+        21,
+        51,
+        51
+      ]
+    },
+    "result_integrity_exact_match": true,
+    "console_errors": [],
+    "page_errors": [],
+    "failed_network_requests": []
+  },
+  "screenshots": {
+    "01_desk_overview": "reports\\task021_evidence\\screenshots\\01_desk_overview.png",
+    "02_desk_workspace_1d": "reports\\task021_evidence\\screenshots\\02_desk_workspace_1d.png",
+    "03_desk_case1c_ref_only_and_validation": "reports\\task021_evidence\\screenshots\\03_desk_case1c_ref_only_and_validation.png",
+    "04_desk_results_1d": "reports\\task021_evidence\\screenshots\\04_desk_results_1d.png",
+    "05_desk_compare_1d": "reports\\task021_evidence\\screenshots\\05_desk_compare_1d.png",
+    "06_desk_workspace_2d_schematic": "reports\\task021_evidence\\screenshots\\06_desk_workspace_2d_schematic.png",
+    "07_desk_results_2d": "reports\\task021_evidence\\screenshots\\07_desk_results_2d.png",
+    "08_desk_results_3d": "reports\\task021_evidence\\screenshots\\08_desk_results_3d.png",
+    "09_desk_compare_2d": "reports\\task021_evidence\\screenshots\\09_desk_compare_2d.png",
+    "10_desk_metadata": "reports\\task021_evidence\\screenshots\\10_desk_metadata.png",
+    "11_desk_benchmarks": "reports\\task021_evidence\\screenshots\\11_desk_benchmarks.png",
+    "12_m390_overview": "reports\\task021_evidence\\screenshots\\12_m390_overview.png",
+    "13_m390_schematic": "reports\\task021_evidence\\screenshots\\13_m390_schematic.png",
+    "14_m390_heatmap": "reports\\task021_evidence\\screenshots\\14_m390_heatmap.png",
+    "15_desk_session_history_after_restart": "reports\\task021_evidence\\screenshots\\15_desk_session_history_after_restart.png",
+    "16_desk_reopened_persisted_case2b": "reports\\task021_evidence\\screenshots\\16_desk_reopened_persisted_case2b.png",
+    "17_desk_backend_offline_error_state": "reports\\task021_evidence\\screenshots\\17_desk_backend_offline_error_state.png"
+  }
+}

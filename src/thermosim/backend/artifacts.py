@@ -8,7 +8,9 @@ import datetime as dt
 import hashlib
 import hmac
 import io
+import logging
 from pathlib import Path
+import re
 from typing import Any, Protocol
 from urllib.parse import quote, urlparse
 import zipfile
@@ -20,6 +22,8 @@ from .core import BackendError
 
 MAX_ARTIFACT_BYTES = 33_554_432  # 32 MiB hard upload & read cap
 ALLOWED_NPZ_MEMBERS = frozenset({"x.npy", "y.npy", "t.npy", "T_field.npy"})
+_VALID_REGION_RE = re.compile(r"^[A-Za-z0-9-]+$")
+log = logging.getLogger("thermosim.backend.artifacts")
 
 
 @dataclass(frozen=True)
@@ -258,30 +262,108 @@ class R2ArtifactStore:
         secret_access_key: str,
         region: str = "auto",
         timeout_s: float = 30.0,
+        http_client: httpx.Client | None = None,
     ) -> None:
-        self.endpoint_url = endpoint_url.rstrip("/")
-        self.bucket = bucket
-        self.access_key_id = access_key_id
-        self.secret_access_key = secret_access_key
-        self.region = region
+        self.endpoint_url = endpoint_url.strip().rstrip("/")
+        self.bucket = bucket.strip()
+        self.access_key_id = access_key_id.strip()
+        self.secret_access_key = secret_access_key.strip()
+        clean_region = (region or "").strip()
+        if not clean_region or not _VALID_REGION_RE.fullmatch(clean_region):
+            raise ValueError("Object storage region must contain only ASCII letters, digits, or hyphens.")
+        self.region = clean_region
         self.timeout_s = float(timeout_s)
+        self._http_client = http_client
         parsed = urlparse(self.endpoint_url)
+        if not parsed.scheme or not parsed.netloc:
+            raise ValueError("Object storage endpoint URL is invalid.")
         if parsed.scheme != "https" and parsed.hostname not in ("127.0.0.1", "localhost"):
             raise ValueError("Object storage endpoint must use HTTPS.")
+        self._scheme = parsed.scheme
         self._host = parsed.netloc
         self._base_path = parsed.path.rstrip("/")
 
+    def _bucket_canonical_uri(self) -> str:
+        return f"{self._base_path}/{quote(self.bucket, safe='')}"
+
     def _canonical_uri(self, object_key: str) -> str:
         clean = object_key.lstrip("/")
-        prefix = f"{self._base_path}/{quote(self.bucket, safe='')}"
+        prefix = self._bucket_canonical_uri()
         return f"{prefix}/{quote(clean, safe='/')}"
 
+    def _bucket_url(self) -> str:
+        return f"{self._scheme}://{self._host}{self._bucket_canonical_uri()}"
+
     def _object_url(self, object_key: str) -> str:
-        parsed = urlparse(self.endpoint_url)
-        return f"{parsed.scheme}://{self._host}{self._canonical_uri(object_key)}"
+        return f"{self._scheme}://{self._host}{self._canonical_uri(object_key)}"
+
+    def _head(self, url: str, *, headers: dict[str, str], timeout: float, follow_redirects: bool = False) -> httpx.Response:
+        if self._http_client is not None:
+            return self._http_client.head(url, headers=headers, timeout=timeout, follow_redirects=follow_redirects)
+        return httpx.head(url, headers=headers, timeout=timeout, follow_redirects=follow_redirects)
+
+    def _delete(self, url: str, *, headers: dict[str, str], timeout: float) -> httpx.Response:
+        if self._http_client is not None:
+            return self._http_client.delete(url, headers=headers, timeout=timeout)
+        return httpx.delete(url, headers=headers, timeout=timeout)
+
+    def _stream_get(self, url: str, *, headers: dict[str, str], timeout: float):
+        if self._http_client is not None:
+            return self._http_client.stream("GET", url, headers=headers, timeout=timeout)
+        return httpx.stream("GET", url, headers=headers, timeout=timeout)
+
+    def probe_connectivity(self) -> tuple[bool, str]:
+        """Execute a signed S3 HeadBucket check and return (ok, sanitized_reason) without leaking secrets."""
+        if not (self.endpoint_url and self.bucket and self.access_key_id and self.secret_access_key):
+            log.warning("r2_probe_failed reason=config_missing bucket=%r region=%r", self.bucket, self.region)
+            return False, "config_missing"
+        uri = self._bucket_canonical_uri()
+        hdrs = self._sign_request_headers("HEAD", uri)
+        probe_timeout = min(self.timeout_s, 10.0)
+        try:
+            resp = self._head(self._bucket_url(), headers=hdrs, timeout=probe_timeout, follow_redirects=False)
+        except httpx.TimeoutException as exc:
+            log.warning(
+                "r2_probe_failed reason=timeout exc=%s bucket=%r region=%r",
+                type(exc).__name__,
+                self.bucket,
+                self.region,
+            )
+            return False, "timeout"
+        except httpx.RequestError as exc:
+            log.warning(
+                "r2_probe_failed reason=network_error exc=%s bucket=%r region=%r",
+                type(exc).__name__,
+                self.bucket,
+                self.region,
+            )
+            return False, "network_error"
+
+        status = int(resp.status_code)
+        if status == 200:
+            return True, "ok"
+        if status == 401:
+            reason = "auth_failed"
+        elif status == 403:
+            reason = "forbidden"
+        elif status == 404:
+            reason = "bucket_not_found"
+        elif status in (301, 302, 307, 308):
+            reason = "endpoint_redirect"
+        else:
+            reason = f"http_{status}"
+        log.warning(
+            "r2_probe_failed reason=%s status=%d bucket=%r region=%r",
+            reason,
+            status,
+            self.bucket,
+            self.region,
+        )
+        return False, reason
 
     def ping(self) -> bool:
-        return bool(self.endpoint_url and self.bucket and self.access_key_id and self.secret_access_key)
+        ok, _reason = self.probe_connectivity()
+        return ok
 
     def create_presigned_put(
         self,
@@ -329,12 +411,11 @@ class R2ArtifactStore:
             expires_in_s=int(expires_in_s),
         )
 
-    def _signed_headers(self, method: str, object_key: str) -> dict[str, str]:
+    def _sign_request_headers(self, method: str, uri: str) -> dict[str, str]:
         now = dt.datetime.now(dt.timezone.utc)
         amz_date = now.strftime("%Y%m%dT%H%M%SZ")
         date_stamp = now.strftime("%Y%m%d")
         scope = f"{date_stamp}/{self.region}/s3/aws4_request"
-        uri = self._canonical_uri(object_key)
         payload_hash = hashlib.sha256(b"").hexdigest()
         canonical_headers = (
             f"host:{self._host}\n"
@@ -352,11 +433,20 @@ class R2ArtifactStore:
             "Authorization": f"AWS4-HMAC-SHA256 Credential={self.access_key_id}/{scope}, SignedHeaders={signed_headers}, Signature={sig}",
         }
 
+    def _signed_headers(self, method: str, object_key: str) -> dict[str, str]:
+        return self._sign_request_headers(method, self._canonical_uri(object_key))
+
     def head_object_length(self, object_key: str) -> int:
         hdrs = self._signed_headers("HEAD", object_key)
-        resp = httpx.head(self._object_url(object_key), headers=hdrs, timeout=self.timeout_s)
+        try:
+            resp = self._head(self._object_url(object_key), headers=hdrs, timeout=self.timeout_s, follow_redirects=False)
+        except httpx.RequestError as exc:
+            log.warning("r2_head_failed exc=%s bucket=%r", type(exc).__name__, self.bucket)
+            raise BackendError(502, "artifact_store_unreachable", "Object storage HEAD request failed.") from None
         if resp.status_code == 404:
             raise BackendError(404, "artifact_not_found", f"Artifact '{object_key}' not found.")
+        if resp.status_code in (401, 403):
+            raise BackendError(502, "artifact_store_auth_error", f"HEAD object unauthorized ({resp.status_code}).")
         if resp.status_code >= 400:
             raise BackendError(502, "artifact_store_error", f"HEAD object failed ({resp.status_code}).")
         return int(resp.headers.get("content-length", "0"))
@@ -364,17 +454,27 @@ class R2ArtifactStore:
     def read_object_bounded(self, object_key: str, *, max_bytes: int = MAX_ARTIFACT_BYTES) -> bytes:
         hdrs = self._signed_headers("GET", object_key)
         buf = bytearray()
-        with httpx.stream("GET", self._object_url(object_key), headers=hdrs, timeout=self.timeout_s) as resp:
-            if resp.status_code == 404:
-                raise BackendError(404, "artifact_not_found", f"Artifact '{object_key}' not found.")
-            if resp.status_code >= 400:
-                raise BackendError(502, "artifact_store_error", f"GET object failed ({resp.status_code}).")
-            for chunk in resp.iter_bytes(chunk_size=65536):
-                buf.extend(chunk)
-                if len(buf) > max_bytes:
-                    raise BackendError(422, "artifact_size_invalid", f"Streamed object exceeded {max_bytes} bytes.")
+        try:
+            with self._stream_get(self._object_url(object_key), headers=hdrs, timeout=self.timeout_s) as resp:
+                if resp.status_code == 404:
+                    raise BackendError(404, "artifact_not_found", f"Artifact '{object_key}' not found.")
+                if resp.status_code in (401, 403):
+                    raise BackendError(502, "artifact_store_auth_error", f"GET object unauthorized ({resp.status_code}).")
+                if resp.status_code >= 400:
+                    raise BackendError(502, "artifact_store_error", f"GET object failed ({resp.status_code}).")
+                for chunk in resp.iter_bytes(chunk_size=65536):
+                    buf.extend(chunk)
+                    if len(buf) > max_bytes:
+                        raise BackendError(422, "artifact_size_invalid", f"Streamed object exceeded {max_bytes} bytes.")
+        except httpx.RequestError as exc:
+            log.warning("r2_get_failed exc=%s bucket=%r", type(exc).__name__, self.bucket)
+            raise BackendError(502, "artifact_store_unreachable", "Object storage GET request failed.") from None
         return bytes(buf)
 
     def delete_object(self, object_key: str) -> None:
         hdrs = self._signed_headers("DELETE", object_key)
-        httpx.delete(self._object_url(object_key), headers=hdrs, timeout=self.timeout_s)
+        try:
+            self._delete(self._object_url(object_key), headers=hdrs, timeout=self.timeout_s)
+        except httpx.RequestError as exc:
+            log.warning("r2_delete_failed exc=%s bucket=%r", type(exc).__name__, self.bucket)
+            raise BackendError(502, "artifact_store_unreachable", "Object storage DELETE request failed.") from None

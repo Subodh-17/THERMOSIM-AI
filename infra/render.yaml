@@ -5,6 +5,7 @@ services:
     dockerfilePath: ./infra/Dockerfile.api
     dockerContext: .
     plan: free # Note: use Starter/Standard (>=1 GB RAM) for production demos to eliminate 15-min idle sleep
+    region: singapore # Closest Render region to Supabase ap-south-1
     healthCheckPath: /api/health/ready
     envVars:
       - key: THERMOSIM_DEPLOYMENT_MODE
@@ -13,6 +14,8 @@ services:
         value: 0.0.0.0
       - key: THERMOSIM_MAX_CONCURRENT_COMPARES
         value: "1"
+      - key: THERMOSIM_RATE_LIMIT_PER_MIN
+        value: "60"
       - key: THERMOSIM_CORS_ORIGINS
         sync: false
       - key: THERMOSIM_DATABASE_URL
@@ -29,6 +32,8 @@ services:
         sync: false
       - key: THERMOSIM_R2_BUCKET
         sync: false
+      - key: THERMOSIM_R2_REGION
+        value: auto
       - key: THERMOSIM_R2_ACCESS_KEY_ID
         sync: false
       - key: THERMOSIM_R2_SECRET_ACCESS_KEY

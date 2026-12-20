@@ -10,8 +10,8 @@
 | :--- | :--- | :--- | :--- |
 | `THERMOSIM_DATABASE_URL` | Render Cloud API | Render Secret Environment (`port 5432` Session Pooler, `sslmode=require`) | Rotate Supabase DB password quarterly; redeploy Render env. |
 | `THERMOSIM_OIDC_ISSUER`, `THERMOSIM_OIDC_AUDIENCE`, `THERMOSIM_OIDC_JWKS_URL` | Render Cloud API | Render Env Config (JWKS public keys) | Automatic via Supabase Auth JWKS rotation. |
-| `THERMOSIM_R2_ENDPOINT_URL`, `THERMOSIM_R2_BUCKET`, `THERMOSIM_R2_ACCESS_KEY_ID`, `THERMOSIM_R2_SECRET_ACCESS_KEY` | Render Cloud API | Render Secret Environment | Rotate scoped Cloudflare R2 API token quarterly. |
-| `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Cloudflare Pages SPA | Cloudflare Pages build environment (public client values only) | Regenerate anon key via Supabase Auth if exposed/compromised. |
+| `THERMOSIM_R2_ENDPOINT_URL`, `THERMOSIM_R2_BUCKET`, `THERMOSIM_R2_REGION`, `THERMOSIM_R2_ACCESS_KEY_ID`, `THERMOSIM_R2_SECRET_ACCESS_KEY` | Render Cloud API | Render Secret Environment | Rotate scoped Cloudflare R2 API token quarterly. |
+| `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Vercel SPA | Vercel project environment variables (public client values only) | Regenerate anon key via Supabase Auth if exposed/compromised. |
 | `THERMOSIM_WORKER_PRIVATE_KEY_FILE` (Ed25519 PEM) | Local Windows 11 RTX 5070 Host | Local host filesystem (`0o600` ACL, excluded from git via `runs/` ignore) | Run `python -m thermosim.worker keygen` -> register new row -> revoke old `worker_id`. |
 
 ---
@@ -27,7 +27,7 @@
    - Orphaned objects (corrupt, expired or failed uploads) are deleted by the Cloud API's reaper.
    - Known gap (TASK 020 R1-ARCH-4): hybrid mode has no result-retention policy yet. Completed results are kept until deleted by hand; plan storage for that.
 3. **Provision Render Cloud API:** Connect Git remote -> deploy Web Service using [render.yaml](./render.yaml) & [Dockerfile.api](./Dockerfile.api), injecting [`.env.cloud.example`](./.env.cloud.example) values cleanly. Verify `GET /api/health/live` -> `200` and `GET /api/health/ready` -> `200` (`database="ok"`, `artifact_store="ok"`, `worker_status="offline"`).
-4. **Frontend SPA Preparation (Cloudflare Pages):** [frontend/.env.example](../frontend/.env.example) documents `VITE_API_BASE_URL`, Supabase Auth, and OIDC PKCE variables, [frontend/public/_headers](../frontend/public/_headers) supplies HSTS/security/cache headers, [client.ts](../frontend/src/api/client.ts) injects Bearer tokens + single-flight `401` refresh retry, and [pkceAuth.ts](../frontend/src/auth/pkceAuth.ts) implements full WebCrypto OAuth2 PKCE `S256` login/logout UI.
+4. **Frontend SPA Preparation (Vercel):** [frontend/.env.example](../frontend/.env.example) documents `VITE_API_BASE_URL`, Supabase Auth, and OIDC PKCE variables, [frontend/vercel.json](../frontend/vercel.json) supplies HSTS/CSP/security/cache headers and SPA deep-link rewrites (mirrored in [frontend/public/_headers](../frontend/public/_headers) for portability), [client.ts](../frontend/src/api/client.ts) injects Bearer tokens + single-flight `401` refresh retry, and [pkceAuth.ts](../frontend/src/auth/pkceAuth.ts) implements full WebCrypto OAuth2 PKCE `S256` login/logout UI.
 5. **Enroll Local RTX 5070 Worker:**
    - On Windows workstation: `python -m thermosim.worker keygen --worker-id rtx5070-laptop-01 --key-out runs/worker/worker_ed25519.pem`.
    - Admin inserts row into `workers` (`status='pending'`) and promotes `status='active'` (or invokes `POST /api/admin/workers/register` & `/active`).
@@ -39,5 +39,5 @@
 
 - **Worker Compromise / Rogue Behavior:** `UPDATE workers SET status = 'revoked' WHERE worker_id = '<id>';` (or `POST /api/admin/workers/<id>/revoked`). Takes effect immediately across all Cloud API instances.
 - **Cloud API Regression:** Roll back Render deployment to previous immutable image/commit tag (expand-only `001_hybrid_schema_v2.sql` stays backwards-compatible).
-- **Frontend Auth/UI Issue:** Instant Cloudflare Pages rollback to previous deployment ID (`< 60s`).
+- **Frontend Auth/UI Issue:** Instant Vercel rollback to previous deployment (`< 60s`).
 - **Live Demo Workstation Fallback (`ADR-026`):** Stop `thermosim.worker` and run existing single-process local stack (`THERMOSIM_DEPLOYMENT_MODE=local`, `start_app.ps1`) on the Windows 11 laptop cleanly with zero dependency on external cloud outages.

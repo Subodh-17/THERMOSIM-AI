@@ -295,6 +295,7 @@ class BackendSettings:
     oidc_default_role: str = "viewer"
     r2_endpoint_url: str | None = None
     r2_bucket: str | None = None
+    r2_region: str = "auto"
     r2_access_key_id: str | None = None
     r2_secret_access_key: str | None = None
     max_request_body_bytes: int = 262_144
@@ -432,6 +433,11 @@ class BackendSettings:
             raise ValueError(f"THERMOSIM_OIDC_DEFAULT_ROLE must be viewer, runner or admin, got {oidc_default_role!r}.")
         r2_endpoint_url = _opt_env("THERMOSIM_R2_ENDPOINT_URL")
         r2_bucket = _opt_env("THERMOSIM_R2_BUCKET")
+        r2_region = _opt_env("THERMOSIM_R2_REGION") or "auto"
+        if not re.fullmatch(r"[A-Za-z0-9-]+", r2_region):
+            raise ValueError(
+                f"THERMOSIM_R2_REGION must contain only ASCII letters, digits, or hyphens, got {_sanitize_for_error(r2_region)!r}."
+            )
         r2_access_key_id = _opt_env("THERMOSIM_R2_ACCESS_KEY_ID")
         r2_secret_access_key = _opt_env("THERMOSIM_R2_SECRET_ACCESS_KEY")
 
@@ -480,6 +486,7 @@ class BackendSettings:
             oidc_default_role=oidc_default_role,
             r2_endpoint_url=r2_endpoint_url,
             r2_bucket=r2_bucket,
+            r2_region=r2_region,
             r2_access_key_id=r2_access_key_id,
             r2_secret_access_key=r2_secret_access_key,
             max_request_body_bytes=_parse_env_int("THERMOSIM_MAX_REQUEST_BODY_BYTES", 262_144, min_value=1024),

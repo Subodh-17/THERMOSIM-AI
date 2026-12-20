@@ -146,6 +146,15 @@ class _LocalOidcAndR2Server:
 
             def do_HEAD(self) -> None:  # noqa: N802
                 parsed = urlparse(self.path)
+                if parsed.path in (f"/{outer.bucket}", f"/{outer.bucket}/"):
+                    auth = self.headers.get("Authorization", "")
+                    if auth.startswith("AWS4-HMAC-SHA256 ") and "Credential=" in auth and "Signature=" in auth:
+                        self.send_response(200)
+                    else:
+                        self.send_response(403)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
                 target = self._bucket_path(parsed.path)
                 if target is not None and target.is_file():
                     self.send_response(200)

@@ -112,7 +112,7 @@ npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
 - **`hybrid_api` Mode (`THERMOSIM_DEPLOYMENT_MODE=hybrid_api`):** Fail-closed multi-user control plane requiring PostgreSQL (`THERMOSIM_DATABASE_URL`), OIDC/Supabase `RS256`/`ES256` JWKS verification (`THERMOSIM_OIDC_*`), and private S3/R2 storage (`THERMOSIM_R2_*`). Unauthenticated requests see public `GET /api/simulations/cases` and health only; authenticated `GET /api/simulations`, `POST /api/simulations/run`, and `/api/simulations/{id}/{status,cancel,metadata,results,compare}` enforce owner `sub` isolation and reject HS256 test tokens. Workers enroll their public keys in the PostgreSQL `workers` table (`status='active'`) and sign outbound requests via Ed25519 + atomic nonces (`±30s` skew window).
 - **Hybrid roles:** a signed-in user without `app_metadata.thermosim_role` gets `THERMOSIM_OIDC_DEFAULT_ROLE` (default `viewer`: history and results only). Grant GPU runs per user with `thermosim_role = "runner"`.
 - **Supabase Data API:** apply both migrations. `002_lock_down_data_api.sql` enables row-level security on every table and revokes the `anon`/`authenticated` roles, so the public anon key cannot read or write jobs and workers through PostgREST. The Cloud API must connect as the table owner.
-- **Browser hardening:** `frontend/public/_headers` sends a strict Content-Security-Policy (no inline or eval scripts except the hashed theme script) for Cloudflare Pages.
+- **Browser hardening:** `frontend/vercel.json` (Vercel) and `frontend/public/_headers` (portable mirror) send a strict Content-Security-Policy (no inline or eval scripts except the hashed theme script) plus HSTS, X-Frame-Options, nosniff, and SPA rewrites.
 - **Out-of-Band Worker Startup (for Hybrid Integration):**
 
 ```powershell
@@ -126,7 +126,7 @@ $env:THERMOSIM_WORKER_PRIVATE_KEY_FILE="runs\worker\worker_ed25519.pem"
 .\.venv\Scripts\python.exe -m thermosim.worker run
 ```
 
-See [DEPLOYMENT_AND_ROLLBACK_RUNBOOK.md](infra/DEPLOYMENT_AND_ROLLBACK_RUNBOOK.md) for PostgreSQL migrations (`infra/migrations/001_hybrid_schema_v2.sql`, then `002_lock_down_data_api.sql`), Render API deployment, and Cloudflare Pages/R2 setup.
+See [DEPLOYMENT_AND_ROLLBACK_RUNBOOK.md](infra/DEPLOYMENT_AND_ROLLBACK_RUNBOOK.md) for PostgreSQL migrations (`infra/migrations/001_hybrid_schema_v2.sql`, then `002_lock_down_data_api.sql`), Render API deployment, and Vercel/R2 setup.
 
 ---
 
@@ -135,7 +135,7 @@ See [DEPLOYMENT_AND_ROLLBACK_RUNBOOK.md](infra/DEPLOYMENT_AND_ROLLBACK_RUNBOOK.m
 | Variable | Component | Default | Purpose |
 |---|---|---|---|
 | `THERMOSIM_HOST` | Backend (`core.py` / `__main__`) | `127.0.0.1` | Bind host (`127.0.0.1`, `::1`, `localhost` allowed; non-loopback requires `THERMOSIM_ALLOW_REMOTE=1`). |
-| `THERMOSIM_PORT` | Backend (`app.py:main`) | `8000` | Default TCP port for `python -m thermosim.backend` (`1..65535`). |
+| `THERMOSIM_PORT` | Backend (`app.py:main`) | `8000` | Default TCP port for local `python -m thermosim.backend` (`1..65535`); Render containers use injected `PORT`. |
 | `THERMOSIM_ALLOW_REMOTE` | Backend (`core.py` / `app.py`) | Unset (`0`) | Must be set explicitly to `1` (`0` disables) before non-loopback bind hosts are permitted. |
 | `THERMOSIM_CORS_ORIGINS` | Backend (`core.py`) | `http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000` | Comma-separated allowed CORS origins for browser requests. |
 | `THERMOSIM_RUNS_DIR` | Backend (`core.py`) | `<repo>/runs/backend` (`""` disables persistence) | Local persistence root directory for SQLite WAL `index.db`, instance lock, and `.npz` results. |
@@ -152,10 +152,10 @@ See [DEPLOYMENT_AND_ROLLBACK_RUNBOOK.md](infra/DEPLOYMENT_AND_ROLLBACK_RUNBOOK.m
 | `VITE_API_PROXY_TARGET` | Frontend Vite (`vite.config.ts`) | `http://127.0.0.1:8000` | Proxy target for `/api` routes in `vite` dev and preview modes. |
 | `VITE_API_BASE_URL` | Frontend client (`client.ts`) | `""` (relative `/api`) | Optional explicit backend origin when serving static assets without Vite proxy. |
 | `THERMOSIM_DEPLOYMENT_MODE` | Backend (`core.py`) | `local` | Control mode: `local` (workstation), `hybrid_api` (torch-free cloud API), or `worker`. |
-| `THERMOSIM_DATABASE_URL` | Cloud API (`hybrid_repo.py`) | Unset | PostgreSQL connection URI (required in `hybrid_api` mode unless explicit SQLite/store test). Tested on PostgreSQL 18.6; PostgreSQL 16 (Supabase) is the target but was not tested locally. |
+| `THERMOSIM_DATABASE_URL` | Cloud API (`hybrid_repo.py`) | Unset | PostgreSQL connection URI (required in `hybrid_api` mode unless explicit SQLite/store test). Production target: Supabase PostgreSQL 17.12 (`lydjkfrldbqlfccjbjck`). |
 | `THERMOSIM_OIDC_ISSUER` / `_AUDIENCE` / `_JWKS_URL` | Cloud API (`auth.py`) | Unset | Supabase/OIDC RS256/ES256 token verification endpoints. |
 | `THERMOSIM_OIDC_DEFAULT_ROLE` | Cloud API (`auth.py`) | `viewer` | Role for signed-in users without an explicit `thermosim_role` (`viewer`, `runner`, `admin`). |
-| `THERMOSIM_R2_ENDPOINT_URL` / `_BUCKET` / `_ACCESS_KEY_ID` / `_SECRET_ACCESS_KEY` | Cloud API (`artifacts.py`) | Unset | Private S3/Cloudflare R2 credentials for presigned result artifacts. |
+| `THERMOSIM_R2_ENDPOINT_URL` / `_BUCKET` / `_REGION` / `_ACCESS_KEY_ID` / `_SECRET_ACCESS_KEY` | Cloud API (`artifacts.py`) | Unset (`_REGION`: `auto`) | Private S3/Cloudflare R2 credentials and SigV4 region for presigned result artifacts. |
 | `THERMOSIM_RATE_LIMIT_PER_MIN` / `_MAX_USER_ACTIVE_JOBS` / `_MAX_REQUEST_BODY_BYTES` | Cloud API (`hybrid_service.py` / `core.py`) | `60` / `4` / `262144` | Per-user sliding-window API cap, per-user active job quota, JSON body ceiling. |
 | `THERMOSIM_CLOUD_API_URL` / `THERMOSIM_WORKER_ID` / `THERMOSIM_WORKER_PRIVATE_KEY_FILE` | Worker (`worker/__main__.py`) | Unset | Outbound worker control-plane URL, worker ID, and Ed25519 private key path. |
 | `VITE_SUPABASE_URL` / `_ANON_KEY` / `VITE_OIDC_*` | Frontend (`pkceAuth.ts`) | Unset | Public OAuth2 PKCE `S256` configuration (see `frontend/.env.example`). |

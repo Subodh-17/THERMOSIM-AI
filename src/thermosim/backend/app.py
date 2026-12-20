@@ -95,6 +95,7 @@ def _build_hybrid_dependencies(
         store_obj = R2ArtifactStore(
             endpoint_url=cfg.r2_endpoint_url,
             bucket=cfg.r2_bucket,
+            region=cfg.r2_region,
             access_key_id=cfg.r2_access_key_id,
             secret_access_key=cfg.r2_secret_access_key,
         )

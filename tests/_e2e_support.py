@@ -362,8 +362,23 @@ def build_frontend_isolated(out_dir: Path, log_path: Path, timeout: float = 300.
     delete files this run depends on, and the served bundle always matches the sources under test.
     """
     cmd = [node_executable(), str(vite_entry()), "build", "--outDir", str(out_dir), "--emptyOutDir", "--logLevel", "warn"]
+    # Isolate E2E builds from developer frontend/.env.local so local OAuth/API overrides never leak into tests.
+    build_env = {k: v for k, v in os.environ.items() if not k.startswith("VITE_")}
+    for key in (
+        "VITE_API_BASE_URL",
+        "VITE_SUPABASE_URL",
+        "VITE_SUPABASE_ANON_KEY",
+        "VITE_SUPABASE_OAUTH_PROVIDER",
+        "VITE_OAUTH_REDIRECT_URI",
+        "VITE_OAUTH_SCOPES",
+        "VITE_OIDC_AUTHORIZE_URL",
+        "VITE_OIDC_TOKEN_URL",
+        "VITE_OIDC_CLIENT_ID",
+        "VITE_OIDC_LOGOUT_URL",
+    ):
+        build_env[key] = ""
     t0 = time.perf_counter()
-    mp = ManagedProcess("vite-build", cmd, FRONTEND_DIR, os.environ.copy(), log_path)
+    mp = ManagedProcess("vite-build", cmd, FRONTEND_DIR, build_env, log_path)
     try:
         mp.proc.wait(timeout=timeout)
     except subprocess.TimeoutExpired:

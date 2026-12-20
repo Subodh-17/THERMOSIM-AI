@@ -26,6 +26,21 @@ _VALID_REGION_RE = re.compile(r"^[A-Za-z0-9-]+$")
 log = logging.getLogger("thermosim.backend.artifacts")
 
 
+def map_storage_http_error(op: str, status_code: int, *, object_key: str = "", body_text: str = "") -> BackendError:
+    """Map S3/Supabase Storage HTTP failure responses to safe, stable API error envelopes."""
+    status = int(status_code)
+    body_lower = (body_text or "").lower()
+    if status == 404:
+        return BackendError(404, "artifact_not_found", f"Artifact '{object_key}' not found.")
+    if status == 413 or "entitytoolarge" in body_lower:
+        return BackendError(413, "artifact_too_large", "Artifact exceeds object storage maximum object size.")
+    if status == 507 or "insufficientstorage" in body_lower:
+        return BackendError(507, "storage_quota_exceeded", "Object storage capacity limit reached.")
+    if status in (401, 403):
+        return BackendError(502, "artifact_store_auth_error", f"{op} object unauthorized ({status}).")
+    return BackendError(502, "artifact_store_error", f"{op} object failed ({status}).")
+
+
 @dataclass(frozen=True)
 class PresignedPutTarget:
     """Single-use presigned object storage PUT instruction."""
@@ -443,12 +458,8 @@ class R2ArtifactStore:
         except httpx.RequestError as exc:
             log.warning("r2_head_failed exc=%s bucket=%r", type(exc).__name__, self.bucket)
             raise BackendError(502, "artifact_store_unreachable", "Object storage HEAD request failed.") from None
-        if resp.status_code == 404:
-            raise BackendError(404, "artifact_not_found", f"Artifact '{object_key}' not found.")
-        if resp.status_code in (401, 403):
-            raise BackendError(502, "artifact_store_auth_error", f"HEAD object unauthorized ({resp.status_code}).")
         if resp.status_code >= 400:
-            raise BackendError(502, "artifact_store_error", f"HEAD object failed ({resp.status_code}).")
+            raise map_storage_http_error("HEAD", resp.status_code, object_key=object_key)
         return int(resp.headers.get("content-length", "0"))
 
     def read_object_bounded(self, object_key: str, *, max_bytes: int = MAX_ARTIFACT_BYTES) -> bytes:
@@ -456,12 +467,13 @@ class R2ArtifactStore:
         buf = bytearray()
         try:
             with self._stream_get(self._object_url(object_key), headers=hdrs, timeout=self.timeout_s) as resp:
-                if resp.status_code == 404:
-                    raise BackendError(404, "artifact_not_found", f"Artifact '{object_key}' not found.")
-                if resp.status_code in (401, 403):
-                    raise BackendError(502, "artifact_store_auth_error", f"GET object unauthorized ({resp.status_code}).")
                 if resp.status_code >= 400:
-                    raise BackendError(502, "artifact_store_error", f"GET object failed ({resp.status_code}).")
+                    body_preview = ""
+                    try:
+                        body_preview = resp.read().decode("utf-8", errors="ignore")[:512]
+                    except Exception:
+                        body_preview = ""
+                    raise map_storage_http_error("GET", resp.status_code, object_key=object_key, body_text=body_preview)
                 for chunk in resp.iter_bytes(chunk_size=65536):
                     buf.extend(chunk)
                     if len(buf) > max_bytes:
@@ -474,7 +486,17 @@ class R2ArtifactStore:
     def delete_object(self, object_key: str) -> None:
         hdrs = self._signed_headers("DELETE", object_key)
         try:
-            self._delete(self._object_url(object_key), headers=hdrs, timeout=self.timeout_s)
+            resp = self._delete(self._object_url(object_key), headers=hdrs, timeout=self.timeout_s)
         except httpx.RequestError as exc:
             log.warning("r2_delete_failed exc=%s bucket=%r", type(exc).__name__, self.bucket)
             raise BackendError(502, "artifact_store_unreachable", "Object storage DELETE request failed.") from None
+        status = int(resp.status_code)
+        # 404 is treated as idempotent success (object already absent); other 4xx/5xx must fail so callers preserve DB state.
+        if status >= 400 and status != 404:
+            body_preview = ""
+            try:
+                body_preview = resp.text[:512]
+            except Exception:
+                body_preview = ""
+            log.warning("r2_delete_error status=%d bucket=%r", status, self.bucket)
+            raise map_storage_http_error("DELETE", status, object_key=object_key, body_text=body_preview)

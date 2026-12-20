@@ -10,7 +10,7 @@
 | :--- | :--- | :--- | :--- |
 | `THERMOSIM_DATABASE_URL` | Render Cloud API | Render Secret Environment (`port 5432` Session Pooler, `sslmode=require`) | Rotate Supabase DB password quarterly; redeploy Render env. |
 | `THERMOSIM_OIDC_ISSUER`, `THERMOSIM_OIDC_AUDIENCE`, `THERMOSIM_OIDC_JWKS_URL` | Render Cloud API | Render Env Config (JWKS public keys) | Automatic via Supabase Auth JWKS rotation. |
-| `THERMOSIM_R2_ENDPOINT_URL`, `THERMOSIM_R2_BUCKET`, `THERMOSIM_R2_REGION`, `THERMOSIM_R2_ACCESS_KEY_ID`, `THERMOSIM_R2_SECRET_ACCESS_KEY` | Render Cloud API | Render Secret Environment | Rotate scoped Cloudflare R2 API token quarterly. |
+| `THERMOSIM_R2_ENDPOINT_URL`, `THERMOSIM_R2_BUCKET`, `THERMOSIM_R2_REGION`, `THERMOSIM_R2_ACCESS_KEY_ID`, `THERMOSIM_R2_SECRET_ACCESS_KEY` | Render Cloud API | Render Secret Environment | Supabase Storage S3 (`ap-south-1`, Free tier); rotate project S3 keypair quarterly (Cloudflare R2 not activated under `$0/mo` constraint). |
 | `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Vercel SPA | Vercel project environment variables (public client values only) | Regenerate anon key via Supabase Auth if exposed/compromised. |
 | `THERMOSIM_WORKER_PRIVATE_KEY_FILE` (Ed25519 PEM) | Local Windows 11 RTX 5070 Host | Local host filesystem (`0o600` ACL, excluded from git via `runs/` ignore) | Run `python -m thermosim.worker keygen` -> register new row -> revoke old `worker_id`. |
 
@@ -18,14 +18,14 @@
 
 ## 2. Database Migration, Backup & Enrollment Order
 
-1. **Apply the schema migrations in order:** run [001_hybrid_schema_v2.sql](./migrations/001_hybrid_schema_v2.sql), then [002_lock_down_data_api.sql](./migrations/002_lock_down_data_api.sql), in the Supabase SQL Editor or with `psql`, before starting the Render Cloud API. Check that `SELECT version FROM schema_migrations ORDER BY version;` returns `2, 3`.
+1. **Apply the schema migrations in order:** run [001_hybrid_schema_v2.sql](./migrations/001_hybrid_schema_v2.sql), [002_lock_down_data_api.sql](./migrations/002_lock_down_data_api.sql), then [003_storage_quota_and_deletion.sql](./migrations/003_storage_quota_and_deletion.sql), in the Supabase SQL Editor or with `psql` / migration runner, before starting the Render Cloud API. Check that `SELECT version FROM schema_migrations ORDER BY version;` returns `2, 3, 4`.
    - Migration 002 enables row-level security, with no policies, on every table and revokes the Supabase `anon` and `authenticated` roles. Without it, anyone holding the public anon key could read and write jobs and workers through `https://<ref>.supabase.co/rest/v1/`.
    - The Cloud API's `DATABASE_URL` must connect as the role that ran the migrations (the table owner), because an owner bypasses RLS. Do not use a role that only has granted privileges.
    - Smoke check: `curl -H "apikey: <anon key>" https://<ref>.supabase.co/rest/v1/workers` must be refused (HTTP 401 or 403, or a permission-denied error), never a JSON row list.
 2. **Backups (PITR / Snapshots):** Enable Supabase automated daily backups (and Point-in-Time Recovery on paid tiers). Enable Cloudflare R2 bucket versioning and one lifecycle rule, `abort incomplete multipart uploads = 1 day`; keep zero public bucket access.
    - Do **not** add an age-based delete rule on `results/`. R2 cannot tell an orphaned object from a live result, so such a rule would delete completed results that the database still lists.
    - Orphaned objects (corrupt, expired or failed uploads) are deleted by the Cloud API's reaper.
-   - Known gap (TASK 020 R1-ARCH-4): hybrid mode has no result-retention policy yet. Completed results are kept until deleted by hand; plan storage for that.
+   - Phase G implements an `850 MiB` (`891,289,600` B) DB-backed soft quota (`507 storage_quota_exceeded`) and explicit owner-scoped `DELETE /api/simulations/{id}`; completed artifacts are never silently deleted.
 3. **Provision Render Cloud API:** Connect Git remote -> deploy Web Service using [render.yaml](./render.yaml) & [Dockerfile.api](./Dockerfile.api), injecting [`.env.cloud.example`](./.env.cloud.example) values cleanly. Verify `GET /api/health/live` -> `200` and `GET /api/health/ready` -> `200` (`database="ok"`, `artifact_store="ok"`, `worker_status="offline"`).
 4. **Frontend SPA Preparation (Vercel):** [frontend/.env.example](../frontend/.env.example) documents `VITE_API_BASE_URL`, Supabase Auth, and OIDC PKCE variables, [frontend/vercel.json](../frontend/vercel.json) supplies HSTS/CSP/security/cache headers and SPA deep-link rewrites (mirrored in [frontend/public/_headers](../frontend/public/_headers) for portability), [client.ts](../frontend/src/api/client.ts) injects Bearer tokens + single-flight `401` refresh retry, and [pkceAuth.ts](../frontend/src/auth/pkceAuth.ts) implements full WebCrypto OAuth2 PKCE `S256` login/logout UI.
 5. **Enroll Local RTX 5070 Worker:**

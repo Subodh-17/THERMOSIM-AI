@@ -7,6 +7,7 @@ import type {
   FieldTransportDType,
   FieldTransportEncoding,
   HealthResponse,
+  SimulationDeleteResponse,
   SimulationListResponse,
   SimulationMetadataResponse,
   SimulationResultsResponse,
@@ -182,6 +183,12 @@ export const apiClient = {
   cancelSimulation(simulationId: string): Promise<SimulationStatusResponse> {
     return requestJson<SimulationStatusResponse>(`/api/simulations/${encodeURIComponent(simulationId)}/cancel`, {
       method: "POST",
+    });
+  },
+
+  deleteSimulation(simulationId: string): Promise<SimulationDeleteResponse> {
+    return requestJson<SimulationDeleteResponse>(`/api/simulations/${encodeURIComponent(simulationId)}`, {
+      method: "DELETE",
     });
   },
 

@@ -22,6 +22,7 @@ from .schemas import (
     HealthResponse,
     HybridReadinessResponse,
     SimulationListResponse,
+    SimulationDeleteResponse,
     SimulationMetadataResponse,
     SimulationResultsResponse,
     SimulationRunRequest,
@@ -165,6 +166,15 @@ async def cancel_simulation(
     svc: HybridSimulationService = Depends(get_hybrid_service),
 ) -> SimulationStatusResponse:
     return await _run_in_pool(svc.runtime.control_executor, svc.cancel_simulation, simulation_id, user)
+
+
+@hybrid_router.delete("/simulations/{simulation_id}", response_model=SimulationDeleteResponse)
+async def delete_simulation(
+    simulation_id: str,
+    user: AuthenticatedUser = Depends(require_user),
+    svc: HybridSimulationService = Depends(get_hybrid_service),
+) -> SimulationDeleteResponse:
+    return await _run_in_pool(svc.runtime.control_executor, svc.delete_simulation, simulation_id, user)
 
 
 @hybrid_router.get("/simulations/{simulation_id}/metadata", response_model=SimulationMetadataResponse)

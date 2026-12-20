@@ -256,6 +256,9 @@ def estimate_job_memory_mb(
     return {"estimated_ram_mb": ram_mb, "estimated_vram_mb": vram_mb}
 
 
+DEFAULT_MAX_STORAGE_BYTES = 850 * 1024 * 1024  # 850 MiB application soft cap (Supabase Free 1 GiB limit)
+
+
 @dataclass(frozen=True)
 class BackendSettings:
     """Resource caps, directory paths, CORS policy, deployment mode, and concurrency bounds."""
@@ -300,6 +303,8 @@ class BackendSettings:
     r2_secret_access_key: str | None = None
     max_request_body_bytes: int = 262_144
     max_user_active_jobs: int = 4
+    max_storage_bytes: int = DEFAULT_MAX_STORAGE_BYTES
+    max_user_storage_bytes: int | None = None
     worker_stale_after_s: float = 20.0
     worker_offline_after_s: float = 60.0
     worker_lease_s: float = 30.0
@@ -334,6 +339,13 @@ class BackendSettings:
             raise ValueError("max_request_body_bytes must be >= 1024.")
         if self.max_user_active_jobs < 1:
             raise ValueError("max_user_active_jobs must be >= 1.")
+        if self.max_storage_bytes < 1:
+            raise ValueError("max_storage_bytes must be >= 1.")
+        if self.max_user_storage_bytes is not None:
+            if self.max_user_storage_bytes < 1:
+                raise ValueError("max_user_storage_bytes must be >= 1 when set.")
+            if self.max_user_storage_bytes > self.max_storage_bytes:
+                raise ValueError("max_user_storage_bytes must be <= max_storage_bytes.")
         # Local mode keeps strict loopback-only protection unless THERMOSIM_ALLOW_REMOTE=1;
         # hybrid_api deploys behind TLS proxy on container 0.0.0.0 with mandatory OIDC auth.
         validate_bind_host(
@@ -462,6 +474,13 @@ class BackendSettings:
                     + ", ".join(missing)
                 )
 
+        raw_user_storage = os.environ.get("THERMOSIM_MAX_USER_STORAGE_BYTES")
+        max_user_storage_bytes = (
+            _parse_env_int("THERMOSIM_MAX_USER_STORAGE_BYTES", 1, min_value=1)
+            if raw_user_storage is not None and raw_user_storage.strip()
+            else None
+        )
+
         return cls(
             deployment_mode=deployment_mode,
             outputs_dir=outputs_dir,
@@ -491,6 +510,8 @@ class BackendSettings:
             r2_secret_access_key=r2_secret_access_key,
             max_request_body_bytes=_parse_env_int("THERMOSIM_MAX_REQUEST_BODY_BYTES", 262_144, min_value=1024),
             max_user_active_jobs=_parse_env_int("THERMOSIM_MAX_USER_ACTIVE_JOBS", 4, min_value=1),
+            max_storage_bytes=_parse_env_int("THERMOSIM_MAX_STORAGE_BYTES", DEFAULT_MAX_STORAGE_BYTES, min_value=1),
+            max_user_storage_bytes=max_user_storage_bytes,
             worker_stale_after_s=_parse_env_float("THERMOSIM_WORKER_STALE_AFTER_S", 20.0, min_value=1.0, allow_equal=True),
             worker_offline_after_s=_parse_env_float("THERMOSIM_WORKER_OFFLINE_AFTER_S", 60.0, min_value=1.0, allow_equal=True),
             worker_lease_s=_parse_env_float("THERMOSIM_WORKER_LEASE_S", 30.0, min_value=5.0, allow_equal=True),

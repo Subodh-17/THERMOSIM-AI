@@ -1,0 +1,110 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { apiClient, ApiClientError } from "../api/client";
+import { OverviewDashboard } from "../components/OverviewDashboard";
+import type { RecentRunSummary } from "../types/api";
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const SAMPLE_RUN: RecentRunSummary = {
+  simulation_id: "sim_del_01",
+  case_id: "Case-0",
+  execution_mode: "reference",
+  parallel_backend: "auto",
+  status: "completed",
+  stage: "completed",
+  is_canonical: true,
+  scientifically_validated: false,
+  validation_status: "reference_only",
+  validation_label: "Reference Only",
+  model_type: null,
+  compute_device: "cpu",
+  execution_time_s: 0.123,
+  created_at_utc: "2026-12-20T12:00:00Z",
+  results_available: true,
+  results_status: "available",
+};
+
+describe("Phase G storage quota & explicit owner deletion", () => {
+  it("calls DELETE /api/simulations/{id} and preserves 507 storage_quota_exceeded envelopes", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            simulation_id: "sim_del_01",
+            deleted: true,
+            already_deleted: false,
+            artifact_deleted: true,
+            freed_bytes: 1024,
+            status: "deleted",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: {
+              code: "storage_quota_exceeded",
+              message: "Application storage quota (891289600 bytes) reached.",
+            },
+          }),
+          { status: 507, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+
+    const del = await apiClient.deleteSimulation("sim_del_01");
+    expect(del.deleted).toBe(true);
+    expect(del.freed_bytes).toBe(1024);
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining("/api/simulations/sim_del_01"),
+      expect.objectContaining({ method: "DELETE" }),
+    );
+
+    await expect(
+      apiClient.runSimulation({
+        case_id: "Case-0",
+        execution_mode: "reference",
+        device: "cpu",
+        parallel_backend: "auto",
+        reference_solver: "auto",
+        nt: 11,
+      }),
+    ).rejects.toMatchObject<Partial<ApiClientError>>({
+      status: 507,
+      code: "storage_quota_exceeded",
+    });
+  });
+
+  it("requires explicit two-step inline confirmation before deleting a completed simulation", async () => {
+    const onDelete = vi.fn();
+    render(
+      <OverviewDashboard
+        health={null}
+        systemInfo={null}
+        cases={[]}
+        recentRuns={[SAMPLE_RUN]}
+        onOpenCase={vi.fn()}
+        onInspectSimulation={vi.fn()}
+        onDeleteSimulation={onDelete}
+        onGoToWorkspace={vi.fn()}
+        onGoToBenchmarks={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete sim_del_01" }));
+    expect(onDelete).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel delete sim_del_01" }));
+    expect(onDelete).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete sim_del_01" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm delete sim_del_01" }));
+    await waitFor(() => expect(onDelete).toHaveBeenCalledWith("sim_del_01"));
+  });
+});

@@ -79,6 +79,7 @@ class HybridJobRepository(Protocol):
         stale_after_s: float = 20.0,
         offline_after_s: float = 60.0,
     ) -> dict[str, Any]: ...
+    def get_storage_usage(self, *, owner_sub: str | None = None) -> dict[str, int]: ...
     def enqueue_job(
         self,
         *,
@@ -90,12 +91,16 @@ class HybridJobRepository(Protocol):
         max_user_active: int = 4,
         max_global_active: int = 16,
         max_attempts: int = 2,
+        max_storage_bytes: int | None = None,
+        max_user_storage_bytes: int | None = None,
     ) -> tuple[dict[str, Any], bool]: ...
     def claim_next_job(self, worker_id: str, *, lease_s: float = 30.0) -> dict[str, Any] | None: ...
     def get_job_for_worker(self, simulation_id: str, worker_id: str) -> dict[str, Any] | None: ...
     def get_job_for_owner(self, simulation_id: str, owner_sub: str) -> dict[str, Any] | None: ...
     def list_jobs_for_owner(self, owner_sub: str, *, limit: int = 25, offset: int = 0) -> tuple[list[dict[str, Any]], int]: ...
     def request_cancel(self, simulation_id: str, owner_sub: str) -> dict[str, Any]: ...
+    def begin_delete_job(self, simulation_id: str, owner_sub: str) -> dict[str, Any]: ...
+    def finalize_delete_job(self, simulation_id: str, owner_sub: str, *, artifact_deleted: bool) -> dict[str, Any]: ...
     def mark_uploading(
         self,
         *,
@@ -104,7 +109,17 @@ class HybridJobRepository(Protocol):
         attempt: int,
         object_key: str,
         lease_s: float = 30.0,
+        reserved_bytes: int | None = None,
+        max_storage_bytes: int | None = None,
+        max_user_storage_bytes: int | None = None,
     ) -> dict[str, Any]: ...
+    def release_upload_reservation(
+        self,
+        *,
+        simulation_id: str,
+        worker_id: str,
+        attempt: int,
+    ) -> None: ...
     def complete_job(
         self,
         *,
@@ -120,6 +135,8 @@ class HybridJobRepository(Protocol):
         scientifically_validated: bool,
         metadata_json: dict[str, Any],
         snapshot_json: dict[str, Any],
+        max_storage_bytes: int | None = None,
+        max_user_storage_bytes: int | None = None,
     ) -> dict[str, Any]: ...
     def fail_job(
         self,
@@ -355,6 +372,71 @@ class PostgresHybridRepository:
             rows = [dict(r) for r in cur.fetchall()]
         return _summarize_fleet(rows, now=now, stale_after_s=stale_after_s, offline_after_s=offline_after_s)
 
+    @staticmethod
+    def _storage_usage_cur(cur: Any, *, owner_sub: str | None = None, exclude_simulation_id: str | None = None) -> dict[str, int]:
+        where_parts: list[str] = []
+        params: list[Any] = []
+        if owner_sub is not None:
+            where_parts.append("owner_sub = %s")
+            params.append(owner_sub)
+        if exclude_simulation_id is not None:
+            where_parts.append("simulation_id <> %s")
+            params.append(exclude_simulation_id)
+        extra = (" AND " + " AND ".join(where_parts)) if where_parts else ""
+        cur.execute(
+            f"""
+            SELECT
+                COALESCE(SUM(result_bytes) FILTER (
+                    WHERE status = 'completed' AND results_expired = FALSE AND result_object_key IS NOT NULL
+                ), 0) AS committed_bytes,
+                COALESCE(SUM(reserved_upload_bytes) FILTER (
+                    WHERE status IN ('queued', 'claimed', 'running', 'uploading')
+                ), 0) AS reserved_bytes
+            FROM jobs
+            WHERE 1 = 1{extra}
+            """,
+            tuple(params),
+        )
+        row = cur.fetchone()
+        committed = int(row["committed_bytes"] or 0)
+        reserved = int(row["reserved_bytes"] or 0)
+        return {"committed_bytes": committed, "reserved_bytes": reserved, "total_bytes": committed + reserved}
+
+    def get_storage_usage(self, *, owner_sub: str | None = None) -> dict[str, int]:
+        with self._tx() as cur:
+            return self._storage_usage_cur(cur, owner_sub=owner_sub)
+
+    def _check_storage_quota_cur(
+        self,
+        cur: Any,
+        *,
+        owner_sub: str,
+        add_bytes: int,
+        max_storage_bytes: int | None,
+        max_user_storage_bytes: int | None,
+        exclude_simulation_id: str | None = None,
+        at_cap_reject: bool = False,
+    ) -> tuple[bool, str | None, dict[str, int]]:
+        if max_storage_bytes is not None:
+            g_usage = self._storage_usage_cur(cur, exclude_simulation_id=exclude_simulation_id)
+            exceeded = (
+                (g_usage["total_bytes"] >= int(max_storage_bytes))
+                if at_cap_reject
+                else ((g_usage["total_bytes"] + int(add_bytes)) > int(max_storage_bytes))
+            )
+            if exceeded:
+                return False, f"Application storage quota ({max_storage_bytes} bytes) reached.", g_usage
+        if max_user_storage_bytes is not None:
+            u_usage = self._storage_usage_cur(cur, owner_sub=owner_sub, exclude_simulation_id=exclude_simulation_id)
+            exceeded = (
+                (u_usage["total_bytes"] >= int(max_user_storage_bytes))
+                if at_cap_reject
+                else ((u_usage["total_bytes"] + int(add_bytes)) > int(max_user_storage_bytes))
+            )
+            if exceeded:
+                return False, f"Per-user storage quota ({max_user_storage_bytes} bytes) reached.", u_usage
+        return True, None, {}
+
     def enqueue_job(
         self,
         *,
@@ -366,10 +448,14 @@ class PostgresHybridRepository:
         max_user_active: int = 4,
         max_global_active: int = 16,
         max_attempts: int = 2,
+        max_storage_bytes: int | None = None,
+        max_user_storage_bytes: int | None = None,
     ) -> tuple[dict[str, Any], bool]:
         now = self._now()
         with self._tx() as cur:
+            # Fixed global lock ordering: thermosim_enqueue -> thermosim_storage_quota -> jobs row lock
             cur.execute("SELECT pg_advisory_xact_lock(hashtext('thermosim_enqueue'))")
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext('thermosim_storage_quota'))")
             if idempotency_key:
                 cur.execute(
                     "SELECT * FROM jobs WHERE owner_sub = %s AND idempotency_key = %s",
@@ -389,6 +475,22 @@ class PostgresHybridRepository:
             )
             if int(cur.fetchone()["cnt"]) >= int(max_user_active):
                 raise BackendError(429, "user_quota_exceeded", f"Per-user active job quota ({max_user_active}) reached.")
+
+            ok_q, msg_q, usage_q = self._check_storage_quota_cur(
+                cur,
+                owner_sub=owner_sub,
+                add_bytes=0,
+                max_storage_bytes=max_storage_bytes,
+                max_user_storage_bytes=max_user_storage_bytes,
+                at_cap_reject=True,
+            )
+            if not ok_q:
+                raise BackendError(
+                    507,
+                    "storage_quota_exceeded",
+                    msg_q or "Storage quota exceeded.",
+                    details={"used_bytes": usage_q.get("total_bytes", 0)},
+                )
 
             cur.execute(
                 """
@@ -510,6 +612,82 @@ class PostgresHybridRepository:
             self._audit(cur, "user", owner_sub, "cancel_requested", simulation_id, str(updated["status"]), {})
             return updated
 
+    def begin_delete_job(self, simulation_id: str, owner_sub: str) -> dict[str, Any]:
+        now = self._now()
+        with self._tx() as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext('thermosim_storage_quota'))")
+            cur.execute("SELECT * FROM jobs WHERE simulation_id = %s FOR UPDATE", (simulation_id,))
+            row = cur.fetchone()
+            if row is None:
+                cur.execute(
+                    """
+                    SELECT 1 FROM audit_log
+                    WHERE action = 'simulation_deleted' AND target_id = %s AND actor_id = %s
+                    LIMIT 1
+                    """,
+                    (simulation_id, owner_sub),
+                )
+                if cur.fetchone() is not None:
+                    return {"already_deleted": True, "object_key": None, "result_bytes": 0}
+                raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{simulation_id}'.")
+            if row["owner_sub"] != owner_sub:
+                raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{simulation_id}'.")
+            if row["status"] in ACTIVE_JOB_STATUSES:
+                raise BackendError(409, "simulation_active", "Cannot delete an active simulation; cancel it first.")
+            newly_marked = row.get("deletion_requested_at") is None
+            cur.execute(
+                """
+                UPDATE jobs
+                SET deletion_requested_at = COALESCE(deletion_requested_at, %s)
+                WHERE simulation_id = %s AND owner_sub = %s
+                RETURNING *
+                """,
+                (now, simulation_id, owner_sub),
+            )
+            updated = dict(cur.fetchone())
+            if newly_marked:
+                self._audit(cur, "user", owner_sub, "deletion_requested", simulation_id, "pending", {"result_bytes": int(updated.get("result_bytes") or 0)})
+            return {
+                "already_deleted": False,
+                "row": updated,
+                "object_key": updated.get("result_object_key"),
+                "result_bytes": int(updated.get("result_bytes") or 0),
+            }
+
+    def finalize_delete_job(self, simulation_id: str, owner_sub: str, *, artifact_deleted: bool) -> dict[str, Any]:
+        with self._tx() as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext('thermosim_storage_quota'))")
+            cur.execute("SELECT * FROM jobs WHERE simulation_id = %s AND owner_sub = %s FOR UPDATE", (simulation_id, owner_sub))
+            row = cur.fetchone()
+            if row is None:
+                cur.execute(
+                    """
+                    SELECT 1 FROM audit_log
+                    WHERE action = 'simulation_deleted' AND target_id = %s AND actor_id = %s
+                    LIMIT 1
+                    """,
+                    (simulation_id, owner_sub),
+                )
+                if cur.fetchone() is not None:
+                    return {"already_deleted": True, "artifact_deleted": False, "freed_bytes": 0}
+                raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{simulation_id}'.")
+            freed = (
+                int(row.get("result_bytes") or 0)
+                if (row["status"] == "completed" and not bool(row.get("results_expired")) and row.get("result_object_key"))
+                else 0
+            )
+            cur.execute("DELETE FROM jobs WHERE simulation_id = %s AND owner_sub = %s", (simulation_id, owner_sub))
+            self._audit(
+                cur,
+                "user",
+                owner_sub,
+                "simulation_deleted",
+                simulation_id,
+                "deleted",
+                {"artifact_deleted": bool(artifact_deleted), "freed_bytes": freed},
+            )
+            return {"already_deleted": False, "artifact_deleted": bool(artifact_deleted), "freed_bytes": freed}
+
     def mark_uploading(
         self,
         *,
@@ -518,10 +696,16 @@ class PostgresHybridRepository:
         attempt: int,
         object_key: str,
         lease_s: float = 30.0,
+        reserved_bytes: int | None = None,
+        max_storage_bytes: int | None = None,
+        max_user_storage_bytes: int | None = None,
     ) -> dict[str, Any]:
         now = self._now()
         lease_until = now + timedelta(seconds=float(lease_s))
+        if reserved_bytes is not None and int(reserved_bytes) < 0:
+            raise ValueError("reserved_bytes must be >= 0.")
         with self._tx() as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext('thermosim_storage_quota'))")
             cur.execute("SELECT * FROM jobs WHERE simulation_id = %s FOR UPDATE", (simulation_id,))
             row = cur.fetchone()
             if row is None:
@@ -530,16 +714,63 @@ class PostgresHybridRepository:
                 raise BackendError(409, "lease_lost", "Worker no longer holds active lease for upload.")
             if row["cancel_requested_at"] is not None:
                 raise BackendError(409, "simulation_cancelled", "Cancellation requested; aborting upload.")
+            if row.get("deletion_requested_at") is not None:
+                raise BackendError(409, "deletion_in_progress", "Simulation deletion in progress; aborting upload.")
+            reserve_val = int(reserved_bytes) if reserved_bytes is not None else int(row.get("reserved_upload_bytes") or 0)
+            if reserved_bytes is not None and (max_storage_bytes is not None or max_user_storage_bytes is not None):
+                ok_q, msg_q, usage_q = self._check_storage_quota_cur(
+                    cur,
+                    owner_sub=str(row["owner_sub"]),
+                    add_bytes=reserve_val,
+                    max_storage_bytes=max_storage_bytes,
+                    max_user_storage_bytes=max_user_storage_bytes,
+                    exclude_simulation_id=simulation_id,
+                    at_cap_reject=False,
+                )
+                if not ok_q:
+                    cur.execute(
+                        "UPDATE jobs SET reserved_upload_bytes = 0 WHERE simulation_id = %s",
+                        (simulation_id,),
+                    )
+                    cur.connection.commit()
+                    raise BackendError(
+                        507,
+                        "storage_quota_exceeded",
+                        msg_q or "Storage quota exceeded.",
+                        details={"used_bytes": usage_q.get("total_bytes", 0), "requested_bytes": reserve_val},
+                    )
             cur.execute(
                 """
                 UPDATE jobs
-                SET status = 'uploading', stage = 'uploading', lease_expires_at = %s, heartbeat_at = %s, result_object_key = %s
+                SET status = 'uploading', stage = 'uploading', lease_expires_at = %s,
+                    heartbeat_at = %s, result_object_key = %s, reserved_upload_bytes = %s
                 WHERE simulation_id = %s
                 RETURNING *
                 """,
-                (lease_until, now, object_key, simulation_id),
+                (lease_until, now, object_key, reserve_val, simulation_id),
             )
             return dict(cur.fetchone())
+
+    def release_upload_reservation(
+        self,
+        *,
+        simulation_id: str,
+        worker_id: str,
+        attempt: int,
+    ) -> None:
+        with self._tx() as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext('thermosim_storage_quota'))")
+            cur.execute(
+                """
+                UPDATE jobs
+                SET reserved_upload_bytes = 0
+                WHERE simulation_id = %s
+                  AND claimed_by_worker_id = %s
+                  AND attempt = %s
+                  AND status IN ('claimed', 'running', 'uploading')
+                """,
+                (simulation_id, worker_id, int(attempt)),
+            )
 
     def complete_job(
         self,
@@ -556,9 +787,12 @@ class PostgresHybridRepository:
         scientifically_validated: bool,
         metadata_json: dict[str, Any],
         snapshot_json: dict[str, Any],
+        max_storage_bytes: int | None = None,
+        max_user_storage_bytes: int | None = None,
     ) -> dict[str, Any]:
         now = self._now()
         with self._tx() as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext('thermosim_storage_quota'))")
             cur.execute("SELECT * FROM jobs WHERE simulation_id = %s FOR UPDATE", (simulation_id,))
             row = cur.fetchone()
             if row is None:
@@ -572,6 +806,8 @@ class PostgresHybridRepository:
                 and int(row["result_bytes"] or -1) == int(result_bytes)
             ):
                 return dict(row)
+            if row.get("deletion_requested_at") is not None:
+                raise BackendError(409, "simulation_deleted", "Simulation deletion in progress; rejecting completion.")
             if row["claimed_by_worker_id"] != worker_id or int(row["attempt"]) != int(attempt) or row["status"] != "uploading":
                 raise BackendError(409, "lease_lost", "Worker does not hold active 'uploading' lease.")
             if row["cancel_requested_at"] is not None:
@@ -581,7 +817,7 @@ class PostgresHybridRepository:
                     UPDATE jobs
                     SET status = 'cancelled', stage = 'cancelled', completed_at_utc = %s,
                         validation_status = 'fail', validation_label = 'Not Validated (Execution Cancelled)',
-                        scientifically_validated = FALSE, error_json = %s::jsonb
+                        scientifically_validated = FALSE, error_json = %s::jsonb, reserved_upload_bytes = 0
                     WHERE simulation_id = %s
                     """,
                     (now, err_json, simulation_id),
@@ -590,6 +826,25 @@ class PostgresHybridRepository:
                 # Do not roll back the cancellation state update before returning 409
                 cur.connection.commit()
                 raise BackendError(409, "simulation_cancelled", "Simulation cancelled before completion commit.")
+            if max_storage_bytes is not None or max_user_storage_bytes is not None:
+                ok_q, msg_q, usage_q = self._check_storage_quota_cur(
+                    cur,
+                    owner_sub=str(row["owner_sub"]),
+                    add_bytes=int(result_bytes),
+                    max_storage_bytes=max_storage_bytes,
+                    max_user_storage_bytes=max_user_storage_bytes,
+                    exclude_simulation_id=simulation_id,
+                    at_cap_reject=False,
+                )
+                if not ok_q:
+                    cur.execute("UPDATE jobs SET reserved_upload_bytes = 0 WHERE simulation_id = %s", (simulation_id,))
+                    cur.connection.commit()
+                    raise BackendError(
+                        507,
+                        "storage_quota_exceeded",
+                        msg_q or "Storage quota exceeded.",
+                        details={"used_bytes": usage_q.get("total_bytes", 0), "requested_bytes": int(result_bytes)},
+                    )
             cur.execute(
                 """
                 UPDATE jobs
@@ -597,7 +852,7 @@ class PostgresHybridRepository:
                     execution_time_s = %s, validation_status = %s, validation_label = %s,
                     scientifically_validated = %s, metadata_json = %s::jsonb,
                     snapshot_json = %s::jsonb, result_object_key = %s, result_sha256 = %s,
-                    result_bytes = %s, error_json = NULL
+                    result_bytes = %s, reserved_upload_bytes = 0, error_json = NULL
                 WHERE simulation_id = %s
                 RETURNING *
                 """,
@@ -649,7 +904,7 @@ class PostgresHybridRepository:
                 SET status = %s, stage = %s, completed_at_utc = %s,
                     execution_time_s = %s, validation_status = 'fail',
                     validation_label = %s, scientifically_validated = FALSE,
-                    error_json = %s::jsonb
+                    reserved_upload_bytes = 0, error_json = %s::jsonb
                 WHERE simulation_id = %s
                 RETURNING *
                 """,
@@ -692,7 +947,8 @@ class PostgresHybridRepository:
                         UPDATE jobs
                         SET status = 'cancelled', stage = 'cancelled', completed_at_utc = %s,
                             validation_status = 'fail', validation_label = 'Not Validated (Execution Cancelled)',
-                            scientifically_validated = FALSE, error_json = %s::jsonb, result_object_key = NULL
+                            scientifically_validated = FALSE, error_json = %s::jsonb, result_object_key = NULL,
+                            reserved_upload_bytes = 0
                         WHERE simulation_id = %s
                         """,
                         (now, err_json, sid),
@@ -703,7 +959,8 @@ class PostgresHybridRepository:
                         """
                         UPDATE jobs
                         SET status = 'queued', stage = 'queued', claimed_by_worker_id = NULL,
-                            lease_expires_at = NULL, heartbeat_at = NULL, result_object_key = NULL
+                            lease_expires_at = NULL, heartbeat_at = NULL, result_object_key = NULL,
+                            reserved_upload_bytes = 0
                         WHERE simulation_id = %s
                         """,
                         (sid,),
@@ -717,7 +974,8 @@ class PostgresHybridRepository:
                         UPDATE jobs
                         SET status = 'failed', stage = 'worker_lost', completed_at_utc = %s,
                             validation_status = 'fail', validation_label = 'Not Validated (Execution Failed)',
-                            scientifically_validated = FALSE, error_json = %s::jsonb, result_object_key = NULL
+                            scientifically_validated = FALSE, error_json = %s::jsonb, result_object_key = NULL,
+                            reserved_upload_bytes = 0
                         WHERE simulation_id = %s
                         """,
                         (now, err_json, sid),
@@ -857,7 +1115,9 @@ class SQLiteHybridRepository:
                 result_object_key        TEXT,
                 result_sha256            TEXT,
                 result_bytes             INTEGER,
-                results_expired          INTEGER NOT NULL DEFAULT 0
+                results_expired          INTEGER NOT NULL DEFAULT 0,
+                reserved_upload_bytes    INTEGER NOT NULL DEFAULT 0 CHECK (reserved_upload_bytes >= 0),
+                deletion_requested_at    TEXT
             );
             CREATE UNIQUE INDEX IF NOT EXISTS idx_jobs_owner_idempotency
                 ON jobs (owner_sub, idempotency_key)
@@ -881,6 +1141,13 @@ class SQLiteHybridRepository:
             );
             """
         )
+        existing_cols = {r[1] for r in self._conn.execute("PRAGMA table_info(jobs)").fetchall()}
+        if "reserved_upload_bytes" not in existing_cols:
+            self._conn.execute(
+                "ALTER TABLE jobs ADD COLUMN reserved_upload_bytes INTEGER NOT NULL DEFAULT 0 CHECK (reserved_upload_bytes >= 0)"
+            )
+        if "deletion_requested_at" not in existing_cols:
+            self._conn.execute("ALTER TABLE jobs ADD COLUMN deletion_requested_at TEXT")
         self._conn.commit()
 
     def close(self) -> None:
@@ -1060,6 +1327,64 @@ class SQLiteHybridRepository:
             ]
         return _summarize_fleet([r for r in rows if r is not None], now=now, stale_after_s=stale_after_s, offline_after_s=offline_after_s)
 
+    def _storage_usage_unlocked(self, *, owner_sub: str | None = None, exclude_simulation_id: str | None = None) -> dict[str, int]:
+        where_parts: list[str] = []
+        params: list[Any] = []
+        if owner_sub is not None:
+            where_parts.append("owner_sub = ?")
+            params.append(owner_sub)
+        if exclude_simulation_id is not None:
+            where_parts.append("simulation_id <> ?")
+            params.append(exclude_simulation_id)
+        extra = (" AND " + " AND ".join(where_parts)) if where_parts else ""
+        row = self._conn.execute(
+            f"""
+            SELECT
+                COALESCE(SUM(CASE WHEN status = 'completed' AND results_expired = 0 AND result_object_key IS NOT NULL THEN COALESCE(result_bytes, 0) ELSE 0 END), 0),
+                COALESCE(SUM(CASE WHEN status IN ('queued', 'claimed', 'running', 'uploading') THEN COALESCE(reserved_upload_bytes, 0) ELSE 0 END), 0)
+            FROM jobs
+            WHERE 1 = 1{extra}
+            """,
+            tuple(params),
+        ).fetchone()
+        committed = int(row[0] or 0)
+        reserved = int(row[1] or 0)
+        return {"committed_bytes": committed, "reserved_bytes": reserved, "total_bytes": committed + reserved}
+
+    def get_storage_usage(self, *, owner_sub: str | None = None) -> dict[str, int]:
+        with self._lock:
+            return self._storage_usage_unlocked(owner_sub=owner_sub)
+
+    def _check_storage_quota_unlocked(
+        self,
+        *,
+        owner_sub: str,
+        add_bytes: int,
+        max_storage_bytes: int | None,
+        max_user_storage_bytes: int | None,
+        exclude_simulation_id: str | None = None,
+        at_cap_reject: bool = False,
+    ) -> tuple[bool, str | None, dict[str, int]]:
+        if max_storage_bytes is not None:
+            g_usage = self._storage_usage_unlocked(exclude_simulation_id=exclude_simulation_id)
+            exceeded = (
+                (g_usage["total_bytes"] >= int(max_storage_bytes))
+                if at_cap_reject
+                else ((g_usage["total_bytes"] + int(add_bytes)) > int(max_storage_bytes))
+            )
+            if exceeded:
+                return False, f"Application storage quota ({max_storage_bytes} bytes) reached.", g_usage
+        if max_user_storage_bytes is not None:
+            u_usage = self._storage_usage_unlocked(owner_sub=owner_sub, exclude_simulation_id=exclude_simulation_id)
+            exceeded = (
+                (u_usage["total_bytes"] >= int(max_user_storage_bytes))
+                if at_cap_reject
+                else ((u_usage["total_bytes"] + int(add_bytes)) > int(max_user_storage_bytes))
+            )
+            if exceeded:
+                return False, f"Per-user storage quota ({max_user_storage_bytes} bytes) reached.", u_usage
+        return True, None, {}
+
     def enqueue_job(
         self,
         *,
@@ -1071,6 +1396,8 @@ class SQLiteHybridRepository:
         max_user_active: int = 4,
         max_global_active: int = 16,
         max_attempts: int = 2,
+        max_storage_bytes: int | None = None,
+        max_user_storage_bytes: int | None = None,
     ) -> tuple[dict[str, Any], bool]:
         now_s = _iso_utc(self._now())
         with self._lock:
@@ -1094,6 +1421,20 @@ class SQLiteHybridRepository:
                 )
                 if u_cnt >= int(max_user_active):
                     raise BackendError(429, "user_quota_exceeded", f"Per-user active job quota ({max_user_active}) reached.")
+                ok_q, msg_q, usage_q = self._check_storage_quota_unlocked(
+                    owner_sub=owner_sub,
+                    add_bytes=0,
+                    max_storage_bytes=max_storage_bytes,
+                    max_user_storage_bytes=max_user_storage_bytes,
+                    at_cap_reject=True,
+                )
+                if not ok_q:
+                    raise BackendError(
+                        507,
+                        "storage_quota_exceeded",
+                        msg_q or "Storage quota exceeded.",
+                        details={"used_bytes": usage_q.get("total_bytes", 0)},
+                    )
                 self._conn.execute(
                     """
                     INSERT INTO jobs (
@@ -1208,6 +1549,69 @@ class SQLiteHybridRepository:
                 self._audit("user", owner_sub, "cancel_requested", simulation_id, updated["status"], {})
                 return updated
 
+    def begin_delete_job(self, simulation_id: str, owner_sub: str) -> dict[str, Any]:
+        now_s = _iso_utc(self._now())
+        with self._lock:
+            with self._conn:
+                row = self._decode_job(self._conn.execute("SELECT * FROM jobs WHERE simulation_id = ?", (simulation_id,)).fetchone())
+                if row is None:
+                    prior = self._conn.execute(
+                        "SELECT 1 FROM audit_log WHERE action = 'simulation_deleted' AND target_id = ? AND actor_id = ? LIMIT 1",
+                        (simulation_id, owner_sub),
+                    ).fetchone()
+                    if prior is not None:
+                        return {"already_deleted": True, "object_key": None, "result_bytes": 0}
+                    raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{simulation_id}'.")
+                if row["owner_sub"] != owner_sub:
+                    raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{simulation_id}'.")
+                if row["status"] in ACTIVE_JOB_STATUSES:
+                    raise BackendError(409, "simulation_active", "Cannot delete an active simulation; cancel it first.")
+                newly_marked = row.get("deletion_requested_at") is None
+                self._conn.execute(
+                    "UPDATE jobs SET deletion_requested_at = COALESCE(deletion_requested_at, ?) WHERE simulation_id = ? AND owner_sub = ?",
+                    (now_s, simulation_id, owner_sub),
+                )
+                updated = self._decode_job(self._conn.execute("SELECT * FROM jobs WHERE simulation_id = ?", (simulation_id,)).fetchone())
+                assert updated is not None
+                if newly_marked:
+                    self._audit("user", owner_sub, "deletion_requested", simulation_id, "pending", {"result_bytes": int(updated.get("result_bytes") or 0)})
+                return {
+                    "already_deleted": False,
+                    "row": updated,
+                    "object_key": updated.get("result_object_key"),
+                    "result_bytes": int(updated.get("result_bytes") or 0),
+                }
+
+    def finalize_delete_job(self, simulation_id: str, owner_sub: str, *, artifact_deleted: bool) -> dict[str, Any]:
+        with self._lock:
+            with self._conn:
+                row = self._decode_job(
+                    self._conn.execute("SELECT * FROM jobs WHERE simulation_id = ? AND owner_sub = ?", (simulation_id, owner_sub)).fetchone()
+                )
+                if row is None:
+                    prior = self._conn.execute(
+                        "SELECT 1 FROM audit_log WHERE action = 'simulation_deleted' AND target_id = ? AND actor_id = ? LIMIT 1",
+                        (simulation_id, owner_sub),
+                    ).fetchone()
+                    if prior is not None:
+                        return {"already_deleted": True, "artifact_deleted": False, "freed_bytes": 0}
+                    raise BackendError(404, "simulation_not_found", f"Unknown simulation_id '{simulation_id}'.")
+                freed = (
+                    int(row.get("result_bytes") or 0)
+                    if (row["status"] == "completed" and not bool(row.get("results_expired")) and row.get("result_object_key"))
+                    else 0
+                )
+                self._conn.execute("DELETE FROM jobs WHERE simulation_id = ? AND owner_sub = ?", (simulation_id, owner_sub))
+                self._audit(
+                    "user",
+                    owner_sub,
+                    "simulation_deleted",
+                    simulation_id,
+                    "deleted",
+                    {"artifact_deleted": bool(artifact_deleted), "freed_bytes": freed},
+                )
+                return {"already_deleted": False, "artifact_deleted": bool(artifact_deleted), "freed_bytes": freed}
+
     def mark_uploading(
         self,
         *,
@@ -1216,10 +1620,15 @@ class SQLiteHybridRepository:
         attempt: int,
         object_key: str,
         lease_s: float = 30.0,
+        reserved_bytes: int | None = None,
+        max_storage_bytes: int | None = None,
+        max_user_storage_bytes: int | None = None,
     ) -> dict[str, Any]:
         now = self._now()
         now_s = _iso_utc(now)
         lease_s_str = _iso_utc(now + timedelta(seconds=float(lease_s)))
+        if reserved_bytes is not None and int(reserved_bytes) < 0:
+            raise ValueError("reserved_bytes must be >= 0.")
         with self._lock:
             with self._conn:
                 row = self._decode_job(self._conn.execute("SELECT * FROM jobs WHERE simulation_id = ?", (simulation_id,)).fetchone())
@@ -1229,17 +1638,60 @@ class SQLiteHybridRepository:
                     raise BackendError(409, "lease_lost", "Worker no longer holds active lease for upload.")
                 if row["cancel_requested_at"] is not None:
                     raise BackendError(409, "simulation_cancelled", "Cancellation requested; aborting upload.")
+                if row.get("deletion_requested_at") is not None:
+                    raise BackendError(409, "deletion_in_progress", "Simulation deletion in progress; aborting upload.")
+                reserve_val = int(reserved_bytes) if reserved_bytes is not None else int(row.get("reserved_upload_bytes") or 0)
+                if reserved_bytes is not None and (max_storage_bytes is not None or max_user_storage_bytes is not None):
+                    ok_q, msg_q, usage_q = self._check_storage_quota_unlocked(
+                        owner_sub=str(row["owner_sub"]),
+                        add_bytes=reserve_val,
+                        max_storage_bytes=max_storage_bytes,
+                        max_user_storage_bytes=max_user_storage_bytes,
+                        exclude_simulation_id=simulation_id,
+                        at_cap_reject=False,
+                    )
+                    if not ok_q:
+                        self._conn.execute("UPDATE jobs SET reserved_upload_bytes = 0 WHERE simulation_id = ?", (simulation_id,))
+                        self._conn.commit()
+                        raise BackendError(
+                            507,
+                            "storage_quota_exceeded",
+                            msg_q or "Storage quota exceeded.",
+                            details={"used_bytes": usage_q.get("total_bytes", 0), "requested_bytes": reserve_val},
+                        )
                 self._conn.execute(
                     """
                     UPDATE jobs
-                    SET status = 'uploading', stage = 'uploading', lease_expires_at = ?, heartbeat_at = ?, result_object_key = ?
+                    SET status = 'uploading', stage = 'uploading', lease_expires_at = ?,
+                        heartbeat_at = ?, result_object_key = ?, reserved_upload_bytes = ?
                     WHERE simulation_id = ?
                     """,
-                    (lease_s_str, now_s, object_key, simulation_id),
+                    (lease_s_str, now_s, object_key, reserve_val, simulation_id),
                 )
                 updated = self._decode_job(self._conn.execute("SELECT * FROM jobs WHERE simulation_id = ?", (simulation_id,)).fetchone())
                 assert updated is not None
                 return updated
+
+    def release_upload_reservation(
+        self,
+        *,
+        simulation_id: str,
+        worker_id: str,
+        attempt: int,
+    ) -> None:
+        with self._lock:
+            with self._conn:
+                self._conn.execute(
+                    """
+                    UPDATE jobs
+                    SET reserved_upload_bytes = 0
+                    WHERE simulation_id = ?
+                      AND claimed_by_worker_id = ?
+                      AND attempt = ?
+                      AND status IN ('claimed', 'running', 'uploading')
+                    """,
+                    (simulation_id, worker_id, int(attempt)),
+                )
 
     def complete_job(
         self,
@@ -1256,6 +1708,8 @@ class SQLiteHybridRepository:
         scientifically_validated: bool,
         metadata_json: dict[str, Any],
         snapshot_json: dict[str, Any],
+        max_storage_bytes: int | None = None,
+        max_user_storage_bytes: int | None = None,
     ) -> dict[str, Any]:
         now_s = _iso_utc(self._now())
         with self._lock:
@@ -1272,6 +1726,8 @@ class SQLiteHybridRepository:
                     and int(row["result_bytes"] or -1) == int(result_bytes)
                 ):
                     return row
+                if row.get("deletion_requested_at") is not None:
+                    raise BackendError(409, "simulation_deleted", "Simulation deletion in progress; rejecting completion.")
                 if row["claimed_by_worker_id"] != worker_id or int(row["attempt"]) != int(attempt) or row["status"] != "uploading":
                     raise BackendError(409, "lease_lost", "Worker does not hold active 'uploading' lease.")
                 if row["cancel_requested_at"] is not None:
@@ -1281,20 +1737,40 @@ class SQLiteHybridRepository:
                         UPDATE jobs
                         SET status = 'cancelled', stage = 'cancelled', completed_at_utc = ?,
                             validation_status = 'fail', validation_label = 'Not Validated (Execution Cancelled)',
-                            scientifically_validated = 0, error_json = ?
+                            scientifically_validated = 0, error_json = ?, reserved_upload_bytes = 0
                         WHERE simulation_id = ?
                         """,
                         (now_s, err_json, simulation_id),
                     )
                     self._conn.execute("UPDATE workers SET active_job_id = NULL WHERE worker_id = ? AND active_job_id = ?", (worker_id, simulation_id))
+                    self._conn.commit()
                     raise BackendError(409, "simulation_cancelled", "Simulation cancelled before completion commit.")
+                if max_storage_bytes is not None or max_user_storage_bytes is not None:
+                    ok_q, msg_q, usage_q = self._check_storage_quota_unlocked(
+                        owner_sub=str(row["owner_sub"]),
+                        add_bytes=int(result_bytes),
+                        max_storage_bytes=max_storage_bytes,
+                        max_user_storage_bytes=max_user_storage_bytes,
+                        exclude_simulation_id=simulation_id,
+                        at_cap_reject=False,
+                    )
+                    if not ok_q:
+                        self._conn.execute("UPDATE jobs SET reserved_upload_bytes = 0 WHERE simulation_id = ?", (simulation_id,))
+                        self._conn.commit()
+                        raise BackendError(
+                            507,
+                            "storage_quota_exceeded",
+                            msg_q or "Storage quota exceeded.",
+                            details={"used_bytes": usage_q.get("total_bytes", 0), "requested_bytes": int(result_bytes)},
+                        )
                 self._conn.execute(
                     """
                     UPDATE jobs
                     SET status = 'completed', stage = 'completed', completed_at_utc = ?,
                         execution_time_s = ?, validation_status = ?, validation_label = ?,
                         scientifically_validated = ?, metadata_json = ?, snapshot_json = ?,
-                        result_object_key = ?, result_sha256 = ?, result_bytes = ?, error_json = NULL
+                        result_object_key = ?, result_sha256 = ?, result_bytes = ?,
+                        reserved_upload_bytes = 0, error_json = NULL
                     WHERE simulation_id = ?
                     """,
                     (
@@ -1345,7 +1821,7 @@ class SQLiteHybridRepository:
                     UPDATE jobs
                     SET status = ?, stage = ?, completed_at_utc = ?, execution_time_s = ?,
                         validation_status = 'fail', validation_label = ?, scientifically_validated = 0,
-                        error_json = ?
+                        reserved_upload_bytes = 0, error_json = ?
                     WHERE simulation_id = ?
                     """,
                     (status, status, now_s, execution_time_s, val_label, err_json, simulation_id),
@@ -1391,7 +1867,8 @@ class SQLiteHybridRepository:
                             UPDATE jobs
                             SET status = 'cancelled', stage = 'cancelled', completed_at_utc = ?,
                                 validation_status = 'fail', validation_label = 'Not Validated (Execution Cancelled)',
-                                scientifically_validated = 0, error_json = ?, result_object_key = NULL
+                                scientifically_validated = 0, error_json = ?, result_object_key = NULL,
+                                reserved_upload_bytes = 0
                             WHERE simulation_id = ?
                             """,
                             (now_s, err_json, sid),
@@ -1402,7 +1879,8 @@ class SQLiteHybridRepository:
                             """
                             UPDATE jobs
                             SET status = 'queued', stage = 'queued', claimed_by_worker_id = NULL,
-                                lease_expires_at = NULL, heartbeat_at = NULL, result_object_key = NULL
+                                lease_expires_at = NULL, heartbeat_at = NULL, result_object_key = NULL,
+                                reserved_upload_bytes = 0
                             WHERE simulation_id = ?
                             """,
                             (sid,),
@@ -1416,7 +1894,8 @@ class SQLiteHybridRepository:
                             UPDATE jobs
                             SET status = 'failed', stage = 'worker_lost', completed_at_utc = ?,
                                 validation_status = 'fail', validation_label = 'Not Validated (Execution Failed)',
-                                scientifically_validated = 0, error_json = ?, result_object_key = NULL
+                                scientifically_validated = 0, error_json = ?, result_object_key = NULL,
+                                reserved_upload_bytes = 0
                             WHERE simulation_id = ?
                             """,
                             (now_s, err_json, sid),

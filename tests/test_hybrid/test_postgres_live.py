@@ -103,7 +103,7 @@ def test_live_postgres_migration_repeatability_indexes_constraints_and_fks(
     with psycopg.connect(dsn, autocommit=True) as conn:
         apply_all_migrations(conn)
         rows = conn.execute("SELECT version, description FROM schema_migrations ORDER BY version").fetchall()
-        assert [int(r[0]) for r in rows] == [2, 3]
+        assert [int(r[0]) for r in rows] == [2, 3, 4]
 
         tables = {
             r[0]
@@ -125,10 +125,14 @@ def test_live_postgres_migration_repeatability_indexes_constraints_and_fks(
             "idx_jobs_owner_active",
             "idx_jobs_lease_expiry",
             "idx_jobs_owner_idempotency",
+            "idx_jobs_storage_committed",
+            "idx_jobs_storage_reserved",
             "idx_worker_nonces_expiry",
         ):
             assert idx_name in indexes
         assert "(seq)" in indexes["idx_jobs_claimable"] or "(seq ASC)" in indexes["idx_jobs_claimable"]
+        cols = {r[0] for r in conn.execute("SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'jobs'").fetchall()}
+        assert {"reserved_upload_bytes", "deletion_requested_at"} <= cols
 
         constraints = conn.execute(
             """

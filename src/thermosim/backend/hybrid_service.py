@@ -57,6 +57,7 @@ from .schemas import (
     ReferenceComparisonMetrics,
     ResourceLimitsInfo,
     SimulationHistoryItem,
+    SimulationDeleteResponse,
     SimulationListResponse,
     SimulationMetadataResponse,
     SimulationResultsResponse,
@@ -289,6 +290,7 @@ class HybridSimulationService:
                 max_train_collocation_points=self.settings.max_train_collocation_points,
                 max_estimated_ram_mb=self.settings.max_estimated_ram_mb,
                 max_estimated_vram_mb=self.settings.max_estimated_vram_mb,
+                max_storage_bytes=self.settings.max_storage_bytes,
                 job_timeout_s=self.settings.job_timeout_s,
             ),
             deployment_mode="hybrid_api",
@@ -359,6 +361,8 @@ class HybridSimulationService:
             request_json=req_dict,
             max_user_active=self.settings.max_user_active_jobs,
             max_global_active=self.settings.max_queued_jobs,
+            max_storage_bytes=self.settings.max_storage_bytes,
+            max_user_storage_bytes=self.settings.max_user_storage_bytes,
         )
         return self._row_to_status(row)
 
@@ -377,11 +381,12 @@ class HybridSimulationService:
                 parsed_err = ErrorDetail.model_validate(row["error_json"])
                 err = ErrorDetail(code=parsed_err.code, message=parsed_err.message, details=None)
             expired_flag = bool(row.get("results_expired", False))
-            res_avail = (pub_status == "completed") and (not expired_flag)
+            deleting_flag = row.get("deletion_requested_at") is not None
+            res_avail = (pub_status == "completed") and (not expired_flag) and (not deleting_flag)
             res_status = (
                 "expired"
                 if (pub_status == "completed" and expired_flag)
-                else ("available" if res_avail else ("pending" if pub_status in ("queued", "running") else "unavailable"))
+                else ("unavailable" if deleting_flag else ("available" if res_avail else ("pending" if pub_status in ("queued", "running") else "unavailable")))
             )
             res_block = meta.get("resolution") if isinstance(meta, dict) else {}
             items.append(
@@ -435,15 +440,47 @@ class HybridSimulationService:
         row = self.repo.request_cancel(simulation_id, user.sub)
         return self._row_to_status(row)
 
+    def delete_simulation(self, simulation_id: str, user: AuthenticatedUser) -> SimulationDeleteResponse:
+        require_role(user, ("runner", "admin"))
+        self._check_rate_limit(user.sub, "delete")
+        prep = self.repo.begin_delete_job(simulation_id, user.sub)
+        if prep.get("already_deleted"):
+            return SimulationDeleteResponse(
+                simulation_id=simulation_id,
+                deleted=True,
+                already_deleted=True,
+                artifact_deleted=False,
+                freed_bytes=0,
+            )
+        object_key = prep.get("object_key")
+        artifact_deleted = False
+        if object_key:
+            # Execute external object deletion OUTSIDE the DB lock; if it fails, deletion_requested_at stays set
+            # and storage quota keeps accounting for the artifact so retrying DELETE is completely safe.
+            self.artifact_store.delete_object(str(object_key))
+            artifact_deleted = True
+        fin = self.repo.finalize_delete_job(simulation_id, user.sub, artifact_deleted=artifact_deleted)
+        return SimulationDeleteResponse(
+            simulation_id=simulation_id,
+            deleted=True,
+            already_deleted=bool(fin.get("already_deleted", False)),
+            artifact_deleted=bool(fin.get("artifact_deleted", False)),
+            freed_bytes=int(fin.get("freed_bytes", 0)),
+        )
+
     def get_metadata(self, simulation_id: str, user: AuthenticatedUser) -> SimulationMetadataResponse:
         require_role(user, ("viewer", "runner", "admin"))
         row = self._require_owner_job(simulation_id, user)
+        if row.get("deletion_requested_at") is not None:
+            raise BackendError(409, "deletion_in_progress", f"Simulation '{simulation_id}' is being deleted.")
         if row["status"] != "completed" or not row.get("metadata_json"):
             raise BackendError(409, "simulation_not_completed", f"Simulation '{simulation_id}' has not completed yet.")
         return SimulationMetadataResponse.model_validate(row["metadata_json"])
 
     def _load_completed_arrays(self, row: dict[str, Any]) -> tuple[np.ndarray, np.ndarray | None, np.ndarray, np.ndarray]:
         sim_id = str(row["simulation_id"])
+        if row.get("deletion_requested_at") is not None:
+            raise BackendError(409, "deletion_in_progress", f"Simulation '{sim_id}' is being deleted.")
         if row["status"] != "completed" or not row.get("metadata_json") or not row.get("result_object_key"):
             raise BackendError(409, "simulation_not_completed", f"Simulation '{sim_id}' has not completed.")
         if bool(row.get("results_expired")):
@@ -878,13 +915,24 @@ class HybridSimulationService:
             attempt=payload.attempt,
             object_key=obj_key,
             lease_s=self.settings.worker_lease_s,
+            reserved_bytes=payload.result_bytes,
+            max_storage_bytes=self.settings.max_storage_bytes,
+            max_user_storage_bytes=self.settings.max_user_storage_bytes,
         )
-        put = self.artifact_store.create_presigned_put(
-            obj_key,
-            content_length=payload.result_bytes,
-            sha256_hex=payload.result_sha256,
-            expires_in_s=120,
-        )
+        try:
+            put = self.artifact_store.create_presigned_put(
+                obj_key,
+                content_length=payload.result_bytes,
+                sha256_hex=payload.result_sha256,
+                expires_in_s=120,
+            )
+        except Exception:
+            self.repo.release_upload_reservation(
+                simulation_id=simulation_id,
+                worker_id=worker.worker_id,
+                attempt=payload.attempt,
+            )
+            raise
         return WorkerUploadUrlResponse(
             put_url=put.url,
             headers=put.headers,
@@ -947,6 +995,8 @@ class HybridSimulationService:
                 scientifically_validated=payload.scientifically_validated,
                 metadata_json=normalized_meta,
                 snapshot_json=payload.snapshot_json,
+                max_storage_bytes=self.settings.max_storage_bytes,
+                max_user_storage_bytes=self.settings.max_user_storage_bytes,
             )
             return self._row_to_status(row)
         except Exception as exc:
@@ -963,6 +1013,8 @@ class HybridSimulationService:
                 "artifact_shape_invalid",
                 "artifact_non_finite",
                 "simulation_cancelled",
+                "simulation_deleted",
+                "storage_quota_exceeded",
             }:
                 try:
                     self.artifact_store.delete_object(obj_key)

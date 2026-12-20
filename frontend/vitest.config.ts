@@ -4,6 +4,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  envDir: "./src/__tests__",
   test: {
     environment: "jsdom",
     globals: true,

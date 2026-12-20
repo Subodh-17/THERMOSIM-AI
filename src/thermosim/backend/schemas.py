@@ -130,6 +130,7 @@ class ResourceLimitsInfo(BaseModel):
     max_train_collocation_points: int
     max_estimated_ram_mb: float = 512.0
     max_estimated_vram_mb: float = 1024.0
+    max_storage_bytes: int = 891_289_600
     job_timeout_s: float
 
 
@@ -411,6 +412,15 @@ class SimulationStatusResponse(BaseModel):
     scientifically_validated: bool = False
     validation_status: Literal["pending", "pass", "pass_with_limitations", "fail", "insufficient_evidence", "reference_only", "unvalidated"] = "pending"
     validation_label: str = "Pending Execution Completion"
+
+
+class SimulationDeleteResponse(BaseModel):
+    simulation_id: str
+    deleted: bool
+    already_deleted: bool = False
+    artifact_deleted: bool = False
+    freed_bytes: int = 0
+    status: Literal["deleted"] = "deleted"
 
 
 class SimulationHistoryItem(BaseModel):

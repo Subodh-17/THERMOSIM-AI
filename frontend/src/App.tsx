@@ -779,7 +779,13 @@ export default function App() {
           authManager.clearSession();
           setAuthError("Authentication expired or required (401). Please sign in before submitting compute jobs.");
         }
-        setBannerError(`${err.code}: ${err.message}`);
+        if (err.status === 507 || err.code === "storage_quota_exceeded") {
+          setBannerError(
+            "storage_quota_exceeded: Storage cap reached (850 MiB). Existing completed results are preserved and never auto-deleted. Delete old simulations you no longer need to free space.",
+          );
+        } else {
+          setBannerError(`${err.code}: ${err.message}`);
+        }
       } else {
         setBannerError(err instanceof Error ? err.message : "Simulation submission failed.");
       }
@@ -815,6 +821,36 @@ export default function App() {
       }
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : "Failed to cancel simulation.");
+    }
+  };
+
+  const handleDeleteSimulation = async (simId: string) => {
+    setBannerError(null);
+    try {
+      await apiClient.deleteSimulation(simId);
+      setRecentRuns((prev) => prev.filter((r) => r.simulation_id !== simId));
+      if (results?.simulation_id === simId) {
+        setResults(null);
+        invalidateComparison();
+        if (activeTab === "results") {
+          setActiveTab("overview");
+        }
+      }
+      if (activeJob?.simulation_id === simId) {
+        stopPolling();
+        setActiveJob(null);
+      }
+      void refreshHistory({ offset: historyOffset });
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        if (err.status === 401) {
+          authManager.clearSession();
+          setAuthError("Authentication expired or required (401). Please sign in before deleting simulations.");
+        }
+        setBannerError(`${err.code}: ${err.message}`);
+      } else {
+        setBannerError(err instanceof Error ? err.message : "Failed to delete simulation.");
+      }
     }
   };
 
@@ -1140,6 +1176,9 @@ export default function App() {
                   .catch(() => {});
                 void loadSimulationOutput(simId);
               }}
+              onDeleteSimulation={
+                systemInfo?.deployment_mode === "hybrid_api" ? (sid) => void handleDeleteSimulation(sid) : undefined
+              }
               onGoToWorkspace={() => setActiveTab("workspace")}
               onGoToBenchmarks={() => setActiveTab("benchmarks")}
             />

@@ -543,7 +543,7 @@ def test_network_separated_pg_cloud_api_outbound_rtx5070_worker_and_browser_e2e(
 
             # 6. Real Browser Playwright OAuth2 PKCE -> RTX 5070 Run -> Visualisation -> Logout
             fe_dist = tmp_path / "fe_dist"
-            build_env = os.environ.copy()
+            build_env = {k: v for k, v in os.environ.items() if not k.startswith("VITE_")}
             build_env.update(
                 {
                     "VITE_API_BASE_URL": base_api,
@@ -552,6 +552,11 @@ def test_network_separated_pg_cloud_api_outbound_rtx5070_worker_and_browser_e2e(
                     "VITE_OIDC_LOGOUT_URL": f"{infra.base_url}/logout",
                     "VITE_OIDC_CLIENT_ID": "thermosim-browser-e2e",
                     "VITE_OAUTH_REDIRECT_URI": f"http://127.0.0.1:{fe_port}/",
+                    # Isolate from developer frontend/.env.local so Supabase OAuth never overrides the mock OIDC server.
+                    "VITE_SUPABASE_URL": "",
+                    "VITE_SUPABASE_ANON_KEY": "",
+                    "VITE_SUPABASE_OAUTH_PROVIDER": "",
+                    "VITE_OAUTH_SCOPES": "",
                 }
             )
             subprocess.run(

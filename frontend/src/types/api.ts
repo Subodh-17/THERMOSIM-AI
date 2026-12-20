@@ -93,6 +93,7 @@ export interface ResourceLimitsInfo {
   max_train_collocation_points: number;
   max_estimated_ram_mb?: number;
   max_estimated_vram_mb?: number;
+  max_storage_bytes?: number;
   job_timeout_s: number;
 }
 
@@ -249,6 +250,15 @@ export interface SimulationRunRequest {
   boundary_conditions?: Record<string, BoundaryConditionInput> | null;
   training_options?: TrainingOptionsInput | null;
   wait_for_completion?: boolean;
+}
+
+export interface SimulationDeleteResponse {
+  simulation_id: string;
+  deleted: boolean;
+  already_deleted: boolean;
+  artifact_deleted: boolean;
+  freed_bytes: number;
+  status: "deleted";
 }
 
 export interface SimulationStatusResponse {

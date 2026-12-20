@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ArrowRight, Cpu, Database, Gauge, PlayCircle, RefreshCw, Server, ShieldCheck } from "lucide-react";
 import type {
   CaseSummaryResponse,
@@ -25,6 +26,7 @@ interface OverviewDashboardProps {
   onRetryHistory?: () => void;
   onOpenCase: (caseId: string) => void;
   onInspectSimulation: (simId: string) => void;
+  onDeleteSimulation?: (simId: string) => void;
   onGoToWorkspace: () => void;
   onGoToBenchmarks: () => void;
 }
@@ -44,9 +46,11 @@ export function OverviewDashboard({
   onRetryHistory,
   onOpenCase,
   onInspectSimulation,
+  onDeleteSimulation,
   onGoToWorkspace,
   onGoToBenchmarks,
 }: OverviewDashboardProps) {
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const maxDefaultGrid = systemInfo?.resource_limits.max_total_grid_points ?? 250000;
   const maxCanon2DGrid = systemInfo?.resource_limits.max_canonical_2d_grid_points ?? 1030301;
   const maxAdamSteps = systemInfo?.resource_limits.max_train_adam_steps ?? 2000;
@@ -540,25 +544,76 @@ export function OverviewDashboard({
                         {run.execution_time_s !== null ? `${run.execution_time_s.toFixed(3)} s` : "—"}
                       </td>
                       <td className="py-2 text-right font-sans">
-                        <button
-                          type="button"
-                          disabled={!canInspect}
-                          onClick={() => onInspectSimulation(run.simulation_id)}
-                          aria-label={actionAriaLabel}
-                          title={
-                            canInspect
-                              ? `Load results for ${run.simulation_id}`
-                              : run.error?.message ?? `Results ${run.results_status ?? run.status}`
-                          }
-                          className="rounded border px-2.5 py-1 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-40"
-                          style={{
-                            backgroundColor: "var(--bg-subtle)",
-                            borderColor: "var(--border-subtle)",
-                            color: "var(--text-primary)",
-                          }}
-                        >
-                          {actionText}
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            disabled={!canInspect}
+                            onClick={() => onInspectSimulation(run.simulation_id)}
+                            aria-label={actionAriaLabel}
+                            title={
+                              canInspect
+                                ? `Load results for ${run.simulation_id}`
+                                : run.error?.message ?? `Results ${run.results_status ?? run.status}`
+                            }
+                            className="rounded border px-2.5 py-1 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-40"
+                            style={{
+                              backgroundColor: "var(--bg-subtle)",
+                              borderColor: "var(--border-subtle)",
+                              color: "var(--text-primary)",
+                            }}
+                          >
+                            {actionText}
+                          </button>
+                          {onDeleteSimulation && (run.status === "completed" || run.status === "failed" || run.status === "cancelled") && (
+                            confirmDeleteId === run.simulation_id ? (
+                              <>
+                                <button
+                                  type="button"
+                                  aria-label={`Confirm delete ${run.simulation_id}`}
+                                  onClick={() => {
+                                    setConfirmDeleteId(null);
+                                    onDeleteSimulation(run.simulation_id);
+                                  }}
+                                  className="rounded border px-2 py-1 text-xs font-medium"
+                                  style={{
+                                    backgroundColor: "rgba(239, 68, 68, 0.16)",
+                                    borderColor: "rgba(239, 68, 68, 0.45)",
+                                    color: "var(--status-error-fg, #f87171)",
+                                  }}
+                                >
+                                  Confirm
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Cancel delete ${run.simulation_id}`}
+                                  onClick={() => setConfirmDeleteId(null)}
+                                  className="rounded border px-2 py-1 text-xs font-medium"
+                                  style={{
+                                    backgroundColor: "var(--bg-subtle)",
+                                    borderColor: "var(--border-subtle)",
+                                    color: "var(--text-secondary)",
+                                  }}
+                                >
+                                  Cancel
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                aria-label={`Delete ${run.simulation_id}`}
+                                onClick={() => setConfirmDeleteId(run.simulation_id)}
+                                className="rounded border px-2 py-1 text-xs font-medium"
+                                style={{
+                                  backgroundColor: "var(--bg-subtle)",
+                                  borderColor: "var(--border-subtle)",
+                                  color: "var(--text-secondary)",
+                                }}
+                              >
+                                Delete
+                              </button>
+                            )
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );

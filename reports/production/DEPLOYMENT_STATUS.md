@@ -1,18 +1,18 @@
 # THERMOSIM AI — Production Deployment Status
 
-**Last Updated:** `2026-12-20T19:29+05:30`  
-**Baseline Commit:** `923d2af95d9878a3eedb7e4706ff1e32131041e5` (`master`, uncommitted Phase B / B.1 / B.2 changes staged locally for review)
+**Last Updated:** `2026-12-20T23:37+05:30`  
+**Base Pushed HEAD:** `1b83dfd044ec92f062beec9eddc2d8a02802132a` (`master`, CI `50634638686` `success`) — *Phase G + H1–H3 commit prepared locally; push pending explicit verification*
 
-| Phase / Workstream | Description | Status | Notes / Blocking Prerequisite |
+| Phase / Workstream | Description | Status | Notes |
 | :---: | :--- | :---: | :--- |
-| **Phase A** | Read-only repo, infra, DB SQL, storage, auth & Vercel audit | **PASS** | Completed earlier; identified fixes now implemented in Phase B |
-| **Phase B / B.1 (Local Prep & Review)** | `frontend/vercel.json`, `R2ArtifactStore.ping()` + `THERMOSIM_R2_REGION`, `render.yaml` (`singapore`, `free`), `Dockerfile.api` cleanup, env docs, code review, evidence file restored from `HEAD` | **PASS (Uncommitted)** | `35/35` CSP + hybrid pytest (`12/12` R2, `5/5` live local PG, `3/3` CSP/Vercel), `70/70` Vitest (`3.75s`), `tsc=0`, `vite build=0`, PDF + 5 checkpoint hashes MATCH. `reports/task019_evidence/pg_rtx5070_e2e.json` verified identical to `HEAD` |
-| **Phase B.2 (Docker Image Build & Smoke Test)** | Local `docker build -f infra/Dockerfile.api -t thermosim-cloud-api:phase-b .` + runtime smoke test (`PORT=10000`) | **PASS** | Docker `29.8.2` (`linux/x86_64`); image `sha256:6369fca91f5a5cd5aa855b4b88fc43c52c4bfcf35387617a259b3d537b02e4b4` (`608,611,764` B); `UID=10001`, `TORCH_SPEC=None`, `PT_FILES=0`, `JSON_FILES=15`; `/api/health/live` `200`, built-in `HEALTHCHECK` `healthy`, `/api/health/ready` `503` (expected dummy DB/R2), `/api/simulations/cases` `200` (`6` cases), `SECRETS_IN_LOGS=NONE`; smoke container cleaned up |
-| **Supabase Auth & Schema Audit** | Dedicated project `lydjkfrldbqlfccjbjck` (`thermosim-ai`, `ap-south-1`, PG `17.12`) | **AUDIT PASS (Migrations NOT Applied)** | Live JWKS publishes `ES256` (`kid: 2d97d27a-...`) compatible with `OIDCVerifier`. `001` & `002` reviewed for PG `17.12`, ownership (`postgres` `rolbypassrls=true`), and `anon`/`authenticated` lockout. Held until DB role + GitHub OAuth review |
-| **Cloudflare R2 Provisioning** | Private bucket + scoped API token (`THERMOSIM_R2_*`) | **BLOCKED** | Bucket/credentials not provisioned yet (do not invent) |
-| **Render Free Deployment** | `thermosim-cloud-api` (`singapore`, `plan: free`, `/api/health/ready`) | **BLOCKED** | Awaits commit/push approval, Render account/project setup, Supabase migrations + DB URL, and R2 credentials |
-| **Vercel Deployment** | `frontend/` SPA (`dist/`) + `frontend/vercel.json` | **BLOCKED** | Awaits commit/push approval, Vercel account/project setup, and Render live API URL |
-| **RTX 5070 Worker & Live E2E** | Outbound-only Ed25519 worker + full cloud E2E | **PENDING** | Depends on live Supabase + R2 + Render + Vercel |
-
-**Is production deployment safe to proceed right now?**  
-**NO — Not until:** (1) Phase B/B.1/B.2 diff is reviewed, committed, and pushed; (2) Cloudflare R2 private bucket & credentials are provisioned and verified with `HeadBucket`; (3) GitHub OAuth is configured in Supabase `lydjkfrldbqlfccjbjck` and migrations `001` & `002` are applied and smoke-checked (`anon` refused, real JWT `alg: ES256`); and (4) Render & Vercel services/env vars are wired.
+| **Phase A–B.2** | Repo/infra audit, `vercel.json`, `render.yaml`, `Dockerfile.api`, pushed `1b83dfd` | **Completed (Pushed + CI Green)** | CI `50634638686` `success` |
+| **Phase C (Cloudflare R2)** | Account `59fa2a65c841281be4fa008969a914d5` | **Superseded (Card Required)** | Excluded by `$0/mo` no-card rule |
+| **Phase C.2 (Supabase Storage S3)** | Private `thermosim-artifacts-private` (`ap-south-1`, Free) | **Verified against live cloud** | `public=false`, `32 MiB`, `0` objects, rotated keys active |
+| **Phase D (Supabase DB & RLS)** | `001` + `002`, RLS, PostgREST `401`, TLS | **Verified against live cloud** | `0` grants to `anon`/`authenticated`, `sslmode=require` |
+| **Phase E (GitHub OAuth & Local Auth)** | Provider + `ES256` JWKS + local browser login | **Verified locally / Prod domain blocked** | `alg: ES256`, `200 []`; prod redirect waits for Vercel URL |
+| **Phase G (Quota, Delete, Isolation, Regressions)** | `850 MiB` cap (`507`), `DELETE /api/simulations/{id}`, `.env.local` isolation | **Tested locally** | `287/287` Python, `72/72` Vitest, `tsc` `0`, Docker `phase-g` |
+| **Phase H1 / H2 (Live Migration `003`)** | `infra/migrations/003_storage_quota_and_deletion.sql` | **Verified against live cloud** | `schema_migrations = [2, 3, 4]`, `v4_count = 1`, RO check `OK`, `0` rows |
+| **Phase H3 (Final Prep & Config Fixes)** | `render.yaml` (`ap-south-1`, `891289600`), `ci.yml`, runbook, clean build, `npm audit 0` | **Completed (Local)** | `22/22` CI torch-free suite, `CLEAN_PROD_BUILD_HITS=[]`, CSP match |
+| **Render Free Deployment** | `thermosim-cloud-api` (`singapore`, `free`) | **Blocked (External)** | No Render MCP/CLI in session; deploy manually from `infra/render.yaml` |
+| **Vercel Hobby Deployment** | `frontend/` SPA (`dist/`) | **Blocked (External)** | Vercel MCP `Unauthorized`, no `vercel` CLI; import manually |
+| **RTX 5070 Worker & Prod E2E** | Outbound-only Ed25519 worker | **Blocked (External)** | Awaits Render HTTPS URL + enrollment |

@@ -1,7 +1,7 @@
 # THERMOSIM AI — Production Deployment Plan
 
-**Status:** **Phase B Local Preparation Complete — Ready for Review, Commit/Push Approval & External Account Provisioning**  
-**Target Stack:** Vercel (Frontend) + Render Free (FastAPI `hybrid_api`, `singapore`) + Supabase Free (`lydjkfrldbqlfccjbjck`, `ap-south-1`, PostgreSQL `17.12`, `ES256` JWKS) + Cloudflare R2 (private artifact storage, `region=auto`) + Local Windows RTX 5070 Outbound-Only Worker.
+**Status:** **Phase B Pushed (`1b83dfd`, CI Green) — Phase C Blocked on Cloudflare Dashboard R2 Opt-In**  
+**Target Stack:** Vercel (Frontend) + Render Free (FastAPI `hybrid_api`, `singapore`) + Supabase Free (`lydjkfrldbqlfccjbjck`, `ap-south-1`, PostgreSQL `17.12`, `ES256` JWKS) + Cloudflare R2 (private artifact storage, `region=auto`, `apac`) + Local Windows RTX 5070 Outbound-Only Worker.
 
 ---
 
@@ -10,9 +10,9 @@
 | Phase | Scope | Prerequisite / Approval Gate | Verification Criteria |
 | :---: | :--- | :--- | :--- |
 | **Phase A** | Read-only repo, infra, DB SQL, storage, auth, and Vercel-mismatch audit | Completed | Initial 4 reports in `reports/production/` |
-| **Phase B** | **Local implementation & audit** (`vercel.json`, R2 `ping()` + `THERMOSIM_R2_REGION`, Render/Dockerfile updates, Supabase `ES256`/PG `17.12` read-only audit, regression tests, updated reports) | **Completed locally (uncommitted diff awaiting review)** | `32/32` hybrid pytest, `18/18` CSP/R2/regression pytest, `70/70` Vitest, `tsc=0`, `vite build=0`, PDF/checkpoint hashes verified |
-| **Phase B-Commit** | Review diff, commit & push Phase B prep changes to `origin/master` | **Explicit owner approval to commit & push** | Clean `master` pushed; GitHub Actions CI green |
-| **Phase C** | Start Docker Desktop to test `docker build -f infra/Dockerfile.api .` locally (optional pre-Render check); **create private Cloudflare R2 bucket** (`thermosim-artifacts-private`, zero public access, scoped R/W/D token, `abort incomplete multipart uploads = 1 day`) | **Docker Desktop running** + **Cloudflare account & R2 API token** | Local image builds without Torch; signed R2 `HeadBucket` probe succeeds (`ok`) |
+| **Phase B / B.1 / B.2** | Local implementation (`vercel.json`, R2 `ping()` + `THERMOSIM_R2_REGION`, Render/Dockerfile updates), review, evidence restore, Docker build & smoke test | Completed | `35/35` CSP+hybrid pytest, `70/70` Vitest, `tsc=0`, `vite build=0`, Docker `thermosim-cloud-api:phase-b` smoke-tested |
+| **Phase B-Commit** | Committed & pushed `1b83dfd044ec92f062beec9eddc2d8a02802132a` to `origin/master` | Completed | GitHub Actions CI run `50634638686` `success` |
+| **Phase C** | Enable R2 in Cloudflare Dashboard (payment method + terms), create private `thermosim-artifacts-private` (`apac`, lifecycle `abort incomplete multipart uploads = 1 day`) + bucket-scoped `Object Read & Write` API token, run live R2 smoke tests & backend regressions | **BLOCKED — Owner must enable R2 in Cloudflare Dashboard & confirm pay-as-you-go overage billing** | Live SigV4 `HeadBucket`, upload/download/SHA-256/delete under `deployment-smoke-tests/`, invalid-cred/wrong-bucket checks, secret-free logs, `/api/health/ready` `artifact_store=ok` |
 | **Phase D** | Configure **GitHub OAuth** in Supabase `lydjkfrldbqlfccjbjck` Auth, **apply migrations `001` then `002`** as `postgres` owner role, verify `schema_migrations = [2, 3]` and PostgREST `anon`/`authenticated` lockout | **Owner approval to apply migrations & configure GitHub OAuth app** | Real issued JWT header shows `alg: ES256`; `curl /rest/v1/workers` with anon key refused (`401`/`403`) |
 | **Phase E** | Deploy **Render Free** Web Service from `infra/render.yaml` (`region: singapore`, `plan: free`, `/api/health/ready`) and inject secrets | **Render account + Supabase DB URL + R2 credentials + planned Vercel origin** | `/api/health/live` `200`, `/api/health/ready` `200` (`database=ok`, `artifact_store=ok`, `worker_status=offline`) |
 | **Phase F** | Deploy **Vercel** (`frontend/` root, `npm run build` -> `dist/`), set public `VITE_*` vars, update Render `THERMOSIM_CORS_ORIGINS` & Supabase Redirect URLs to exact Vercel HTTPS URL | **Vercel account + Phase E live API URL** | HTTPS live, strict CSP/HSTS headers served, SPA deep links work, PKCE login/refresh/logout works, zero secrets in JS bundle |

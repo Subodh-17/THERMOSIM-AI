@@ -355,7 +355,9 @@ def vite_entry() -> Path:
     return vite
 
 
-def build_frontend_isolated(out_dir: Path, log_path: Path, timeout: float = 300.0) -> dict[str, Any]:
+def build_frontend_isolated(
+    out_dir: Path, log_path: Path, timeout: float = 300.0, env_overrides: dict[str, str] | None = None
+) -> dict[str, Any]:
     """Build the current frontend sources into ``out_dir``.
 
     The shared ``frontend/dist`` is never read or written, so a concurrent ``npm run build`` cannot
@@ -377,6 +379,7 @@ def build_frontend_isolated(out_dir: Path, log_path: Path, timeout: float = 300.
         "VITE_OIDC_LOGOUT_URL",
     ):
         build_env[key] = ""
+    build_env.update(env_overrides or {})
     t0 = time.perf_counter()
     mp = ManagedProcess("vite-build", cmd, FRONTEND_DIR, build_env, log_path)
     try:

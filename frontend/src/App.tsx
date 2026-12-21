@@ -42,6 +42,8 @@ const LOCAL_POLL_INTERVAL_MS = 180;
 const HYBRID_POLL_INTERVAL_MS = 1000;
 const HYBRID_HEALTH_EVERY_N_POLLS = 5;
 const HYBRID_IDLE_HEALTH_INTERVAL_MS = 30_000;
+// After this many idle checks in a row go unanswered (90 s), the last worker status is shown as unknown, not as current.
+const HYBRID_HEALTH_UNKNOWN_AFTER_FAILURES = 3;
 const HISTORY_PAGE_SIZE = 25;
 const ALLOWED_TABS: readonly ActiveTab[] = ["overview", "workspace", "results", "benchmarks"];
 
@@ -212,15 +214,41 @@ export default function App() {
 
   // Hybrid only: the GPU worker can come and go while no job is polling, so keep its status in the strip current.
   const hybridHealth = health?.deployment_mode === "hybrid_api";
+  const [healthUnreachable, setHealthUnreachable] = useState(false);
+  const idleHealthFailuresRef = useRef(0);
+  useEffect(() => {
+    // Any fresh answer (idle check, job polling, bootstrap) makes the shown status current again.
+    idleHealthFailuresRef.current = 0;
+    setHealthUnreachable(false);
+  }, [health]);
   useEffect(() => {
     if (!hybridHealth) return;
+    let alive = true;
+    let inFlight = false;
     const id = window.setInterval(() => {
-      void apiClient
+      // Never stack a check on an unanswered one; a polled job already refreshes health every few polls.
+      if (inFlight || activePollIdRef.current) return;
+      inFlight = true;
+      apiClient
         .getHealth()
-        .then(setHealth)
-        .catch(() => undefined);
+        .then(
+          (h) => {
+            if (alive) setHealth(h);
+          },
+          () => {
+            if (!alive) return;
+            idleHealthFailuresRef.current += 1;
+            if (idleHealthFailuresRef.current >= HYBRID_HEALTH_UNKNOWN_AFTER_FAILURES) setHealthUnreachable(true);
+          },
+        )
+        .finally(() => {
+          inFlight = false;
+        });
     }, HYBRID_IDLE_HEALTH_INTERVAL_MS);
-    return () => window.clearInterval(id);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
   }, [hybridHealth]);
 
   const toggleTheme = () => {
@@ -882,8 +910,9 @@ export default function App() {
           setAuthError("Authentication expired or required (401). Please sign in before deleting simulations.");
         }
         setBannerError(`${err.code}: ${err.message}`);
-        if (err.code === "deletion_retry_required") {
-          // The run is now marked deletion-pending server-side; refresh so its row offers "Retry delete".
+        if (err.code === "deletion_retry_required" || err.code === "deletion_blocked_storage_access") {
+          // The run is now marked deletion-pending server-side; refresh so its row offers "Retry delete"
+          // (for a storage-access block, the banner says a retry only helps once the operator fixes storage).
           void refreshHistory({ offset: historyOffset });
         }
       } else {
@@ -1014,7 +1043,7 @@ export default function App() {
         activeJobMode={activeRun?.execution_mode ?? null}
         pollingState={pollingState}
         resultsLoaded={results !== null}
-        workerStatus={health?.deployment_mode === "hybrid_api" ? health.worker_status : undefined}
+        workerStatus={health?.deployment_mode === "hybrid_api" ? (healthUnreachable ? "unknown" : health.worker_status) : undefined}
       />
 
       <main className="mx-auto max-w-[1480px] px-4 py-6 sm:px-6">

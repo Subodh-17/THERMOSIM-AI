@@ -1,0 +1,72 @@
+pip-audit 2.10.1, isolated scratch virtualenv, run 2026-12-21
+
+## infra/requirements-cloud.txt (production Cloud API)
+No known vulnerabilities found
+
+## requirements.lock.txt (thermosim[all], 74 pins; --no-deps)
+No known vulnerabilities found
+Name  Skip Reason
+----- ---------------------------------------------------------------------------
+torch Dependency not found on PyPI and could not be audited: torch (2.14.0+cu130)
+
+## Local .venv (351 packages; --no-deps) - flagged packages are NOT in the project, its extras, the lock file or the cloud requirements
+Found 52 known vulnerabilities in 16 packages
+Name              Version ID                  Fix Versions
+----------------- ------- ------------------- ------------
+aiohttp           3.14.3  PYSEC-2026-4366     3.14.4
+aiohttp           3.14.3  PYSEC-2026-4365     3.14.4
+aiohttp           3.14.3  PYSEC-2026-4368     3.14.4
+aiohttp           3.14.3  PYSEC-2026-4369     3.14.4
+aiohttp           3.14.3  PYSEC-2026-4370     3.14.4
+aiohttp           3.14.3  PYSEC-2026-4367     3.14.4
+aiohttp           3.14.3  PYSEC-2026-4371     3.14.4
+aiohttp           3.14.3  PYSEC-2026-4389     3.14.4
+aiohttp           3.14.3  PYSEC-2026-4394     3.14.4
+aiohttp           3.14.3  PYSEC-2026-4393     3.14.4
+aiohttp           3.14.3  PYSEC-2026-4391     3.14.4
+aiohttp           3.14.3  PYSEC-2026-4395     3.14.4
+aiohttp           3.14.3  PYSEC-2026-4392     3.14.4
+aiohttp           3.14.3  PYSEC-2026-4398     3.14.4
+aiohttp           3.14.3  PYSEC-2026-4400     3.14.4
+aiohttp           3.14.3  PYSEC-2026-4397     3.14.4
+aiohttp           3.14.3  PYSEC-2026-4399     3.14.4
+authlib           1.8.0   PYSEC-2026-4357     1.9.0
+authlib           1.8.0   PYSEC-2026-4359     1.9.0
+authlib           1.8.0   PYSEC-2026-4358     1.9.0
+authlib           1.8.0   PYSEC-2026-4355     1.9.0
+authlib           1.8.0   PYSEC-2026-4360     1.9.0
+authlib           1.8.0   PYSEC-2026-4356     1.9.1
+authlib           1.8.0   CVE-2026-96760      1.9.0
+authlib           1.8.0   CVE-2026-116672     1.9.1
+dnspython         2.8.0   CVE-2026-114605     2.9.0
+dnspython         2.8.0   CVE-2026-128089     2.9.2
+fastmcp           4.0.10  GHSA-7xgj-8392-5q4r 3.4.10,4.1.2
+fastmcp           4.0.10  GHSA-vqqp-x5qm-5qp4 4.1.2
+gitpython         3.2.0   CVE-2026-114145     3.2.1
+joserfc           1.7.5   CVE-2026-119284     1.7.6
+langgraph-sdk     0.4.5   CVE-2026-118667     0.4.6
+oauthlib          4.0.0   CVE-2026-49272      4.0.1
+opentelemetry-api 1.45.0  CVE-2026-114603     1.45.1
+opentelemetry-api 1.45.0  CVE-2026-126360     1.45.2
+orjson            3.12.0  PYSEC-2026-4404
+orjson            3.12.0  PYSEC-2026-4405
+orjson            3.12.0  PYSEC-2026-4403
+orjson            3.12.0  PYSEC-2026-4406
+paramiko          3.5.1   PYSEC-2026-2858     5.0.0
+paramiko          3.5.1   PYSEC-2026-2858
+pyasn1            0.6.4   CVE-2026-119196     0.6.5
+pyasn1            0.6.4   CVE-2026-119194     0.6.5
+pyasn1            0.6.4   CVE-2026-119197     0.6.5
+pyasn1            0.6.4   CVE-2026-119195     0.6.5
+pypdf2            3.0.1   PYSEC-2026-1835     3.9.0
+soupsieve         2.9.2   CVE-2026-126192     2.10.0
+soupsieve         2.9.2   CVE-2026-126190     4.0.0
+soupsieve         2.9.2   CVE-2026-126193     3.0.2
+soupsieve         2.9.2   CVE-2026-126191     3.0.2
+tornado           6.6     CVE-2026-126347     6.6.1
+werkzeug          3.1.8   PYSEC-2026-4312     3.1.9
+
+Name        Skip Reason
+----------- ---------------------------------------------------------------------------------
+torch       Dependency not found on PyPI and could not be audited: torch (2.14.0+cu130)
+torchvision Dependency not found on PyPI and could not be audited: torchvision (0.29.0+cu130)

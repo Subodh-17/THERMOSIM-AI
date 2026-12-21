@@ -2,7 +2,7 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { apiClient } from "../api/client";
-import type { CaseDetailResponse, HealthResponse, SystemInfoResponse } from "../types/api";
+import type { CaseDetailResponse, HealthResponse, SimulationStatusResponse, SystemInfoResponse } from "../types/api";
 
 // App-level test of the 30 s idle worker-health refresh (App.tsx, HYBRID_IDLE_HEALTH_INTERVAL_MS).
 // setInterval is spied rather than faked so the test drives the exact callback App registered.
@@ -121,6 +121,96 @@ describe("App 30 s worker-health refresh", () => {
     const id = setIntervalSpy.mock.results[setIntervalSpy.mock.calls.findIndex((c) => c[1] === IDLE_MS)].value;
     unmount();
     expect(clearIntervalSpy).toHaveBeenCalledWith(id);
+  });
+
+  it("IR-LOW-05: shows the status as unknown after 3 unanswered checks in a row, and recovers", async () => {
+    const setIntervalSpy = vi.spyOn(window, "setInterval");
+    vi.spyOn(apiClient, "getSystemInfo").mockResolvedValue(systemInfo("hybrid_api"));
+    const healthSpy = vi
+      .spyOn(apiClient, "getHealth")
+      .mockResolvedValueOnce(hybrid("online")) // bootstrap
+      .mockRejectedValueOnce(new Error("network"))
+      .mockRejectedValueOnce(new Error("network"))
+      .mockRejectedValueOnce(new Error("network"))
+      .mockResolvedValueOnce(hybrid("online"));
+
+    render(<App />);
+    await waitFor(() => expect(idleRefreshCallbacks(setIntervalSpy)).toHaveLength(1));
+    const tick = idleRefreshCallbacks(setIntervalSpy)[0][0] as () => void;
+
+    await act(async () => tick());
+    await act(async () => tick());
+    expect(healthSpy).toHaveBeenCalledTimes(3);
+    expect(screen.queryByTestId("context-strip-worker-note")).toBeNull(); // two misses: still trusted
+
+    await act(async () => tick());
+    expect(await screen.findByTestId("context-strip-worker-note")).toHaveTextContent("GPU worker status unknown");
+
+    await act(async () => tick()); // the API answers again: the shown status is current, the note goes
+    expect(healthSpy).toHaveBeenCalledTimes(5);
+    await waitFor(() => expect(screen.queryByTestId("context-strip-worker-note")).toBeNull());
+    expect(idleRefreshCallbacks(setIntervalSpy)).toHaveLength(1);
+  });
+
+  it("IR-LOW-05: never stacks a check on an unanswered one, and ignores an answer that arrives after unmount", async () => {
+    const setIntervalSpy = vi.spyOn(window, "setInterval");
+    const consoleErr = vi.spyOn(console, "error");
+    vi.spyOn(apiClient, "getSystemInfo").mockResolvedValue(systemInfo("hybrid_api"));
+    let release: (h: HealthResponse) => void = () => undefined;
+    const healthSpy = vi
+      .spyOn(apiClient, "getHealth")
+      .mockResolvedValueOnce(hybrid("online"))
+      .mockImplementationOnce(() => new Promise<HealthResponse>((r) => (release = r)))
+      .mockImplementationOnce(() => new Promise<HealthResponse>((r) => (release = r)));
+
+    const { unmount } = render(<App />);
+    await waitFor(() => expect(idleRefreshCallbacks(setIntervalSpy)).toHaveLength(1));
+    const tick = idleRefreshCallbacks(setIntervalSpy)[0][0] as () => void;
+
+    await act(async () => tick());
+    await act(async () => tick()); // the first check is still open: skipped
+    await act(async () => tick());
+    expect(healthSpy).toHaveBeenCalledTimes(2);
+
+    await act(async () => release(hybrid("online")));
+    await act(async () => tick()); // answered: the next tick checks again
+    expect(healthSpy).toHaveBeenCalledTimes(3);
+
+    unmount();
+    await act(async () => release(hybrid("offline"))); // late answer after unmount: dropped
+    expect(consoleErr).not.toHaveBeenCalled();
+  });
+
+  it("IR-LOW-05: makes no idle check while a job is being polled (polling refreshes health itself)", async () => {
+    window.sessionStorage.setItem("thermosim.activeSimulationId", "sim_polling_01");
+    const setIntervalSpy = vi.spyOn(window, "setInterval");
+    vi.spyOn(apiClient, "getSystemInfo").mockResolvedValue(systemInfo("hybrid_api"));
+    const statusSpy = vi.spyOn(apiClient, "getSimulationStatus").mockResolvedValue({
+      simulation_id: "sim_polling_01",
+      status: "queued",
+      stage: "queued",
+      created_at_utc: "2026-12-21T00:00:00Z",
+      started_at_utc: null,
+      completed_at_utc: null,
+      execution_time_s: null,
+      error: null,
+      is_canonical: true,
+      scientifically_validated: false,
+      validation_status: "not_evaluated",
+      validation_label: "Not evaluated",
+    } as unknown as SimulationStatusResponse);
+    const healthSpy = vi.spyOn(apiClient, "getHealth").mockResolvedValue(hybrid("online"));
+    try {
+      render(<App />);
+      await waitFor(() => expect(idleRefreshCallbacks(setIntervalSpy)).toHaveLength(1));
+      await waitFor(() => expect(statusSpy.mock.calls.length).toBeGreaterThanOrEqual(2)); // polling is running
+      const before = healthSpy.mock.calls.length;
+      const tick = idleRefreshCallbacks(setIntervalSpy)[0][0] as () => void;
+      await act(async () => tick());
+      expect(healthSpy).toHaveBeenCalledTimes(before);
+    } finally {
+      window.sessionStorage.removeItem("thermosim.activeSimulationId");
+    }
   });
 
   it("registers no idle refresh and makes no extra health requests in local mode", async () => {

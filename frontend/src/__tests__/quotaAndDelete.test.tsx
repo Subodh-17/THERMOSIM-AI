@@ -159,4 +159,22 @@ describe("Phase G storage quota & explicit owner deletion", () => {
       code: "deletion_retry_required",
     });
   });
+
+  it("IR-LOW-02: a storage credentials block is not presented as a plain retry", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          error: {
+            code: "deletion_blocked_storage_access",
+            message: "The run is marked for deletion, but storage refused to remove its result. Retrying will not help until the operator fixes storage access.",
+            details: { deletion_pending: true, retry_safe: false, operator_action_required: true, cause: "artifact_store_auth_error" },
+          },
+        }),
+        { status: 503, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    const err = await apiClient.deleteSimulation("sim_del_01").catch((e: unknown) => e);
+    expect(err).toMatchObject<Partial<ApiClientError>>({ status: 503, code: "deletion_blocked_storage_access" });
+    expect((err as ApiClientError).message).toMatch(/operator fixes storage access/);
+  });
 });

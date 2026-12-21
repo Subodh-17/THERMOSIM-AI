@@ -8,7 +8,7 @@ import logging
 from pathlib import Path
 import threading
 import time
-from typing import Any
+from typing import Any, Callable
 
 from thermosim.backend.artifacts import MAX_ARTIFACT_BYTES, serialize_npz_uncompressed_bytes
 from thermosim.backend.core import CANONICAL_CHECKPOINT_CASES, BackendRuntime, BackendSettings
@@ -59,6 +59,45 @@ def probe_local_cuda() -> tuple[bool, str | None, int | None]:
     props = torch.cuda.get_device_properties(0)
     vram_mb = int(props.total_memory // (1024 * 1024))
     return True, str(props.name), vram_mb
+
+
+UPLOAD_MAX_TRIES = 3
+
+
+def upload_with_fresh_urls(
+    client: WorkerAPIClient,
+    *,
+    simulation_id: str,
+    attempt: int,
+    result_bytes: int,
+    result_sha256: str,
+    npz_bytes: bytes,
+    max_tries: int = UPLOAD_MAX_TRIES,
+    sleep: Callable[[float], None] = time.sleep,
+) -> int:
+    """Upload with a fresh presigned URL for every try (IR-MED-01); return the number of tries used.
+
+    The URL lives no longer than the lease (L1), so a URL is never reused. Re-requesting a URL for the same
+    attempt targets the same object key and re-sets (not adds) the quota reservation, so retries cannot
+    duplicate the artifact or double-count storage. Permanent rejections and API errors are raised at once.
+    """
+    last: WorkerAPIError | None = None
+    for try_idx in range(max_tries):
+        up = client.request_upload_url(simulation_id, attempt=attempt, result_bytes=result_bytes, result_sha256=result_sha256)
+        ttl = float(up.get("expires_in_s") or 0)
+        expires_at = time.monotonic() + ttl if ttl > 0 else None
+        try:
+            client.upload_presigned_npz(up["put_url"], up["headers"], npz_bytes, expires_at=expires_at)
+            return try_idx + 1
+        except WorkerAPIError as exc:
+            if exc.code != "artifact_upload_failed":
+                raise
+            last = exc
+            log.warning("artifact_upload_retry_fresh_url simulation_id=%s try=%d reason=%s", simulation_id, try_idx + 1, exc.message)
+            if try_idx < max_tries - 1:
+                sleep(0.5 * (try_idx + 1))
+    assert last is not None
+    raise WorkerAPIError(502, "artifact_upload_failed", f"Upload failed after {max_tries} tries, each with a fresh URL: {last.message}")
 
 
 class WorkerRunner:
@@ -252,22 +291,14 @@ class WorkerRunner:
                 "exec_mode_resolved": ljob.exec_mode_resolved,
             }
 
-            # A presigned PUT lives no longer than the lease (L1), so a failed upload retries with a fresh URL;
-            # re-requesting is idempotent for the same attempt while the lease is held.
-            for put_try in range(2):
-                up = self.client.request_upload_url(
-                    remote_id,
-                    attempt=attempt,
-                    result_bytes=size_bytes,
-                    result_sha256=sha256_hex,
-                )
-                try:
-                    self.client.upload_presigned_npz(up["put_url"], up["headers"], npz_bytes)
-                    break
-                except WorkerAPIError as exc:
-                    if put_try == 1 or exc.code != "artifact_upload_failed":
-                        raise
-                    log.warning("artifact_upload_retry_fresh_url simulation_id=%s status=%s", remote_id, exc.status_code)
+            upload_with_fresh_urls(
+                self.client,
+                simulation_id=remote_id,
+                attempt=attempt,
+                result_bytes=size_bytes,
+                result_sha256=sha256_hex,
+                npz_bytes=npz_bytes,
+            )
             for comp_attempt in range(3):
                 try:
                     self.client.complete_job(

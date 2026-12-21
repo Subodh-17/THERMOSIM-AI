@@ -163,3 +163,84 @@ def test_concurrent_retries_delete_once_and_account_once(tmp_path: Path, pg_dsn:
             h.store.head_object_length(key)
     finally:
         h.close()
+
+
+def _storage_answering(h: _Harness, answers: list[int]) -> list[int]:
+    """Route deletes through the real R2ArtifactStore error mapping; storage answers with `answers` in turn."""
+    import httpx
+
+    from thermosim.backend.artifacts import R2ArtifactStore
+
+    seen: list[int] = []
+    local_delete = h.store.delete_object
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        status = answers[min(len(seen), len(answers) - 1)]
+        seen.append(status)
+        return httpx.Response(status, text="<Error><Code>AccessDenied</Code></Error>" if status in (401, 403) else "")
+
+    r2 = R2ArtifactStore(
+        endpoint_url="https://s3.example.test", bucket="priv", access_key_id="ak", secret_access_key="sk",
+        region="ap-south-1", http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+
+    def _delete(key: str) -> None:
+        r2.delete_object(key)  # raises like production storage would
+        local_delete(key)  # storage said deleted (2xx) or already gone (404): mirror it locally
+
+    h.store.delete_object = _delete  # type: ignore[method-assign]
+    return seen
+
+
+@pytest.mark.parametrize("auth_status", [401, 403])
+def test_storage_auth_failure_is_not_offered_as_a_plain_retry(tmp_path: Path, pg_dsn: str | None, auth_status: int) -> None:
+    """IR-LOW-02: bad storage credentials keep the run pending and the quota counted, but say a retry will not help."""
+    raw, sha, nbytes, meta, snap = _sample_npz()
+    h = _Harness(tmp_path, max_storage_bytes=2 * nbytes, pg_dsn=pg_dsn)
+    try:
+        sim_id, key = _completed_job(h, "alice", raw, sha, nbytes, meta, snap)
+        seen = _storage_answering(h, [auth_status, auth_status, 204])
+        for _ in range(2):
+            r = h.client.delete(f"/api/simulations/{sim_id}", headers=h.user_headers("alice"))
+            assert r.status_code == 503
+            err = r.json()["error"]
+            assert err["code"] == "deletion_blocked_storage_access"
+            assert err["details"] == {
+                "deletion_pending": True, "retry_safe": False, "operator_action_required": True,
+                "cause": "artifact_store_auth_error",
+            }
+            assert "operator" in err["message"] and "ak" not in err["message"].split()
+        assert _history_item(h, "alice", sim_id)["deletion_pending"] is True
+        assert h.repo.get_storage_usage()["committed_bytes"] == nbytes  # never released before the object is gone
+        assert h.store.head_object_length(key) == nbytes
+        assert [e["action"] for e in h.repo.list_audit_events(target_id=sim_id)].count("deletion_requested") == 1
+        assert h.client.delete(f"/api/simulations/{sim_id}", headers=h.user_headers("bob")).status_code == 404
+
+        ok = h.client.delete(f"/api/simulations/{sim_id}", headers=h.user_headers("alice"))  # operator fixed access
+        assert ok.status_code == 200 and ok.json()["freed_bytes"] == nbytes
+        again = h.client.delete(f"/api/simulations/{sim_id}", headers=h.user_headers("alice"))
+        assert again.status_code == 200 and again.json()["already_deleted"] is True and again.json()["freed_bytes"] == 0
+        assert seen == [auth_status, auth_status, 204]
+        assert h.repo.get_storage_usage()["total_bytes"] == 0 and _deleted_audits(h, sim_id) == 1
+    finally:
+        h.close()
+
+
+def test_storage_outage_stays_retryable_and_missing_object_completes(tmp_path: Path, pg_dsn: str | None) -> None:
+    raw, sha, nbytes, meta, snap = _sample_npz()
+    h = _Harness(tmp_path, max_storage_bytes=2 * nbytes, pg_dsn=pg_dsn)
+    try:
+        sim_id, _key = _completed_job(h, "alice", raw, sha, nbytes, meta, snap)
+        seen = _storage_answering(h, [503, 404])  # outage, then the object turns out to be already gone
+        r = h.client.delete(f"/api/simulations/{sim_id}", headers=h.user_headers("alice"))
+        assert r.status_code == 502
+        assert r.json()["error"]["code"] == "deletion_retry_required"
+        assert r.json()["error"]["details"]["retry_safe"] is True
+        assert h.repo.get_storage_usage()["committed_bytes"] == nbytes
+
+        ok = h.client.delete(f"/api/simulations/{sim_id}", headers=h.user_headers("alice"))
+        assert ok.status_code == 200 and ok.json()["freed_bytes"] == nbytes
+        assert seen == [503, 404]
+        assert h.repo.get_storage_usage()["total_bytes"] == 0 and _deleted_audits(h, sim_id) == 1
+    finally:
+        h.close()

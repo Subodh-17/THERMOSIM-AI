@@ -30,6 +30,7 @@ VIEWPORTS = {
     "desktop": ({"width": 1440, "height": 900}, False, "dark"),
     "desktop_light": ({"width": 1440, "height": 900}, False, "light"),
     "laptop": ({"width": 1280, "height": 800}, False, "dark"),
+    "laptop_1024": ({"width": 1024, "height": 768}, False, "dark"),  # nav overflow edge (B-01); auth states: tests/test_nav_overflow_e2e.py
     "tablet": ({"width": 768, "height": 1024}, True, "dark"),
     "mobile": ({"width": 390, "height": 844}, True, "dark"),
     "mobile_light": ({"width": 390, "height": 844}, True, "light"),

@@ -331,3 +331,46 @@ def test_worker_retries_failed_upload_with_a_fresh_presigned_url(tmp_path: Path)
             runner.close()
 
     assert len(urls) == 2 and len(requested) == 2
+
+
+def test_worker_fails_the_job_when_storage_permanently_rejects_the_upload(tmp_path: Path) -> None:
+    """IR-MED-01: a permanent storage rejection fails the job once (no retry) instead of leaving it uploading."""
+    from thermosim.worker.client import WorkerAPIError
+
+    h = make_hybrid_harness(tmp_path)
+    wid, priv = enroll_active_worker(h["repo"])
+    tok = h["oidc"].mint("bad-creds", role="runner")
+    urls: list[str] = []
+
+    def _rejected(put_url: str, headers: dict[str, str], payload: bytes) -> None:
+        urls.append(put_url)
+        raise WorkerAPIError(502, "artifact_upload_rejected", "Object storage rejected the upload (403).")
+
+    with TestClient(h["app"]) as tc:
+        wclient = WorkerAPIClient(
+            base_url="http://testserver", worker_id=wid, private_key=priv, client=tc,  # type: ignore[arg-type]
+            upload_put_fn=_rejected, now_fn=h["clock"].now_ts,
+        )
+        runner = WorkerRunner(
+            config=WorkerConfig(
+                worker_id=wid, cloud_api_url="http://testserver", outputs_dir=h["outputs_dir"],
+                heartbeat_interval_s=0.15, poll_interval_s=0.1,
+            ),
+            client=wclient,
+        )
+        try:
+            assert runner.send_heartbeat()["checkpoints_valid"] is True
+            r = tc.post(
+                "/api/simulations/run",
+                json={"case_id": "Case-0", "execution_mode": "reference", "nx": 21, "nt": 21},
+                headers={"Authorization": f"Bearer {tok}"},
+            )
+            assert r.status_code == 202, r.text
+            sim_id = r.json()["simulation_id"]
+            assert runner.run_once() is True
+            st = tc.get(f"/api/simulations/{sim_id}/status", headers={"Authorization": f"Bearer {tok}"}).json()
+            assert st["status"] == "failed", st
+        finally:
+            runner.close()
+
+    assert len(urls) == 1

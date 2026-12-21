@@ -143,14 +143,16 @@ export function Navbar({
           className="relative order-last -mx-4 flex w-[calc(100%+2rem)] min-w-0 items-center overflow-hidden border-t sm:-mx-6 sm:w-[calc(100%+3rem)] lg:order-none lg:mx-0 lg:w-auto lg:flex-1 lg:border-t-0"
           style={{ borderColor: "var(--border-subtle)" }}
         >
-          {/* Arrows render only while the tabs overflow; kept on desktop too, where Sign-in can squeeze the nav (1024–1070 px). */}
+          {/* Arrows render only while the tabs overflow (also on desktop, where Sign-in can squeeze the nav at 1024–1070 px).
+              They overlay the nav's edges instead of taking flex space, so showing one never narrows the nav and
+              cannot itself keep the overflow alive (IR-LOW-04 hysteresis). */}
           {canScrollLeft && (
             <button
               type="button"
               data-testid="nav-scroll-left"
               aria-label="Scroll navigation tabs left"
               onClick={() => scrollTabsBy(-160)}
-              className="z-10 flex h-11 w-11 shrink-0 items-center justify-center border-r transition-colors lg:h-14"
+              className="absolute inset-y-0 left-0 z-10 flex w-11 items-center justify-center border-r transition-colors"
               style={{
                 backgroundColor: "var(--bg-header)",
                 borderColor: "var(--border-subtle)",
@@ -165,7 +167,7 @@ export function Navbar({
             aria-label="Main navigation"
             onScroll={updateScrollAffordance}
             onKeyDown={handleNavKeyDown}
-            className="scrollbar-none flex min-w-0 flex-1 items-stretch gap-1 overflow-x-auto px-3 sm:px-5 lg:px-0"
+            className="scrollbar-none flex min-w-0 flex-1 scroll-px-11 items-stretch gap-1 overflow-x-auto px-3 sm:px-5 lg:px-0"
           >
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -196,7 +198,7 @@ export function Navbar({
               data-testid="nav-scroll-right"
               aria-label="Scroll navigation tabs right"
               onClick={() => scrollTabsBy(160)}
-              className="z-10 flex h-11 w-11 shrink-0 items-center justify-center border-l transition-colors lg:h-14"
+              className="absolute inset-y-0 right-0 z-10 flex w-11 items-center justify-center border-l transition-colors"
               style={{
                 backgroundColor: "var(--bg-header)",
                 borderColor: "var(--border-subtle)",

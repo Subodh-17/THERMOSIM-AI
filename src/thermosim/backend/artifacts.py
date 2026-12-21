@@ -9,8 +9,10 @@ import hashlib
 import hmac
 import io
 import logging
+import os
 from pathlib import Path
 import re
+import stat
 import time
 from typing import Any, Protocol
 from urllib.parse import quote, urlparse
@@ -187,6 +189,17 @@ def validate_and_load_npz_bytes(
     return {"x": x, "y": y, "t": t, "T_field": T_field}
 
 
+def _is_link_or_reparse_point(path: Path) -> bool:
+    """True for a symlink, or on Windows any reparse point (junction, mount point); False if nothing is there."""
+    try:
+        st = os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except PermissionError:
+        return False  # Windows: a regular file that is delete-pending (concurrent delete), not a link
+    return stat.S_ISLNK(st.st_mode) or bool(getattr(st, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
 class LocalDirectoryArtifactStore:
     """Filesystem-backed ArtifactStore supporting local/controlled HTTP test presigned upload flows."""
 
@@ -207,7 +220,13 @@ class LocalDirectoryArtifactStore:
             parent = Path(str(parent)[4:])
         if parent != self.root_dir and self.root_dir not in parent.parents:
             raise BackendError(400, "invalid_object_key", "Object key escapes artifact root.")
-        return parent / lexical.name
+        target = parent / lexical.name
+        # The parent is resolved above, so only the last component can still point elsewhere (IR-LOW-01).
+        # shortcut: a link created between this check and the open is not caught (no O_NOFOLLOW on Windows);
+        # fine for this dev/test-only store whose keys are server-generated. Production uses R2ArtifactStore.
+        if _is_link_or_reparse_point(target):
+            raise BackendError(400, "invalid_object_key", "Object key points at a link.")
+        return target
 
     def ping(self) -> bool:
         return self.root_dir.is_dir()

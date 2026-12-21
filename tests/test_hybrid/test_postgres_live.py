@@ -103,7 +103,7 @@ def test_live_postgres_migration_repeatability_indexes_constraints_and_fks(
     with psycopg.connect(dsn, autocommit=True) as conn:
         apply_all_migrations(conn)
         rows = conn.execute("SELECT version, description FROM schema_migrations ORDER BY version").fetchall()
-        assert [int(r[0]) for r in rows] == [2, 3, 4]
+        assert [int(r[0]) for r in rows] == [2, 3, 4, 5]
 
         tables = {
             r[0]

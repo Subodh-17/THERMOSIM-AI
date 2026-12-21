@@ -26,7 +26,10 @@ def test_frontend_recorded_benchmarks_match_committed_results() -> None:
 def test_recorded_benchmarks_keep_ddp_and_domain_decomposition_apart() -> None:
     data = _exporter().build()
     ddp = [r for r in data["parallel"] if "ddp" in r["mode"]]
-    assert ddp and all("DDP" in r["notes"] for r in ddp)
+    # DDP appears only as training (sample parallelism); the rendered wording is checked in
+    # frontend/src/__tests__/recordedBenchmarks.test.tsx (IR-LOW-06).
+    assert ddp and all(r["category"] == "training" and "DDP" in r["notes"] for r in ddp)
+    assert not any("ddp" in r["mode"] for r in data["parallel"] if r["category"] != "training")
     dd = data["domain_decomposition"]
     assert dd["xpinn"]["n_subdomains"] == 2 and dd["single_domain"]["n_subdomains"] == 1
     assert dd["xpinn"]["seeds"] == dd["single_domain"]["seeds"] == 3

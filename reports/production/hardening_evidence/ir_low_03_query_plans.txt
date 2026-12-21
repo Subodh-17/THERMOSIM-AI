@@ -1,0 +1,22 @@
+## Before 004 (migrations 001-003), 50,000 audit rows, 50 deletions
+Limit (actual rows=1.00 loops=1)
+  Buffers: shared hit=14
+  ->  Seq Scan on audit_log (actual rows=1.00 loops=1)
+        Filter: ((action = 'simulation_deleted'::text) AND (target_id = 'sim-1000'::text) AND (actor_id = 'user-0'::text))
+        Rows Removed by Filter: 999
+        Buffers: shared hit=14
+Planning:
+  Buffers: shared hit=28
+
+## After 004
+Limit (actual rows=1.00 loops=1)
+  Buffers: shared hit=1 read=1
+  ->  Index Only Scan using idx_audit_log_deleted_target_actor on audit_log (actual rows=1.00 loops=1)
+        Index Cond: ((target_id = 'sim-1000'::text) AND (actor_id = 'user-0'::text))
+        Heap Fetches: 1
+        Index Searches: 1
+        Buffers: shared hit=1 read=1
+Planning:
+  Buffers: shared hit=17 read=1
+
+server_version: 18.6

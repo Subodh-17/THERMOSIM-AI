@@ -587,6 +587,17 @@ class HybridSimulationService:
             try:
                 self.artifact_store.delete_object(str(object_key))
             except BackendError as exc:
+                if exc.code == "artifact_store_auth_error":
+                    # Bad or rotated storage credentials: retrying cannot help until an operator fixes them (IR-LOW-02).
+                    log.error("deletion_blocked_storage_auth simulation_id=%s", simulation_id)
+                    raise BackendError(
+                        503,
+                        "deletion_blocked_storage_access",
+                        "The run is marked for deletion, but storage refused to remove its result because of a "
+                        "credentials or permission problem on the server. Nothing else was changed. Retrying will not "
+                        "help until the operator fixes storage access; after that, deleting again finishes the job.",
+                        details={"deletion_pending": True, "retry_safe": False, "operator_action_required": True, "cause": exc.code},
+                    ) from None
                 log.warning("deletion_pending simulation_id=%s cause=%s", simulation_id, exc.code)
                 raise BackendError(
                     exc.status_code if exc.status_code >= 500 else 502,

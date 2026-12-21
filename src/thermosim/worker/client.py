@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from typing import Any, Callable
 from urllib.parse import urlparse
 
@@ -10,6 +11,12 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 import httpx
 
 from .crypto import sign_worker_request
+
+
+# Never start a PUT on a URL this close to expiry; storage checks the signature when the request starts.
+UPLOAD_EXPIRY_MARGIN_S = 2.0
+# Idle (per-operation) timeouts, not a total deadline: a slow upload that keeps making progress is not cut off.
+DEFAULT_UPLOAD_TIMEOUT = httpx.Timeout(30.0, connect=10.0)
 
 
 class WorkerAPIError(RuntimeError):
@@ -35,6 +42,7 @@ class WorkerAPIClient:
         client: httpx.Client | None = None,
         upload_put_fn: Callable[[str, dict[str, str], bytes], None] | None = None,
         now_fn: Callable[[], float] | None = None,
+        upload_timeout: httpx.Timeout | float | None = None,
     ) -> None:
         parsed = urlparse(base_url.rstrip("/"))
         if parsed.scheme not in ("https", "http"):
@@ -48,6 +56,7 @@ class WorkerAPIClient:
         self._http = client or httpx.Client(base_url=self.base_url, timeout=float(timeout_s))
         self._upload_put_fn = upload_put_fn
         self._now_fn = now_fn
+        self._upload_timeout = DEFAULT_UPLOAD_TIMEOUT if upload_timeout is None else upload_timeout
 
     def close(self) -> None:
         if self._owns_client:
@@ -122,38 +131,49 @@ class WorkerAPIClient:
             },
         )
 
-    def upload_presigned_npz(self, put_url: str, headers: dict[str, str], npz_bytes: bytes) -> None:
+    def upload_presigned_npz(
+        self,
+        put_url: str,
+        headers: dict[str, str],
+        npz_bytes: bytes,
+        *,
+        expires_at: float | None = None,
+    ) -> None:
+        """One PUT to one presigned URL; never retries the same URL (IR-MED-01).
+
+        Raises ``artifact_upload_failed`` for transient failures (network, timeout, 408/429/5xx, or a URL that
+        has expired), which the caller retries with a *fresh* URL, and ``artifact_upload_rejected`` for permanent
+        storage rejections (bad credentials, checksum mismatch, size). Storage errors are reported as HTTP 502 so
+        they are never mistaken for the Cloud API revoking the worker (401/403).
+        ``expires_at`` is a ``time.monotonic()`` deadline for the URL.
+        """
         if self._upload_put_fn is not None:
             self._upload_put_fn(put_url, headers, npz_bytes)
             return
-        import time
-
-        last_err: Exception | None = None
-        for attempt_idx in range(3):
-            try:
-                with httpx.Client(timeout=60.0) as upload_client:
-                    resp = upload_client.put(put_url, content=npz_bytes, headers=headers)
-                    if resp.status_code < 400:
-                        return
-                    if 400 <= resp.status_code < 500:
-                        raise WorkerAPIError(
-                            resp.status_code,
-                            "artifact_upload_failed",
-                            f"Presigned PUT rejected ({resp.status_code}).",
-                        )
-                    last_err = WorkerAPIError(
-                        resp.status_code,
-                        "artifact_upload_failed",
-                        f"Presigned PUT failed ({resp.status_code}).",
-                    )
-            except WorkerAPIError:
-                raise
-            except httpx.TransportError as exc:
-                last_err = WorkerAPIError(502, "artifact_upload_failed", f"Presigned PUT transport error: {type(exc).__name__}")
-            if attempt_idx < 2:
-                time.sleep(0.25 * (attempt_idx + 1))
-        assert last_err is not None
-        raise last_err
+        if expires_at is not None and time.monotonic() >= expires_at - UPLOAD_EXPIRY_MARGIN_S:
+            raise WorkerAPIError(502, "artifact_upload_failed", "Presigned URL expired before the upload started.")
+        try:
+            with httpx.Client(timeout=self._upload_timeout) as upload_client:
+                resp = upload_client.put(put_url, content=npz_bytes, headers=headers)
+        except httpx.TimeoutException as exc:
+            raise WorkerAPIError(502, "artifact_upload_failed", f"Presigned PUT timed out: {type(exc).__name__}") from None
+        except httpx.TransportError as exc:
+            raise WorkerAPIError(502, "artifact_upload_failed", f"Presigned PUT transport error: {type(exc).__name__}") from None
+        status = resp.status_code
+        if status < 300:
+            return
+        expired = status in (400, 401, 403) and (
+            (expires_at is not None and time.monotonic() >= expires_at - UPLOAD_EXPIRY_MARGIN_S)
+            or b"expired" in resp.content[:4096].lower()
+        )
+        if expired or status in (408, 429) or status >= 500:
+            raise WorkerAPIError(502, "artifact_upload_failed", f"Presigned PUT failed ({status}{', URL expired' if expired else ''}).")
+        raise WorkerAPIError(
+            502,
+            "artifact_upload_rejected",
+            f"Object storage rejected the upload ({status}); retrying will not help. Check storage credentials, "
+            "object size and checksum.",
+        )
 
     def complete_job(
         self,

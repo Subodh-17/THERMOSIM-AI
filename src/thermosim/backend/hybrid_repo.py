@@ -1177,6 +1177,9 @@ class SQLiteHybridRepository:
                 outcome       TEXT NOT NULL,
                 details_json  TEXT
             );
+            CREATE INDEX IF NOT EXISTS idx_audit_log_deleted_target_actor
+                ON audit_log (target_id, actor_id)
+                WHERE action = 'simulation_deleted';
             """
         )
         existing_cols = {r[1] for r in self._conn.execute("PRAGMA table_info(jobs)").fetchall()}

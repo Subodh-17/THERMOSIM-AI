@@ -10,7 +10,7 @@ interface ContextStripProps {
   pollingState: PollingStatusState;
   /** False when the run completed but its results are not loaded (Results tab disabled); default: loaded. */
   resultsLoaded?: boolean;
-  /** Hybrid mode only: fleet status of the outbound GPU worker ("online" | "stale" | "offline"). */
+  /** Hybrid mode only: fleet status of the outbound GPU worker ("online" | "stale" | "offline"), or "unknown" when the API stopped answering. */
   workerStatus?: string;
 }
 
@@ -49,7 +49,9 @@ export function ContextStrip({
       ? null
       : workerStatus === "stale"
         ? "GPU worker heartbeat delayed"
-        : jobWaiting
+        : workerStatus === "unknown"
+          ? "GPU worker status unknown · the API has not answered recent checks"
+          : jobWaiting
           ? "GPU worker offline · this run continues when it reconnects"
           : "GPU worker offline · new runs unavailable";
   const unconfirmed =

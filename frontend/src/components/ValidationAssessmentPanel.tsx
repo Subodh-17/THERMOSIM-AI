@@ -56,7 +56,7 @@ export function ValidationAssessmentPanel({ assessment }: ValidationAssessmentPa
           return (
             <div
               key={title}
-              title={axis.summary}
+              title={`${axis.summary}\nEvidence scope: ${evidenceScopeLabel(axis.evidence_scope)}`}
               data-validation-tone={tone}
               className="rounded border px-2.5 py-2 text-[11px]"
               style={{
@@ -68,7 +68,8 @@ export function ValidationAssessmentPanel({ assessment }: ValidationAssessmentPa
             >
               <div className="flex items-center justify-between gap-1 text-[11px]" style={{ color: "var(--text-secondary)" }}>
                 <span className="font-medium">{title}</span>
-                <span title={`Evidence scope: ${axis.evidence_scope}`}>{evidenceScopeLabel(axis.evidence_scope)}</span>
+                {/* Scope stays one click (or hover) away so the field itself is above the fold. */}
+                {expanded && <span title={`Evidence scope: ${axis.evidence_scope}`}>{evidenceScopeLabel(axis.evidence_scope)}</span>}
               </div>
               <div className="mt-0.5 text-xs font-semibold leading-snug" style={{ color: toneColor }}>
                 {axis.label}

@@ -1,0 +1,136 @@
+{
+  "frontend_dir": "working tree (frontend/)",
+  "console_errors": [],
+  "desktop": {
+    "1_overview": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    },
+    "2_workspace_case2b": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    },
+    "3_results_heatmap": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    },
+    "4_compare": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    },
+    "5_benchmarks": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    }
+  },
+  "desktop_light": {
+    "1_overview": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    },
+    "2_workspace_case2b": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    },
+    "3_results_heatmap": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    },
+    "4_compare": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    },
+    "5_benchmarks": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    }
+  },
+  "laptop": {
+    "1_overview": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    },
+    "2_workspace_case2b": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    },
+    "3_results_heatmap": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    },
+    "4_compare": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    },
+    "5_benchmarks": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    }
+  },
+  "tablet": {
+    "1_overview": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    },
+    "2_workspace_case2b": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    },
+    "3_results_heatmap": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    },
+    "4_compare": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    },
+    "5_benchmarks": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    }
+  },
+  "mobile": {
+    "1_overview": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    },
+    "2_workspace_case2b": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    },
+    "3_results_heatmap": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    },
+    "4_compare": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    },
+    "5_benchmarks": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    }
+  },
+  "mobile_light": {
+    "1_overview": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    },
+    "2_workspace_case2b": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    },
+    "3_results_heatmap": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    },
+    "4_compare": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    },
+    "5_benchmarks": {
+      "horizontal_overflow_px": 0,
+      "axe_violations": []
+    }
+  }
+}

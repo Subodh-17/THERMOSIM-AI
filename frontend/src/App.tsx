@@ -37,6 +37,11 @@ import { applyTheme, readInitialTheme } from "./utils/theme";
 // Bounded exponential backoff: 250ms..4s cap across 11 retries (~31.75s total), spanning >=20s backend restarts.
 const POLL_BACKOFF_SCHEDULE_MS = [250, 500, 1000, 2000, 4000, 4000, 4000, 4000, 4000, 4000, 4000];
 const HEALTH_RECOVERY_INTERVAL_MS = 2500;
+// Local runs finish in well under a second; hybrid jobs wait on the GPU worker, so poll the free-tier API gently.
+const LOCAL_POLL_INTERVAL_MS = 180;
+const HYBRID_POLL_INTERVAL_MS = 1000;
+const HYBRID_HEALTH_EVERY_N_POLLS = 5;
+const HYBRID_IDLE_HEALTH_INTERVAL_MS = 30_000;
 const HISTORY_PAGE_SIZE = 25;
 const ALLOWED_TABS: readonly ActiveTab[] = ["overview", "workspace", "results", "benchmarks"];
 
@@ -167,6 +172,7 @@ export default function App() {
   const recoveryTimerRef = useRef<number | null>(null);
   const pollGenRef = useRef<number>(0);
   const activePollIdRef = useRef<string | null>(null);
+  const isHybridRef = useRef(false);
   const pollAbortRef = useRef<AbortController | null>(null);
   const pollingStateRef = useRef<PollingStatusState>({ phase: "idle" });
   pollingStateRef.current = pollingState;
@@ -199,6 +205,23 @@ export default function App() {
   useEffect(() => {
     writeStoredActiveTab(activeTab);
   }, [activeTab]);
+
+  useEffect(() => {
+    isHybridRef.current = systemInfo?.deployment_mode === "hybrid_api";
+  }, [systemInfo]);
+
+  // Hybrid only: the GPU worker can come and go while no job is polling, so keep its status in the strip current.
+  const hybridHealth = health?.deployment_mode === "hybrid_api";
+  useEffect(() => {
+    if (!hybridHealth) return;
+    const id = window.setInterval(() => {
+      void apiClient
+        .getHealth()
+        .then(setHealth)
+        .catch(() => undefined);
+    }, HYBRID_IDLE_HEALTH_INTERVAL_MS);
+    return () => window.clearInterval(id);
+  }, [hybridHealth]);
 
   const toggleTheme = () => {
     setTheme((prev) => (prev === "dark" ? "light" : "dark"));
@@ -588,6 +611,7 @@ export default function App() {
       const myGen = pollGenRef.current;
       activePollIdRef.current = simId;
       let consecutiveFailures = 0;
+      let pollCount = 0;
       const maxTransientFailures = POLL_BACKOFF_SCHEDULE_MS.length;
 
       const isTransientPollError = (err: unknown): boolean =>
@@ -660,8 +684,18 @@ export default function App() {
             return;
           }
           setPollingState({ phase: "polling", simulationId: simId });
+          pollCount += 1;
+          // Keep worker_status current while a hybrid job waits, so a worker dropping out is shown, not silent.
+          if (isHybridRef.current && pollCount % HYBRID_HEALTH_EVERY_N_POLLS === 0) {
+            void apiClient
+              .getHealth()
+              .then((h) => {
+                if (pollGenRef.current === myGen) setHealth(h);
+              })
+              .catch(() => undefined);
+          }
           if (pollGenRef.current === myGen && activePollIdRef.current === simId) {
-            pollTimerRef.current = window.setTimeout(tick, 180);
+            pollTimerRef.current = window.setTimeout(tick, isHybridRef.current ? HYBRID_POLL_INTERVAL_MS : LOCAL_POLL_INTERVAL_MS);
           }
         } catch (err) {
           if (err instanceof ApiClientError && err.code === "request_aborted") {
@@ -976,6 +1010,7 @@ export default function App() {
         activeJobMode={activeRun?.execution_mode ?? null}
         pollingState={pollingState}
         resultsLoaded={results !== null}
+        workerStatus={health?.deployment_mode === "hybrid_api" ? health.worker_status : undefined}
       />
 
       <main className="mx-auto max-w-[1480px] px-4 py-6 sm:px-6">

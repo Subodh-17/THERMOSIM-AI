@@ -73,7 +73,9 @@ export function DomainSchematic({
   const icSummary = manifestIc
     ? manifestIc.is_uniform
       ? `Uniform ${fmtBound(manifestIc.min)} ${units.temperature}`
-      : `${manifestIc.description} [${fmtBound(manifestIc.min)}..${fmtBound(manifestIc.max)} ${units.temperature}]`
+      : manifestIc.description.includes(" in [")
+        ? manifestIc.description
+        : `${manifestIc.description} [${fmtBound(manifestIc.min)}..${fmtBound(manifestIc.max)} ${units.temperature}]`
     : icKind === "uniform"
       ? `Uniform T₀ = ${t0} ${units.temperature}`
       : icKind === "gaussian_hotspot"

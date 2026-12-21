@@ -375,7 +375,7 @@ describe("Package E F-UX-01: Mobile Navbar & BenchmarkLab -> ContextStrip Sync",
     fireEvent.click(screen.getByRole("button", { name: /^Overview$/i }));
     expect(screen.getByLabelText(/Inspect bench_seq_001/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Inspect bench_thr_002/i)).toBeInTheDocument();
-  });
+  }, 15000); // full App + BenchmarkLab render incl. recorded-evidence tables; jsdom role queries scale with DOM size
 
   it("reflects BenchmarkLab cancellation immediately in ContextStrip when Stop is clicked", async () => {
     vi.spyOn(apiClient, "getHealth").mockResolvedValue(makeHealth());

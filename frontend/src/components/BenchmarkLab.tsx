@@ -17,6 +17,7 @@ import { executionModeLabel, formatIntEn, formatScientific } from "../utils/form
 import { getPlotlyPalette } from "../utils/theme";
 import { PanelErrorBoundary } from "./PanelErrorBoundary";
 import { PlotlyChart } from "./PlotlyChart";
+import { RecordedBenchmarks } from "./RecordedBenchmarks";
 
 export interface BenchmarkJobContext {
   caseId: string;
@@ -333,7 +334,7 @@ export function BenchmarkLab({
             <div className="flex items-center gap-2">
               <Gauge className="h-4 w-4" style={{ color: "var(--accent-fg)" }} aria-hidden="true" />
               <h1 id="bench-heading" className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>
-                Sequential vs Parallel Inference Benchmarks
+                Live Inference Benchmark (this session)
               </h1>
             </div>
             <p className="mt-1 max-w-3xl text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
@@ -627,6 +628,8 @@ export function BenchmarkLab({
           </div>
         </div>
       )}
+
+      <RecordedBenchmarks />
 
       {sessionParallelRuns.length > 0 && (
         <section className="rounded-lg border p-4" style={cardStyle}>

@@ -10,6 +10,8 @@ interface ContextStripProps {
   pollingState: PollingStatusState;
   /** False when the run completed but its results are not loaded (Results tab disabled); default: loaded. */
   resultsLoaded?: boolean;
+  /** Hybrid mode only: fleet status of the outbound GPU worker ("online" | "stale" | "offline"). */
+  workerStatus?: string;
 }
 
 // Compact labels: the full validation label stays in the results header (single source of truth on screen).
@@ -39,7 +41,17 @@ export function ContextStrip({
   activeJobMode,
   pollingState,
   resultsLoaded = true,
+  workerStatus,
 }: ContextStripProps) {
+  const jobWaiting = activeJob !== null && (activeJob.status === "queued" || activeJob.status === "running");
+  const workerNote =
+    workerStatus === undefined || workerStatus === "online"
+      ? null
+      : workerStatus === "stale"
+        ? "GPU worker heartbeat delayed"
+        : jobWaiting
+          ? "GPU worker offline · this run continues when it reconnects"
+          : "GPU worker offline · new runs unavailable";
   const unconfirmed =
     activeJob !== null &&
     (pollingState.phase === "reconnecting" || pollingState.phase === "unavailable") &&
@@ -107,6 +119,11 @@ export function ContextStrip({
           </>
         ) : (
           <span style={{ color: "var(--text-muted)" }}>No active run</span>
+        )}
+        {workerNote && (
+          <span role="status" data-testid="context-strip-worker-note" className="font-medium" style={{ color: "var(--warn-fg)" }}>
+            {workerNote}
+          </span>
         )}
       </div>
     </section>

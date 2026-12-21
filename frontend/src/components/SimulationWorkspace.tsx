@@ -154,21 +154,28 @@ export function SimulationWorkspace({
     setLyStr(m.geometry.Ly !== null ? String(m.geometry.Ly) : "0.3");
 
     const icDesc = m.initial_temperature.description.toLowerCase();
+    // min/max are sampled on a grid (a Gaussian tail never reaches its baseline exactly), so round at
+    // 1e-4 of the range, like the backend's .4g summary: Case-2B reads 300 K + 100 K, not 300.00037 + 99.99963.
+    const icRange = m.initial_temperature.max - m.initial_temperature.min;
+    const icStep = icRange > 0 ? 10 ** (Math.round(Math.log10(icRange)) - 4) : 1;
+    const snapIc = (v: number): number => Number((Math.round(v / icStep) * icStep).toPrecision(12));
+    const icMin = snapIc(m.initial_temperature.min);
+    const icAmp = snapIc(icRange);
     if (m.initial_temperature.is_uniform) {
       setIcKind("uniform");
       setT0Str(String(m.initial_temperature.min));
       setAmpStr("0");
     } else if (icDesc.includes("gaussian")) {
       setIcKind("gaussian_hotspot");
-      setT0Str(String(m.initial_temperature.min));
-      setAmpStr(String(m.initial_temperature.max - m.initial_temperature.min));
+      setT0Str(String(icMin));
+      setAmpStr(String(icAmp));
       setCxStr(String(m.geometry.Lx / 2));
       setCyStr(String((m.geometry.Ly ?? 0.3) / 2));
       setSigmaStr("0.05");
     } else {
       setIcKind("sine");
-      setT0Str(String(m.initial_temperature.min));
-      setAmpStr(String(m.initial_temperature.max - m.initial_temperature.min));
+      setT0Str(String(icMin));
+      setAmpStr(String(icAmp));
     }
 
     const nextBcs: Record<string, BcDraft> = {};

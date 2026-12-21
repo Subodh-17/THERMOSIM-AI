@@ -36,6 +36,9 @@ def test_csp_hash_matches_inline_theme_script_and_policy_is_strict() -> None:
     csp_lines = [ln.strip() for ln in headers.splitlines() if ln.strip().startswith("Content-Security-Policy:")]
     assert len(csp_lines) == 1
     _assert_strict_csp(csp_lines[0].split(":", 1)[1].strip(), expected, "frontend/public/_headers")
+    vercel = json.loads((FRONTEND / "vercel.json").read_text(encoding="utf-8"))
+    vercel_csp = next(h["value"] for e in vercel["headers"] for h in e["headers"] if h["key"] == "Content-Security-Policy")
+    assert csp_lines[0].split(":", 1)[1].strip() == vercel_csp, "frontend/public/_headers must mirror the vercel.json CSP"
 
 
 def test_vercel_headers_match_policy_and_cache_rules() -> None:
@@ -54,6 +57,12 @@ def test_vercel_headers_match_policy_and_cache_rules() -> None:
     assert root["Referrer-Policy"] == "strict-origin-when-cross-origin"
     assert root["Permissions-Policy"] == "camera=(), microphone=(), geolocation=()"
     _assert_strict_csp(root["Content-Security-Policy"], expected, "frontend/vercel.json")
+    # R2-08: production may only connect to itself, the Render API and Supabase Auth (PKCE token/logout).
+    assert _parse_csp(root["Content-Security-Policy"])["connect-src"] == [
+        "'self'",
+        "https://thermosim-cloud-api-4dkc.onrender.com",
+        "https://lydjkfrldbqlfccjbjck.supabase.co",
+    ]
 
     assert by_source["/assets/(.*)"]["Cache-Control"] == "public, max-age=31536000, immutable"
     assert by_source["/index.html"]["Cache-Control"] == "no-cache"

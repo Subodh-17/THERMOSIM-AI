@@ -166,8 +166,9 @@ export function ComparisonPanel({
       ],
       sharedLayout: (title: string) => ({
         title: { text: title, font: { size: 12 } },
-        xaxis: { title: { text: `x [${spaceU}]` } },
-        yaxis: { title: { text: `y [${spaceU}]` }, scaleanchor: "x", scaleratio: 1 },
+        // constrain:"domain" keeps the 1:1 aspect by shrinking the plot box, not by padding the axis past the plate.
+        xaxis: { title: { text: `x [${spaceU}]` }, constrain: "domain" },
+        yaxis: { title: { text: `y [${spaceU}]` }, scaleanchor: "x", scaleratio: 1, constrain: "domain" },
         margin: { t: 40, r: 16, b: 52, l: 56 },
       }),
     };

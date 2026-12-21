@@ -79,4 +79,18 @@ describe("ContextStrip results note (TASK 020 R1-UI-8)", () => {
     );
     expect(screen.queryByTestId("context-strip-results-note")).toBeNull();
   });
+
+  it("explains a hybrid GPU worker that is offline or stale, and stays quiet when online or local", () => {
+    const base = { selectedCaseId: "Case-2B", activeJobCaseId: null, activeJobMode: null } as const;
+    const { rerender } = render(<ContextStrip {...base} activeJob={{ ...job, status: "queued", stage: "queued" }} pollingState={{ phase: "polling", simulationId: "sim_abc123" }} workerStatus="offline" />);
+    expect(screen.getByTestId("context-strip-worker-note")).toHaveTextContent("GPU worker offline · this run continues when it reconnects");
+    rerender(<ContextStrip {...base} activeJob={null} pollingState={{ phase: "idle" }} workerStatus="offline" />);
+    expect(screen.getByTestId("context-strip-worker-note")).toHaveTextContent("new runs unavailable");
+    rerender(<ContextStrip {...base} activeJob={null} pollingState={{ phase: "idle" }} workerStatus="stale" />);
+    expect(screen.getByTestId("context-strip-worker-note")).toHaveTextContent("heartbeat delayed");
+    rerender(<ContextStrip {...base} activeJob={null} pollingState={{ phase: "idle" }} workerStatus="online" />);
+    expect(screen.queryByTestId("context-strip-worker-note")).toBeNull();
+    rerender(<ContextStrip {...base} activeJob={null} pollingState={{ phase: "idle" }} />);
+    expect(screen.queryByTestId("context-strip-worker-note")).toBeNull();
+  });
 });

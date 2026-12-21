@@ -1,7 +1,7 @@
 # PINN Training & Formulation Specification — THERMOSIM AI (Rev 2)
 
 **Status:** Phase 2 Specification (Remediated after EGM & Claude Pro Audits)  
-**Authority:** [WCE_Hackathon_2027_PS3.pdf](../../WCE_Hackathon_2027_PS3.pdf)
+**Authority:** original requirements document (kept locally, not distributed)
 
 > **Symbol Discipline:** $\theta$ denotes dimensionless temperature ONLY. Trainable neural network parameters are denoted $\mathbf{w}$ (never $\theta$). Subdomain fields are denoted $\theta^{(1)}, \theta^{(2)}$ (never $\theta_b$).
 

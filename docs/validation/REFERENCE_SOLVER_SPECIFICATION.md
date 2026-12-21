@@ -1,7 +1,7 @@
 # Reference Solver & Validation Methodology Specification — THERMOSIM AI (Rev 2)
 
 **Status:** Phase 2 Specification (Remediated after EGM & Claude Pro Audits)  
-**Authority:** [WCE_Hackathon_2027_PS3.pdf](../../WCE_Hackathon_2027_PS3.pdf) (Sections 3.3, 3.4, 3.5)
+**Authority:** original requirements document (kept locally, not distributed) (Sections 3.3, 3.4, 3.5)
 
 > **Scope Clarification [Verified Fact]:** Under PDF Sections 3.3–3.4, user-facing *Comparison plots* are **GOOD-TO-HAVE (Optional)**, whereas **MUST-HAVE** benchmarking requires proving accuracy parity across sequential/parallel runs and Section 3.5 requires consistent validation against analytical or numerical references. In our Minimum Viable Architecture (MVA), **closed-form analytical solutions** (`Case-0`, `Case-1A`, `Case-1B`, `Case-1C`, `Case-2A`) serve as zero-discretization-error primary validation, paired with verified `float64` **1D Crank-Nicolson** and **2D Sparse Crank-Nicolson (`splu`)** solvers for mixed-BC cases (`Case-2B`) and interactive presets.
 

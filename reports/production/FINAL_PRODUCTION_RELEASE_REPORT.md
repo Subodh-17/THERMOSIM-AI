@@ -1,7 +1,7 @@
 # Final Production Release Report — THERMOSIM AI
 
 - **Date:** 2026-12-21
-- **Status:** **Deployed and verified in production on 2026-12-21.** Pushed `f6bda94..b4c723a` and then `df0476c..744b94e`, each time with the user's explicit approval ("Push and verify"). CI, Render and Vercel are green on `2becd42`; see §6, §8 and §9.
+- **Status:** **Deployed and verified in production on 2026-12-21.** Pushed `f6bda94..b4c723a` and then `df0476c..744b94e`, each time with the user's explicit approval ("Push and verify"). CI, Render and Vercel are green on `4ec02af`; see §6, §8, §9 and §10.
 
 ## 1. Work completed
 
@@ -140,10 +140,24 @@ The brief expected local `744b94e` ahead of `origin/master` `df0476c`. That push
 
 **Browser finding B-01 (LOW, pre-existing, not fixed here).** From 1024 px up to roughly 1070 px wide, signed out, the header nav is 45 px wider than its slot. The last tab, *Benchmarks*, is about 40 % hidden behind the Sign-in/theme controls, and the nav's scroll arrows are hidden from the `lg` breakpoint (1024 px) up. The tab still works by keyboard (focus scrolls it into view), by trackpad scroll and from the Overview's *Performance Benchmarks* button. At 1280 px and at mobile/tablet widths the nav fits or shows arrows. `Navbar.tsx` was last changed in `923d2af` (before this campaign). Suggested fix: keep the arrows (or move the nav to its own row) until the `xl` breakpoint.
 
-**B-01 update:** fixed locally in the commit after `2d68bb2` (not yet pushed or deployed). The nav scroll arrows are no longer hidden from `lg` up. They still render only while the tabs overflow, so nothing changes where the nav fits. Checked in a real browser (dev server, 1024 px, with a Sign-in-sized element added to the header): the right arrow appears, two clicks or keyboard focus bring *Benchmarks* fully into view, page overflow stays 0. At 1280 px there are no arrows; on mobile the arrows are unchanged (44 px). Vitest 78/78, tsc clean, build OK, `test_task013_mobile_ux_e2e.py` passed. Minor known behaviour, also present on mobile: once an arrow shows, its own 44 px can keep the nav scrollable until the window widens or the page reloads.
+**B-01 update:** fixed in `4ec02af`, pushed and deployed (see below). The nav scroll arrows are no longer hidden from `lg` up. They still render only while the tabs overflow, so nothing changes where the nav fits. Checked in a real browser (dev server, 1024 px, with a Sign-in-sized element added to the header): the right arrow appears, two clicks or keyboard focus bring *Benchmarks* fully into view, page overflow stays 0. At 1280 px there are no arrows; on mobile the arrows are unchanged (44 px). Vitest 78/78, tsc clean, build OK, `test_task013_mobile_ux_e2e.py` passed. Minor known behaviour, also present on mobile: once an arrow shows, its own 44 px can keep the nav scrollable until the window widens or the page reloads.
 
 **Observation:** for under a second after each page load the header reads *Backend Offline* and the compute card *Unavailable*, until the first `/api/health` response arrives. Pre-existing loading-state wording, not a stale status.
 
 **Not exercised in production:** a signed-in GPU job, an artifact upload, and a real failed-then-retried deletion (these would create or delete production data).
 
 **Final production verdict: PASS.** `2becd42` is live on Render and Vercel, CI is green, and security, browser and worker checks pass. Open items: B-01 and the limitations in §5.
+
+## 10. B-01 nav fix: push and production verification (2026-12-21)
+
+| Check | Result |
+|---|---|
+| Push | `2d68bb2..4ec02af`, normal push, no force |
+| CI | Run `50804376843`: `frontend-build-and-test` success, `cloud-api-torch-free` success |
+| Vercel | Production alias `thermosim-ai.vercel.app` → `dpl_GpnDzdcWFBKqWsLNLKtHiQu8H4RM` (commit `4ec02af`, READY); serves `index-DOdhATfQ.js` |
+| Render | `dep-dcki0uss728c73cvgtng`, commit `4ec02af`, live (frontend-only change; API redeployed by auto-deploy) |
+| Live fix at 1024 px, signed out (real Sign-in button) | Nav overflow 91 px → right arrow shown; 2 clicks bring *Benchmarks* fully into view; clicking it opens the page with Recorded Benchmark Evidence; page overflow 0; 0 CSP violations; only failed request is the expected signed-out 401 |
+| Live at 1280 px, signed out | No arrows, nothing hidden, page overflow 0 |
+| Health | `/api/health/ready` ready, database and artifact store `ok`, worker `online`, CUDA true, 0 active / 0 queued; CSP `connect-src` unchanged |
+| Worker | Same process since 17:50 local. One `worker_poll_rejected status=502` at each Render instance swap (12:26:10, 12:37:53, 12:51:00 UTC, matching each deploy's finish time), each recovered on the next poll; no secrets in the log |
+| Cost | $0/month; nothing created or upgraded |

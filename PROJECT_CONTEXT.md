@@ -3,6 +3,7 @@
 **Project:** WCE Hackathon 2027 — Problem Statement 3 (*AI-Based Prediction of Heat Transfer and Temperature Distribution*)  
 **Application Name:** THERMOSIM AI  
 **Workspace:** `<repo>/`  
+**Live Cloud Demo (`$0/mo`):** Frontend `https://thermosim-ai.vercel.app` · Backend `https://thermosim-cloud-api-4dkc.onrender.com` *(outbound RTX 5070 worker enrollment pending — H5.3)*  
 **Source of Truth:** [WCE_Hackathon_2027_PS3.pdf](WCE_Hackathon_2027_PS3.pdf)
 
 ---

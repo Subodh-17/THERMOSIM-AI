@@ -17,11 +17,12 @@ Updated for Phase B (`frontend/vercel.json`, `THERMOSIM_R2_REGION`, Render `PORT
 | `THERMOSIM_OIDC_AUDIENCE` | Render Dashboard | Yes | No | `authenticated` | Must match JWT `aud` claim |
 | `THERMOSIM_OIDC_JWKS_URL` | Render Dashboard | Yes | No | `https://lydjkfrldbqlfccjbjck.supabase.co/auth/v1/.well-known/jwks.json` | Verified live: publishes `ES256` EC P-256 key (`kid: 2d97d27a-a1ad-4270-8f17-281bfb9d1b0b`) |
 | `THERMOSIM_OIDC_DEFAULT_ROLE` | Render Blueprint | No | No | `viewer` | Grant `runner`/`admin` per user via Supabase `app_metadata.thermosim_role` |
-| `THERMOSIM_R2_ENDPOINT_URL` | Render Dashboard | Yes | No | `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` | HTTPS required for non-loopback endpoints |
-| `THERMOSIM_R2_BUCKET` | Render Dashboard | Yes | No | `thermosim-artifacts-private` | Private bucket, zero public access |
-| `THERMOSIM_R2_REGION` | Render Blueprint | No | No | `auto` | **New in Phase B.** Default `"auto"` for Cloudflare R2; override (`^[A-Za-z0-9-]+$`) for regional S3-compatible stores |
-| `THERMOSIM_R2_ACCESS_KEY_ID` | Render Secret Env | Yes | **Yes** | Scoped object/bucket R/W/D/HEAD key | Least-privilege API token |
-| `THERMOSIM_R2_SECRET_ACCESS_KEY` | Render Secret Env | Yes | **Yes** | Scoped object/bucket secret key | Never expose outside Render |
+| `THERMOSIM_R2_ENDPOINT_URL` | Render Dashboard | Yes | No | `https://lydjkfrldbqlfccjbjck.storage.supabase.co/storage/v1/s3` | Supabase S3-compatible endpoint (HTTPS required; legacy `R2_*` var name) |
+| `THERMOSIM_R2_BUCKET` | Render Dashboard | Yes | No | `thermosim-artifacts-private` | Private bucket, zero public access (`32 MiB` file cap) |
+| `THERMOSIM_R2_REGION` | Render Blueprint | No | No | `ap-south-1` | Set to `ap-south-1` for Supabase Storage S3 (Cloudflare R2 not activated) |
+| `THERMOSIM_R2_ACCESS_KEY_ID` | Render Secret Env | Yes | **Yes** | Rotated `thermosim-ai-backend` access key | Enter directly in Render from `infra/.env.cloud.local` |
+| `THERMOSIM_R2_SECRET_ACCESS_KEY` | Render Secret Env | Yes | **Yes** | Rotated `thermosim-ai-backend` secret key | Never expose outside Render |
+| `THERMOSIM_MAX_STORAGE_BYTES` | Render Blueprint | No | No | `891289600` (`850 MiB`) | Application soft cap (HTTP `507 storage_quota_exceeded`) |
 | `THERMOSIM_MAX_CONCURRENT_COMPARES` | Render Blueprint | No | No | `1` | Keeps peak RAM within Render Free `512 MB` limit |
 | `THERMOSIM_RATE_LIMIT_PER_MIN` | Render Blueprint | No | No | `60` | Per-user sliding-window limit (in-memory per replica) |
 | `THERMOSIM_MAX_QUEUED_JOBS` | Render Optional | No | No | `16` | Global active/queued cap |

@@ -37,6 +37,9 @@ Severity reflects impact at the expected load: one judging panel, a few users, a
 | R2-08 | LOW | CSP | Vercel `connect-src 'self' https:` allowed fetches to any HTTPS origin. | `connect-src 'self' https://thermosim-cloud-api-4dkc.onrender.com https://lydjkfrldbqlfccjbjck.supabase.co`. These are the only two origins in the live bundle (checked in `/assets/index-CBI3VHXo.js`). | `test_vercel_headers_match_policy_and_cache_rules` |
 | F-12 | LOW | Auth | Found in self-review of my own L2 fix: re-registering a **revoked** worker with a new key would have turned it back to `pending`, erasing the revocation. | `CASE WHEN status='revoked' THEN 'revoked' …` (PG + SQLite). | `test_l2_r210_…` (revocation sticks) |
 | F-13 | — | Test infra | The Vitest App+BenchmarkLab sync test hit its 5 s default timeout after the larger benchmark page landed: jsdom role queries scale with DOM size. | Per-test timeout raised to 15 s, with a comment giving the reason. No assertion changed. | Vitest 74/74 |
+| L3 | LOW | Storage / UX | A failed object DELETE left the run marked `deletion_requested_at`: history showed only "unavailable", the 502 carried a raw storage code, and nothing said a retry was safe. | `502 deletion_retry_required` with `details={deletion_pending, retry_safe, cause}`; history `deletion_pending`; UI **Retry delete** with two-step confirm (`db30f39`). Retry reuses the idempotent owner-scoped DELETE; no reaper, endpoint or migration. | `test_l3_deletion_recovery.py` (3 tests × SQLite/PostgreSQL), `quotaAndDelete.test.tsx` |
+| F-14 | LOW | Test store | Under concurrent retries the local artifact store resolved the file itself; on Windows a file being deleted resolves to `C:\$Extend\$Deleted\…` → false 400 `invalid_object_key`. Production S3 store unaffected. | Resolve only the parent directory (`artifacts.py`). | `test_local_store_never_resolves_the_file_itself` |
+| W-01 | — | Test gap | No App-level test of the 30 s worker-health refresh. | `workerHealthRefresh.test.tsx` (mutation-checked). | 2 Vitest tests |
 
 ### Verified correct (no change)
 
@@ -49,7 +52,6 @@ Severity reflects impact at the expected load: one judging panel, a few users, a
 
 | ID | Sev | Item | Why it remains |
 |---|---|---|---|
-| L3 | LOW | A failed S3 delete leaves the row in `deletion_in_progress` (409) until the owner retries. | A retry works. An automatic reaper retry is new background behaviour against production storage, so it is left for a separate change. |
 | R2-05 | LOW | Compare tab: error axis and energy note wording. | Cosmetic. |
 | R2-06 | LOW | The Case-1C step BC is drawn as a ramp between samples in the 1D view. | Plot sampling artefact; the data is correct. |
 | R2-07 | LOW | After a benchmark, the context strip shows the benchmark run, not the selected workspace run. | By design since TASK 011; documented. |

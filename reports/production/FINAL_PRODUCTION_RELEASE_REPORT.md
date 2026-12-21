@@ -14,7 +14,7 @@
 | E. Backend | L1 (with worker fresh-URL retry), L2, R2-10, L4 and R2-08 fixed with regression tests. Test-store Windows `resolve()` race fixed. L3 accepted. M1–M4 were already fixed in `09acfb9`. |
 | F. Testing | See §3. |
 | G. Review | Diff reviewed adversarially. Three important findings (R-01…R-03) and two security findings (R-04, R-05) were all fixed. No CRITICAL or HIGH findings open. |
-| H. Release | Four logically separated commits (§2). Push and deploy await approval. |
+| H. Release | Four logically separated commits (§2), pushed and verified (§6). Pre-push hardening in §7 is local only. |
 
 ## 2. Commits (pushed to `origin/master`)
 
@@ -49,7 +49,8 @@
 
 These are listed in `CLAUDE_FINAL_ENGINEERING_AUDIT.md` §2 under "Remaining". Main ones:
 
-- L3: a stuck `deletion_in_progress` row needs a manual retry.
+- L3 is now resolved locally in `db30f39` (§7), which is **not pushed**; production still has the older behaviour, where a retry works but is not signposted.
+- Some older pushed evidence logs contain local Windows paths that include the account name. This is a privacy nit; the name is already public as the commit author. Not rewritten, because history rewriting is forbidden.
 - XPINN/cPINN is a 1D experimental prototype only (REQ-3.3-GH-01 `PARTIAL`).
 - WCAG conformance is checked automatically only; there was no screen-reader audit.
 - Screenshots are from local mode.
@@ -78,3 +79,25 @@ This report does not claim zero bugs.
 **Not exercised in production:** a signed-in GPU job submission, artifact upload and deletion. These need the owner's OAuth session and would create production data. They are covered by the local hybrid suite (59 passed) and by the H5.7 acceptance.
 
 **Operator note:** restart the local worker daemon (`rtx5070-laptop-01`) on the new code so that a failed upload retries with a fresh presigned URL (R-01). Until then the old worker reuses its first URL, which now expires after 30 s.
+
+## 7. Final pre-push hardening (2026-12-21, local only, NOT pushed)
+
+**Local HEAD:** `db30f39` (code) plus the docs commit that adds this section. `origin/master` stays at `df0476c`.
+
+| Item | Result |
+|---|---|
+| **L3 deletion recovery** | Resolved in `db30f39`. A storage failure during DELETE returns `502 deletion_retry_required` with `details={deletion_pending: true, retry_safe: true, cause}`. History items carry `deletion_pending`, and the UI shows **Retry delete** behind the existing two-step confirm. The retry reuses the idempotent owner-scoped DELETE: cross-owner → 404, the row and quota stay counted until the object is gone, a missing object counts as success, and the audit has one `deletion_requested` and one `simulation_deleted`. No reaper, new endpoint or migration. No production data was touched. |
+| L3 regression tests | `test_l3_deletion_recovery.py`, 3 tests × {SQLite, disposable local PostgreSQL}. Success after failure, repeated failure, duplicate request (`already_deleted`), object already gone, an unrelated owner's artifact and quota untouched, 4 concurrent retries (one deletion, bytes freed once). Stable over 3 repeated runs. Vitest +2. |
+| Found while testing L3 (F-14) | Under concurrent retries the local test artifact store returned a false 400: Windows resolves a file being deleted to `C:\$Extend\$Deleted\…`. Fixed by resolving only the parent directory. The production S3 store is unaffected. |
+| App-level worker-health test | `workerHealthRefresh.test.tsx`, 2 tests. Initial online; offline note appears; back online, the note disappears (no stale status); a failed refresh shows no invented status; no duplicate timers; `clearInterval` on unmount; no 30 s timer and a single `/health` call in local mode. Mutation-checked. |
+| Full pytest | **315 passed**, 0 failed, 0 skipped (648.7 s) |
+| Hybrid suite | 61 passed |
+| Vitest / tsc / build | 78/78 · clean · OK |
+| Checkpoints | 5/5 SHA-256 match; outputs unchanged in git; CUDA available on the RTX 5070 Laptop GPU |
+| Protected evidence | Organizer PDF and `pg_rtx5070_e2e.json` unchanged |
+| Security | Secret scan clean on the pushed range and on the local changes; `npm audit --omit=dev` 0 vulnerabilities; `pip-audit` not run (not installed) |
+| Git review | 5 pushed + 1 local code commit, each one concern. No `.env*`, keys, `runs/`, `.claude/` (untracked; `launch.json` untouched) or protected files. Review patches exclude author email. |
+| Independent review package | `INDEPENDENT_REVIEW_PACKAGE.md` and `review_package/` (range patch, commit patch, SHA-256 manifest). Prepared by the implementer, for Antigravity; not itself independent. |
+| **RTX 5070 worker restart** | **Not done.** The running daemon (started 13:13 by an IDE tool) predates the 16:58 upload-retry change, so it runs old code. Stopping it needs the owner's approval, which was not given in this run. Until it is restarted, a retried upload reuses a URL that may have expired after 30 s. Restart: stop the existing `thermosim.worker run` process, then `.\.venv\Scripts\python.exe -m thermosim.worker run --worker-id rtx5070-laptop-01 --cloud-url https://thermosim-cloud-api-4dkc.onrender.com --key-file runs/worker/worker_ed25519.pem --heartbeat-s 10 --poll-s 2`. |
+
+**Verdict: NOT READY to push**, for one reason only: the worker restart has not been done or verified. Everything else in the pre-push brief passes. `db30f39` is otherwise push-ready; it has not been through CI.

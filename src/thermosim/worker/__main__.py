@@ -8,6 +8,7 @@ import json
 import logging
 import os
 from pathlib import Path
+import re
 import signal
 import sys
 
@@ -16,6 +17,57 @@ from .crypto import generate_ed25519_keypair, load_private_key_pem, save_private
 from .runner import WorkerConfig, WorkerRunner
 
 log = logging.getLogger("thermosim.worker")
+
+_SENSITIVE_QUERY_RE = re.compile(
+    r"(?i)([?&](?:X-Amz-[A-Za-z0-9-]+|access_token|refresh_token|id_token|token|sig|signature|code)=)[^&#\s\"']+"
+)
+_SENSITIVE_HEADER_RE = re.compile(
+    r"(?i)\b((?:Authorization|X-Worker-Signature|X-Worker-Nonce|x-amz-checksum-sha256)\s*[:=]\s*)([\"']?)(?:(?:Bearer|Basic)\s+)?[^\s,;\"']+\2"
+)
+_PRIVATE_KEY_RE = re.compile(
+    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----",
+    re.DOTALL,
+)
+
+
+def redact_sensitive_text(text: str) -> str:
+    """Redact private keys, presigned URL query params, and auth headers from log text."""
+    out = _PRIVATE_KEY_RE.sub("[REDACTED_PRIVATE_KEY]", text)
+    out = _SENSITIVE_QUERY_RE.sub(r"\1[REDACTED]", out)
+    out = _SENSITIVE_HEADER_RE.sub(r"\1[REDACTED]", out)
+    return out
+
+
+class _SensitiveLogFilter(logging.Filter):
+    """Defense-in-depth log filter ensuring signed URLs and credentials never hit output."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            rendered = record.getMessage()
+        except Exception:
+            return True
+        redacted = redact_sensitive_text(rendered)
+        if redacted != rendered:
+            record.msg = redacted
+            record.args = ()
+        if record.exc_text:
+            record.exc_text = redact_sensitive_text(record.exc_text)
+        return True
+
+
+def configure_worker_logging(level: int = logging.INFO) -> None:
+    """Configure worker logging while suppressing httpx/httpcore URL INFO chatter and redacting secrets."""
+    logging.basicConfig(level=level, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
+    filt = _SensitiveLogFilter()
+    root = logging.getLogger()
+    for handler in root.handlers:
+        if not any(isinstance(f, _SensitiveLogFilter) for f in handler.filters):
+            handler.addFilter(filt)
+    for noisy in ("httpx", "httpcore"):
+        noisy_logger = logging.getLogger(noisy)
+        noisy_logger.setLevel(logging.WARNING)
+        if not any(isinstance(f, _SensitiveLogFilter) for f in noisy_logger.filters):
+            noisy_logger.addFilter(filt)
 
 
 def _default_outputs_dir() -> Path:
@@ -41,7 +93,7 @@ def _cmd_keygen(args: argparse.Namespace) -> int:
 
 
 def _cmd_run(args: argparse.Namespace) -> int:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
+    configure_worker_logging(logging.INFO)
     worker_id = (args.worker_id or os.environ.get("THERMOSIM_WORKER_ID") or "").strip()
     cloud_url = (args.cloud_url or os.environ.get("THERMOSIM_CLOUD_API_URL") or "").strip()
     key_file = (args.key_file or os.environ.get("THERMOSIM_WORKER_PRIVATE_KEY_FILE") or "").strip()

@@ -529,3 +529,34 @@ def test_quota_and_deletion_on_disposable_local_postgres(tmp_path: Path) -> None
             h.close()
     finally:
         cluster.stop()
+
+
+def test_cors_preflight_allows_delete_only_for_trusted_origin(tmp_path: Path) -> None:
+    h = _Harness(tmp_path, max_storage_bytes=10_000_000)
+    try:
+        allowed_origin = "http://127.0.0.1:5173"
+        preflight_ok = h.client.options(
+            "/api/simulations/sim_cors_check",
+            headers={
+                "Origin": allowed_origin,
+                "Access-Control-Request-Method": "DELETE",
+                "Access-Control-Request-Headers": "Authorization,Content-Type",
+            },
+        )
+        assert preflight_ok.status_code == 200
+        assert preflight_ok.headers.get("access-control-allow-origin") == allowed_origin
+        allow_methods = {m.strip().upper() for m in (preflight_ok.headers.get("access-control-allow-methods") or "").split(",")}
+        assert "DELETE" in allow_methods
+        assert preflight_ok.headers.get("access-control-allow-credentials") is None
+
+        preflight_bad = h.client.options(
+            "/api/simulations/sim_cors_check",
+            headers={
+                "Origin": "https://untrusted.example.com",
+                "Access-Control-Request-Method": "DELETE",
+                "Access-Control-Request-Headers": "Authorization,Content-Type",
+            },
+        )
+        assert preflight_bad.status_code == 400
+    finally:
+        h.close()

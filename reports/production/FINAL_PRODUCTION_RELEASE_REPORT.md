@@ -1,7 +1,7 @@
 # Final Production Release Report — THERMOSIM AI
 
 - **Date:** 2026-12-21
-- **Status:** **Deployed and verified in production on 2026-12-21.** Pushed `f6bda94..b4c723a` with the user's explicit approval ("Push and verify"). CI, Render and Vercel are all green on `b4c723a`; see §6.
+- **Status:** **Deployed and verified in production on 2026-12-21.** Pushed `f6bda94..b4c723a` and then `df0476c..744b94e`, each time with the user's explicit approval ("Push and verify"). CI, Render and Vercel are green on `744b94e`; see §6 and §8.
 
 ## 1. Work completed
 
@@ -80,7 +80,7 @@ This report does not claim zero bugs.
 
 **Operator note:** restart the local worker daemon (`rtx5070-laptop-01`) on the new code so that a failed upload retries with a fresh presigned URL (R-01). Until then the old worker reuses its first URL, which now expires after 30 s.
 
-## 7. Final pre-push hardening (2026-12-21, local only, NOT pushed)
+## 7. Final pre-push hardening (2026-12-21; pushed afterwards, see §8)
 
 **Local HEAD:** `db30f39` (code) plus the docs commit that adds this section. `origin/master` stays at `df0476c`.
 
@@ -101,3 +101,23 @@ This report does not claim zero bugs.
 | **RTX 5070 worker restart** | Done with the owner's approval, after confirming 0 active and 0 queued jobs. Stopped the old-code daemon (started 13:13, before the 16:58 retry change; PIDs 33884/3840/7528). Restarted it with the same command in the app's Terminal panel at 17:50:23. Startup log: `worker_started worker_id=rtx5070-laptop-01 cuda=True gpu=NVIDIA GeForce RTX 5070 Laptop GPU checkpoints=5`. Production `/api/health/ready`: `worker_status: online`, `active_workers: 1`; `/api/health`: `worker_cuda_available: true`. Code: `src/thermosim/worker` is unchanged since `9db35f9` (contains `artifact_upload_retry_fresh_url`) and the process started after it. The fresh-URL retry is verified by `test_worker_retries_failed_upload_with_a_fresh_presigned_url` (passed), not in production, because that would need a production job. Logs: only the startup line; `httpx`/`httpcore` are held at WARNING with the redaction filter, so no URLs, signatures, tokens or keys appear. No production job was submitted and no production data was changed. |
 
 **Verdict: PUSH READY.** Every item of the pre-push brief has passed. The local commits have not been through CI yet; CI runs on push, and production must be re-verified after Render and Vercel deploy.
+
+## 8. Production verification of the pre-push hardening (2026-12-21, after deploy)
+
+Pushed `df0476c..744b94e` (`db30f39`, `7c25d05`, `744b94e`) on the user's "Push and verify". No force push.
+
+| Check | Result |
+|---|---|
+| GitHub Actions CI | Run `50799831692` on `744b94e`: **success** (`cloud-api-torch-free`, `frontend-build-and-test`) |
+| Render | Deploy `dep-dckhkfou01pc73fbll60`, commit `744b94e`, **live** (12:23:27 → 12:24:18 UTC) |
+| Vercel | Commit status `Vercel: success`, deployment `AGHpARzawaJyiTiXPLswMwSEMigE`; serves `index-CRUpezxg.js` |
+| L3 live | OpenAPI `SimulationHistoryItem.deletion_pending` (boolean, default false) present; the bundle contains `Retry delete`, `Retry deleting` and `deletion_retry_required`. Not exercised with a real failed delete: that would need production data and a storage fault. |
+| Health | `/api/health/live` 200; `/api/health/ready` `ready`, database `ok`, artifact store `ok`, `worker_status: online`, `active_workers: 1`; `/api/health` `worker_cuda_available: true`, 0 active / 0 queued |
+| Auth | `GET /api/simulations` and `DELETE /api/simulations/{id}` without a token → 401 |
+| CORS | `DELETE` preflight from the production origin → 200; from an untrusted origin → 400 |
+| CSP | Live `connect-src 'self' https://thermosim-cloud-api-4dkc.onrender.com https://lydjkfrldbqlfccjbjck.supabase.co`. The bundle names only these origins plus its own. |
+| Real browser, production page | Header `API v0.2.0`. Cases, case detail, health and system info all 200; the only console error is the expected signed-out 401 on history. 0 CSP violations. No worker note (worker online). |
+| RTX 5070 worker | Still running on the restarted new code (since 17:50 local); log shows only the startup line, with no URLs or secrets |
+| Cost | No services, plans or add-ons created; R2 not activated; **$0/month** |
+
+**Not exercised in production:** a signed-in GPU job, upload, a real failed-then-retried deletion. They would create production data; they are covered by local tests.

@@ -1,6 +1,6 @@
 # Claude Contributor Attribution — Remediation Plan
 
-**Status:** PROPOSED — awaiting the owner's explicit approval. No history was rewritten and nothing was force-pushed.
+**Status:** Option A APPROVED by the owner and APPLIED on 2026-12-21 (`31ba921` → `ad33889`). Results and the old→new SHA map: `CLAUDE_CONTRIBUTOR_ATTRIBUTION_VERIFICATION.md`. The GitHub sidebar had not yet dropped `claude` at the time of writing.
 **Cause:** see `CLAUDE_CONTRIBUTOR_ATTRIBUTION_AUDIT.md` (17 co-author trailers after `v1.0.1`).
 
 ## Already done (no approval needed)

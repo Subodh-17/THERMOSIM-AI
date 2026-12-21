@@ -1,7 +1,6 @@
 # Final Repository Cleanup Report
 
-**Stage:** 1 of 3 — read-only audit and proposal. **Nothing has been removed, moved, renamed or pushed.**
-Stage 2 (after approval): apply the approved changes, write the documentation, build the handover ZIP. Stage 3: verify and record the results here.
+**Status:** stages 1–3 complete. The owner approved, on 2026-12-21, untracking all 216 files and the repositioning **without any hackathon mention** in the README or About. §§1–7 are the original audit and proposal; §8 records what was done and verified.
 
 Repository `Subodh-17/THERMOSIM-AI`, HEAD `31ba921`, 968 tracked files.
 
@@ -107,6 +106,27 @@ Checks before calling it done: full content listing; secret and personal-data sc
 - **Fresh clones lose R1–R6 files.** Only the release-zip test depends on them; it is fixed as above.
 - **Broken links in old reports.** Kept reports that link to untracked screenshots or records will show broken links on GitHub; locally they still work.
 - **Untracking ≠ deletion.** History still contains the files and personal details listed; only a history rewrite would remove them.
+
+## 8. Applied and verified (2026-12-21)
+
+| Item | Result |
+|---|---|
+| Untracked | 216 files in commit `8a17508` (`git rm --cached`); all 216 local copies verified present; requirements PDF SHA-256 still `7011a8e7…` |
+| Correction | The 17 screenshots in `reports/qa_screenshots_task005B/` and `task005C/` are pinned byte-for-byte by `tests/test_test_infrastructure.py::test_retained_historical_qa_evidence_is_unchanged`; a clean-copy test run showed untracking them breaks that test on a fresh clone. They were re-tracked in `1b37a24`, so **199** files are untracked in total |
+| `.gitignore` | R1–R6 paths, local run folders, `.claude/` and `release/friend-handover/*.zip` ignored; old `task006` log exception removed |
+| Test | `tests/test_release_zip_verifier.py` skips when the local-only PDF is absent; with the PDF present it still runs (4 passed). In a clean extract without the PDF it skips |
+| Personal data | 9 occurrences in 6 kept reports replaced with `<home>` / `<owner-email>`; `git grep` for the home path or email in tracked files: 0 |
+| README / PROJECT_CONTEXT / `pyproject.toml` | Independent-project introduction, current status, technology stack section, documentation index; 0 mentions of the hackathon in README and PROJECT_CONTEXT |
+| `docs/validation/*` | 4 specs no longer link the unpublished PDF (`6f72320`) |
+| New docs | `docs/TECH_STACK.md`, `docs/GETTING_STARTED.md`, `docs/PROJECT_ARCHITECTURE.md` |
+| GitHub About | "Physics-Informed Neural Network workbench for transient heat-transfer simulation, temperature prediction, and GPU-accelerated scientific computing." (verified on the live page); website unchanged |
+| Topics | the 12 proposed topics set |
+| Releases, repository name, social preview | unchanged (social preview can only be uploaded by the owner in Settings) |
+| Tests after the change | release-zip, dependency-lock, recorded-benchmark export, scientific validation, analytical/Crank–Nicolson and energy tests: 26 passed; frontend `tsc`, 86/86 Vitest, production build: pass |
+| CI / deploy | GitHub Actions run `50832041243` (both jobs) success on `6f72320`; Render `dep-dckk61c9v7es73brbn30` live on `6f72320`; Vercel success; production ready, worker online |
+| Directory moves / renames | none (as proposed) |
+
+Known remaining limits: untracked files and the personal details in them still exist in Git history (only a history rewrite would remove them); 26 files (25 older reports and the historical requirements matrix) still link to the unpublished PDF, and some reports link to untracked screenshots; those links are broken on GitHub but work locally.
 
 ## Appendix — exact paths proposed for untracking
 

@@ -186,6 +186,8 @@ cd frontend; npx tsc --noEmit; npm test -- --run; npm run build; cd ..
 2. **Database Restart / Broken Connection Recovery (`hybrid_api`):** `hybrid_repo.py` automatically resets closed/broken `psycopg3` sockets (`conn.broken`) and preserves `prepare_threshold=None` for Supavisor transaction pooling; PostgreSQL `FOR UPDATE OF j SKIP LOCKED` lease expiry re-queues lost jobs automatically.
 3. **`Case-1C` Shows Disabled Pretrained Mode:** Intentional scope boundary — `Case-1C` is `Reference-Only` (Crank–Nicolson oracle).
 4. **Custom Inputs Show `UNVALIDATED`:** Intentional scientific honesty guardrail — bounded custom runs are never conflated with audited canonical benchmarks.
+5. **"GPU worker offline" in the status strip (`hybrid_api`):** The RTX 5070 worker has not sent a heartbeat for 60 s. New runs are refused with `503 worker_unavailable`; a run already queued starts when the worker reconnects (`python -m thermosim.worker run`). "Heartbeat delayed" means 20–60 s without one.
+6. **Benchmarks page:** *Live Inference Benchmark (this session)* measures the selected small grid in your session (fixed start-up costs dominate, so speedups can be below 1×). *Recorded Benchmark Evidence* shows the controlled offline ADR-021 runs: inference parallelism, sample-parallel DDP training (not spatial decomposition) and the experimental XPINN/cPINN comparison.
 
 ---
 
@@ -202,6 +204,12 @@ Canonical pretrained checkpoints and reference artifacts live under `experiments
 
 # Controlled subprocess-isolated parallel prediction & ADR-021 training benchmark suite
 .\.venv\Scripts\python.exe experiments\benchmarks\run_parallel_benchmarks.py --config experiments\benchmarks\benchmark_configs.json --output-dir experiments\benchmarks\outputs
+```
+
+After re-running benchmarks (or `experiments\pinn\run_xpinn_validation.py`), refresh the evidence the Benchmarks page displays; `tests/test_recorded_benchmarks_export.py` fails until you do:
+
+```powershell
+.\.venv\Scripts\python.exe experiments\benchmarks\export_recorded_benchmarks.py
 ```
 
 *(Note: Training and GPU speedup benchmarks require an NVIDIA CUDA GPU for `cuda_gpu` / `train_cuda_gpu` modes and P-core pinning behavior documented in `reports/TASK_005D_PARALLEL_COMPUTING_AUDIT.md`.)*

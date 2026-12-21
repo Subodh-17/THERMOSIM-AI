@@ -3,7 +3,7 @@
 **Project:** WCE Hackathon 2027 — Problem Statement 3 (*AI-Based Prediction of Heat Transfer and Temperature Distribution*)  
 **Application Name:** THERMOSIM AI  
 **Workspace:** `<repo>/`  
-**Live Cloud Demo (`$0/mo`):** Frontend `https://thermosim-ai.vercel.app` · Backend `https://thermosim-cloud-api-4dkc.onrender.com` · Worker `rtx5070-laptop-01` (outbound-only Ed25519; H5.3 verified `PASS` w/ documented unverified items; H5.5 security hardening `PASS` w/ Claude Round-2 `PASS`)  
+**Live Cloud Demo (`$0/mo`):** Frontend `https://thermosim-ai.vercel.app` · Backend `https://thermosim-cloud-api-4dkc.onrender.com` · Worker `rtx5070-laptop-01` (outbound-only Ed25519; `f6bda94` LIVE, Release Gate **`PASS WITH DOCUMENTED LIMITATIONS`**, `4` verified jobs / `915,204` B, `REQ-3.3-GH-01` = **`PARTIAL`** experimental 1D XPINN/cPINN not promoted to UI/API)  
 **Source of Truth:** [WCE_Hackathon_2027_PS3.pdf](WCE_Hackathon_2027_PS3.pdf)
 
 ---
@@ -37,5 +37,5 @@ Build a scientifically accurate, modular Physics-Informed Neural Network (PINN) 
 - `src/thermosim/` — Scientific core (`physics/`, `reference/`, `pinn/`, `parallel/`, `backend/`)
 - `frontend/` — React 19 + TypeScript + Vite 6 + Tailwind CSS 4 + Plotly.js interactive web workbench
 - `experiments/` — Canonical training configs/checkpoints (`pinn/`) and ADR-021 parallel benchmark outputs (`benchmarks/`)
-- `tests/` — 287 Python automated tests + 72 frontend Vitest tests across physics, solvers, PINNs, parallel backends, FastAPI/hybrid backends, storage quota/deletion, full-stack, accessibility, and Playwright E2E
+- `tests/` — 300 Python automated tests (full suite green excl. `test_network_separated_pg_e2e.py`) + 72 frontend Vitest tests across physics, solvers, PINNs, experimental XPINN/cPINN prototype, parallel backends, FastAPI/hybrid backends, storage quota/deletion, full-stack, accessibility, and Playwright E2E
 - `reports/` — Phase 1 through TASK 024 audit, benchmark, visual QA, history migration, reconciliation, and final verification deliverables

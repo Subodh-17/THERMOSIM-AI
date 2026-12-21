@@ -75,12 +75,22 @@ Release commit `ae69c44` (pushed `54e130d..ae69c44`, normal push). GitHub Action
 | Headers / CSP | `connect-src 'self' https://thermosim-cloud-api-4dkc.onrender.com https://lydjkfrldbqlfccjbjck.supabase.co`; HSTS, `X-Frame-Options: DENY`, `nosniff` present |
 | Live nav, 1024×768 signed out (real Sign-in button) | nav 523 px, 47 px overflow → right arrow; 1 click brings Benchmarks fully into view (before this release: 91 px hidden behind a 44 px narrower nav); Benchmarks opens with Recorded Benchmark Evidence; page overflow 0; 0 CSP violations; only failed request the expected signed-out 401 |
 | Retained production data (read-only SQL) | 4 completed jobs, 915,204 committed bytes (unchanged), 0 reserved, 0 deletion-pending |
-| Migration state | `schema_migrations` = `[2,3,4]`; `idx_audit_log_deleted_target_actor` absent — migration 004 **not applied** (needs owner approval; API correct without it) |
-| Worker | `rtx5070-laptop-01` online with CUDA, but still running the pre-release worker process (restart needed to pick up the IR-MED-01 client; not done without approval) |
+| Migration state | At first verification `[2,3,4]` (004 not applied). **Applied with the owner's approval** (see §7a) |
+| Worker | At first verification still the pre-release process. **Restarted with the owner's approval** (see §7a) |
 | Cost | $0/month; nothing created, upgraded or enabled |
 
 No production job, upload, deletion or fault injection was performed.
 
+### 7a. Owner-approved follow-up (2026-12-21, after `68d7cc9` was live)
+
+| Step | Result |
+|---|---|
+| Pre-check (read-only SQL) | `schema_migrations` `[2,3,4]`, `audit_log` 17 rows, 1 index, owned by `postgres`, RLS on |
+| Apply `infra/migrations/004_audit_log_deletion_lookup_index.sql` (exact file statements, one transaction, Supabase project `lydjkfrldbqlfccjbjck`) | Succeeded |
+| Post-check (read-only SQL) | `schema_migrations` `[2,3,4,5]`; `CREATE INDEX idx_audit_log_deleted_target_actor ON public.audit_log USING btree (target_id, actor_id) WHERE (action = 'simulation_deleted'::text)`; `audit_log` still 17 rows; RLS on, 0 policies, `anon`/`authenticated` no SELECT; 4 completed jobs, 915,204 committed bytes (unchanged) |
+| Worker restart | Pre-check 0 active / 0 queued jobs. Ctrl-C → `worker_shutdown_signal_received`, `shutdown_completed running_futures=0` (20:11:58 local). Same command restarted (20:12:05): `worker_started … cuda=True gpu=NVIDIA GeForce RTX 5070 Laptop GPU checkpoints=5`; new processes run the committed `ae69c44` worker code (tree clean) |
+| Production after restart | `/api/health/ready` ready, database and artifact store `ok`, worker `online`, CUDA true, 0 active / 0 queued |
+
 ## 8. Verdict
 
-**PASS WITH LIMITATIONS.** All 7 findings are resolved in code and tested (IR-LOW-03's index is shipped as a migration but not yet applied to the production database). CI is green and commit `ae69c44` is live on Render and Vercel with production readiness verified. Open items: apply migration 004 (owner approval), restart the RTX 5070 worker to run the new upload client (owner approval), and the limits listed in the release report §10. Authenticated production E2E was not performed.
+**PASS WITH LIMITATIONS.** All 7 findings are resolved, tested and in production: code `ae69c44` live on Render and Vercel, migration 004 applied to the production database, and the RTX 5070 worker restarted on the new upload client (§7a). Remaining limits are those in the release report §10; authenticated production E2E (signed-in GPU submit, real upload retry, real storage-credential failure) was not performed.

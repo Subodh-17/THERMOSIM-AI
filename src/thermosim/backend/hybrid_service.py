@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from collections import defaultdict, deque
 from datetime import datetime, timezone
+import hmac
+import json
 import logging
+import re
 import os
 import threading
 import time
@@ -12,6 +15,7 @@ from typing import Any
 import uuid
 
 import numpy as np
+from pydantic import ValidationError
 import psutil
 
 from thermosim.physics import (
@@ -80,6 +84,128 @@ log = logging.getLogger("thermosim.backend.hybrid")
 _ALLOWED_VALIDATION_STATUSES = frozenset(
     {"pending", "pass", "pass_with_limitations", "fail", "insufficient_evidence", "reference_only", "unvalidated"}
 )
+_MAX_COMPLETION_JSON_BYTES = 1_048_576
+_SHA256_HEX_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+
+
+def _validate_and_normalize_completion(
+    *,
+    simulation_id: str,
+    job_row: dict[str, Any],
+    payload: WorkerCompleteRequest,
+    expected_checkpoint_hashes: dict[str, str] | None = None,
+) -> tuple[dict[str, Any], dict[str, Any], str, str, bool]:
+    """Validate completion schemas/sizes (M4) and enforce server-side scientific trust policy (M3)."""
+    raw_status = str(payload.validation_status or "").strip()
+    if raw_status not in _ALLOWED_VALIDATION_STATUSES:
+        raise BackendError(422, "invalid_validation_status", f"Unsupported validation_status '{raw_status}'.")
+
+    raw_meta = dict(payload.metadata_json or {})
+    raw_meta["simulation_id"] = simulation_id
+    try:
+        meta_bytes = len(json.dumps(raw_meta, allow_nan=False).encode("utf-8"))
+        snap_bytes = len(json.dumps(payload.snapshot_json or {}, allow_nan=False).encode("utf-8"))
+    except (TypeError, ValueError) as exc:
+        raise BackendError(422, "invalid_completion_payload", f"Completion JSON must be valid and finite: {type(exc).__name__}.") from exc
+    if meta_bytes > _MAX_COMPLETION_JSON_BYTES or snap_bytes > _MAX_COMPLETION_JSON_BYTES:
+        raise BackendError(422, "completion_payload_too_large", f"Completion metadata/snapshot exceeds {_MAX_COMPLETION_JSON_BYTES} bytes.")
+
+    try:
+        meta_model = SimulationMetadataResponse.model_validate(raw_meta)
+    except ValidationError as exc:
+        raise BackendError(422, "invalid_completion_metadata", f"metadata_json failed schema validation ({exc.error_count()} errors).") from exc
+
+    res_dict = meta_model.resolution
+    try:
+        res_nt = int(res_dict["nt"])
+        res_nx = int(res_dict["nx"])
+        res_ny_raw = res_dict.get("ny")
+        res_ny = int(res_ny_raw) if res_ny_raw is not None else None
+        if res_nt < 1 or res_nx < 1 or (res_ny is not None and res_ny < 1):
+            raise ValueError("Resolution dimensions must be positive.")
+    except (KeyError, TypeError, ValueError) as exc:
+        raise BackendError(422, "invalid_completion_metadata", "metadata_json.resolution must contain positive integer nx/nt (and optional ny).") from exc
+
+    snap_in = payload.snapshot_json or {}
+    if not isinstance(snap_in, dict):
+        raise BackendError(422, "invalid_completion_snapshot", "snapshot_json must be a JSON object.")
+    try:
+        energy_model = EnergyMetricsPayload.model_validate(snap_in["energy_payload"])
+        timing_model = ExecutionTimingPayload.model_validate(snap_in["timing_payload"])
+        prov_model = PredictionProvenancePayload.model_validate(snap_in["provenance_payload"])
+    except (KeyError, ValidationError, TypeError) as exc:
+        raise BackendError(422, "invalid_completion_snapshot", f"snapshot_json failed schema validation ({type(exc).__name__}).") from exc
+
+    normalized_meta = meta_model.model_dump(mode="json")
+    normalized_snap = dict(snap_in)
+    normalized_snap["energy_payload"] = energy_model.model_dump(mode="json")
+    normalized_snap["timing_payload"] = timing_model.model_dump(mode="json")
+    normalized_snap["provenance_payload"] = prov_model.model_dump(mode="json")
+
+    req_json = job_row.get("request_json") or {}
+    req_case_id = req_json.get("case_id")
+    req_exec_mode = req_json.get("execution_mode")
+    db_is_canonical = bool(job_row.get("is_canonical"))
+
+    if req_case_id is not None:
+        if db_is_canonical:
+            if meta_model.case_id != req_case_id:
+                raise BackendError(422, "metadata_mismatch", "Completion metadata case_id disagrees with canonical job record.")
+        else:
+            allowed_custom_ids = {req_case_id, f"custom-{req_case_id}"}
+            if meta_model.case_id not in allowed_custom_ids and not meta_model.case_id.startswith("custom-"):
+                raise BackendError(422, "metadata_mismatch", "Completion metadata case_id disagrees with custom job record.")
+    elif not db_is_canonical and not meta_model.case_id.startswith("custom-"):
+        raise BackendError(422, "metadata_mismatch", "Custom job completion metadata must use a 'custom-' case_id.")
+    if req_exec_mode is not None and meta_model.execution_mode != req_exec_mode:
+        raise BackendError(422, "metadata_mismatch", "Completion metadata execution_mode disagrees with job record.")
+    # Reject forged canonical upgrades outright; allow conservative False downgrades (clamping scientifically_validated=False).
+    if bool(meta_model.is_canonical) and not db_is_canonical:
+        raise BackendError(422, "metadata_mismatch", "Completion metadata cannot claim is_canonical=True for a non-canonical job.")
+
+    # Enforce server-side scientific honesty boundary: never trust worker booleans blindly.
+    val_status = raw_status
+    val_label = payload.validation_label
+    sci_valid = bool(payload.scientifically_validated)
+
+    ckpt_id = meta_model.checkpoint_identity
+    ckpt_sha = ckpt_id.get("checkpoint_sha256") if isinstance(ckpt_id, dict) else None
+    expected_sha = (expected_checkpoint_hashes or {}).get(str(req_case_id)) if req_case_id is not None else None
+    has_trusted_ckpt_sha = (
+        isinstance(ckpt_sha, str)
+        and bool(_SHA256_HEX_RE.fullmatch(ckpt_sha))
+        and isinstance(expected_sha, str)
+        and bool(_SHA256_HEX_RE.fullmatch(expected_sha))
+        and hmac.compare_digest(ckpt_sha.lower(), expected_sha.lower())
+    )
+
+    if req_case_id == "Case-1C" or req_exec_mode == "reference":
+        sci_valid = False
+        if val_status != "fail":
+            val_status = "reference_only"
+            if "validated" in val_label.lower() and "not validated" not in val_label.lower():
+                val_label = "Reference Only (Not a PINN Validation)"
+    elif not db_is_canonical or req_exec_mode != "pinn_pretrained" or req_case_id not in CANONICAL_CHECKPOINT_CASES:
+        sci_valid = False
+        if val_status in ("pass", "pass_with_limitations"):
+            val_status = "unvalidated"
+            val_label = "Unvalidated (Server-Side Policy)"
+            normalized_meta["validation_assessment"] = None
+    else:
+        if not (
+            bool(meta_model.is_canonical)
+            and val_status in ("pass", "pass_with_limitations")
+            and has_trusted_ckpt_sha
+            and bool(meta_model.scientifically_validated)
+        ):
+            sci_valid = False
+            if val_status in ("pass", "pass_with_limitations"):
+                val_status = "unvalidated"
+                val_label = "Unvalidated (Checkpoint Verification Failed)"
+                normalized_meta["validation_assessment"] = None
+
+    normalized_meta["scientifically_validated"] = sci_valid
+    return normalized_meta, normalized_snap, val_status, val_label, sci_valid
 
 
 def _derive_read_validation(row: dict[str, Any], public_status: str) -> tuple[bool, str, str]:
@@ -959,6 +1085,12 @@ class HybridSimulationService:
         ):
             return self._row_to_status(job_row)
 
+        normalized_meta, normalized_snap, val_status, val_label, sci_valid = _validate_and_normalize_completion(
+            simulation_id=simulation_id,
+            job_row=job_row,
+            payload=payload,
+            expected_checkpoint_hashes=self._canonical_hashes,
+        )
         try:
             head_len = self.artifact_store.head_object_length(obj_key)
             if head_len > MAX_ARTIFACT_BYTES or head_len != int(payload.result_bytes):
@@ -968,7 +1100,7 @@ class HybridSimulationService:
                     f"Stored object size {head_len} disagrees with {payload.result_bytes}.",
                 )
             raw = self.artifact_store.read_object_bounded(obj_key, max_bytes=MAX_ARTIFACT_BYTES)
-            meta_res = (payload.metadata_json or {}).get("resolution") or {}
+            meta_res = normalized_meta["resolution"]
             nt = int(meta_res["nt"])
             nx = int(meta_res["nx"])
             ny = meta_res.get("ny")
@@ -980,8 +1112,6 @@ class HybridSimulationService:
                 expected_shape=exp_shape,
                 require_y=(ny is not None),
             )
-            normalized_meta = dict(payload.metadata_json or {})
-            normalized_meta["simulation_id"] = simulation_id
             row = self.repo.complete_job(
                 simulation_id=simulation_id,
                 worker_id=worker.worker_id,
@@ -990,11 +1120,11 @@ class HybridSimulationService:
                 result_sha256=payload.result_sha256,
                 result_bytes=payload.result_bytes,
                 execution_time_s=payload.execution_time_s,
-                validation_status=payload.validation_status,
-                validation_label=payload.validation_label,
-                scientifically_validated=payload.scientifically_validated,
+                validation_status=val_status,
+                validation_label=val_label,
+                scientifically_validated=sci_valid,
                 metadata_json=normalized_meta,
-                snapshot_json=payload.snapshot_json,
+                snapshot_json=normalized_snap,
                 max_storage_bytes=self.settings.max_storage_bytes,
                 max_user_storage_bytes=self.settings.max_user_storage_bytes,
             )
@@ -1018,6 +1148,14 @@ class HybridSimulationService:
             }:
                 try:
                     self.artifact_store.delete_object(obj_key)
+                    if exc.code == "simulation_cancelled":
+                        self.repo.clear_failed_object_key(simulation_id, obj_key)
+                    elif exc.code == "storage_quota_exceeded":
+                        self.repo.release_upload_reservation(
+                            simulation_id=simulation_id,
+                            worker_id=worker.worker_id,
+                            attempt=payload.attempt,
+                        )
                 except Exception:
                     log.warning("orphan_artifact_cleanup_failed object_key=%s", obj_key)
             raise
@@ -1028,6 +1166,7 @@ class HybridSimulationService:
         simulation_id: str,
         payload: WorkerFailRequest,
     ) -> SimulationStatusResponse:
+        # Transition status inside the DB lock FIRST so a losing /fail can NEVER delete a committed artifact.
         row = self.repo.fail_job(
             simulation_id=simulation_id,
             worker_id=worker.worker_id,
@@ -1036,5 +1175,15 @@ class HybridSimulationService:
             error_message=payload.error_message,
             execution_time_s=payload.execution_time_s,
             cancelled=payload.cancelled,
+            clear_object_key=False,
         )
+        obj_key = row.get("result_object_key")
+        if obj_key:
+            try:
+                self.artifact_store.delete_object(str(obj_key))
+                self.repo.clear_failed_object_key(simulation_id, str(obj_key))
+                row = {**row, "result_object_key": None, "reserved_upload_bytes": 0}
+            except Exception:
+                # Keep result_object_key & reserved bytes counted in storage quota until deletion succeeds.
+                log.warning("orphan_artifact_cleanup_failed object_key=%s", obj_key)
         return self._row_to_status(row)

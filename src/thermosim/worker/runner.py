@@ -259,18 +259,26 @@ class WorkerRunner:
                 result_sha256=sha256_hex,
             )
             self.client.upload_presigned_npz(up["put_url"], up["headers"], npz_bytes)
-            self.client.complete_job(
-                remote_id,
-                attempt=attempt,
-                result_sha256=sha256_hex,
-                result_bytes=size_bytes,
-                execution_time_s=float(ljob.execution_time_s or 0.0),
-                validation_status=ljob.validation_status,
-                validation_label=ljob.validation_label,
-                scientifically_validated=bool(ljob.scientifically_validated),
-                metadata_json=meta_json,
-                snapshot_json=snap_json,
-            )
+            for comp_attempt in range(3):
+                try:
+                    self.client.complete_job(
+                        remote_id,
+                        attempt=attempt,
+                        result_sha256=sha256_hex,
+                        result_bytes=size_bytes,
+                        execution_time_s=float(ljob.execution_time_s or 0.0),
+                        validation_status=ljob.validation_status,
+                        validation_label=ljob.validation_label,
+                        scientifically_validated=bool(ljob.scientifically_validated),
+                        metadata_json=meta_json,
+                        snapshot_json=snap_json,
+                    )
+                    break
+                except WorkerAPIError as comp_exc:
+                    if comp_exc.status_code in (500, 502, 503, 504) and comp_attempt < 2:
+                        time.sleep(0.25 * (comp_attempt + 1))
+                        continue
+                    raise
             log.info("worker_job_committed job_id=%s attempt=%d bytes=%d", remote_id, attempt, size_bytes)
         except WorkerAPIError as exc:
             log.warning("worker_job_api_rejected job_id=%s code=%s status=%d", remote_id, exc.code, exc.status_code)

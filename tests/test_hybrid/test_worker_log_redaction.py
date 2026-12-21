@@ -91,7 +91,7 @@ def test_redact_sensitive_text_handles_headers_queries_and_private_keys() -> Non
     raw = (
         "PUT https://example.supabase.co/storage/v1/s3/b/k"
         "?X-Amz-Credential=SECRETCRED&X-Amz-Signature=SECRETSIG&code=AUTHCODE "
-        "Authorization: Bearer SUPERSECRETJWT X-Worker-Signature=SIGHEX "
+        "'Authorization': 'Bearer SUPERSECRETJWT' X-Worker-Signature=SIGHEX "
         "-----BEGIN PRIVATE KEY-----\nABCDEF\n-----END PRIVATE KEY-----"
     )
     redacted = redact_sensitive_text(raw)
@@ -99,3 +99,62 @@ def test_redact_sensitive_text_handles_headers_queries_and_private_keys() -> Non
         assert forbidden not in redacted
     assert "[REDACTED]" in redacted
     assert "[REDACTED_PRIVATE_KEY]" in redacted
+
+
+def test_filter_redacts_exception_tracebacks_chains_and_nested_errors() -> None:
+    buf = io.StringIO()
+    handler = logging.StreamHandler(buf)
+    handler.setFormatter(logging.Formatter("%(levelname)s [%(name)s] %(message)s"))
+    handler.addFilter(_SensitiveLogFilter())
+    logger = logging.getLogger("thermosim.worker.test_exc_redaction")
+    logger.handlers = [handler]
+    logger.propagate = False
+    logger.setLevel(logging.ERROR)
+
+    fake_sig = "c0ffee12" * 8
+    fake_cred = "REALKEYID98765/20261221/ap-south-1/s3/aws4_request"
+    fake_jwt = "eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ1MSJ9.SUPERSECRETJWTSIG"
+    try:
+        try:
+            raise ValueError(
+                f"PUT https://proj.storage.supabase.co/b/k?X-Amz-Credential={fake_cred}&X-Amz-Signature={fake_sig}"
+            )
+        except ValueError as inner:
+            raise RuntimeError(
+                f"Upload failed Authorization: Bearer {fake_jwt} "
+                "-----BEGIN PRIVATE KEY-----\nTOPSECRETKEYBYTES\n-----END PRIVATE KEY-----"
+            ) from inner
+    except RuntimeError:
+        logger.exception("worker_upload_traceback_test")
+
+    out = buf.getvalue()
+    assert "worker_upload_traceback_test" in out
+    assert "RuntimeError:" in out
+    assert "ValueError:" in out
+    for forbidden in (fake_sig, "REALKEYID98765", fake_jwt, "TOPSECRETKEYBYTES"):
+        assert forbidden not in out
+    assert "[REDACTED]" in out
+    assert "[REDACTED_PRIVATE_KEY]" in out
+
+
+def test_filter_redacts_exc_info_true_on_error_log() -> None:
+    buf = io.StringIO()
+    handler = logging.StreamHandler(buf)
+    handler.setFormatter(logging.Formatter("%(levelname)s %(message)s"))
+    handler.addFilter(_SensitiveLogFilter())
+    logger = logging.getLogger("thermosim.worker.test_exc_info_true")
+    logger.handlers = [handler]
+    logger.propagate = False
+    logger.setLevel(logging.ERROR)
+
+    try:
+        raise ConnectionError("failed https://x.example/?X-Amz-Signature=DEADBEAF1234567890&token=SECRETTOK")
+    except ConnectionError:
+        logger.error("network_boom", exc_info=True)
+
+    out = buf.getvalue()
+    assert "network_boom" in out
+    assert "ConnectionError" in out
+    assert "DEADBEAF1234567890" not in out
+    assert "SECRETTOK" not in out
+    assert "[REDACTED]" in out

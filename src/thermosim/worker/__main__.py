@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import signal
 import sys
+import traceback
 
 from .client import WorkerAPIClient
 from .crypto import generate_ed25519_keypair, load_private_key_pem, save_private_key_secure
@@ -22,7 +23,7 @@ _SENSITIVE_QUERY_RE = re.compile(
     r"(?i)([?&](?:X-Amz-[A-Za-z0-9-]+|access_token|refresh_token|id_token|token|sig|signature|code)=)[^&#\s\"']+"
 )
 _SENSITIVE_HEADER_RE = re.compile(
-    r"(?i)\b((?:Authorization|X-Worker-Signature|X-Worker-Nonce|x-amz-checksum-sha256)\s*[:=]\s*)([\"']?)(?:(?:Bearer|Basic)\s+)?[^\s,;\"']+\2"
+    r"(?i)(?:[\"']?)\b((?:Authorization|X-Worker-Signature|X-Worker-Nonce|x-amz-checksum-sha256)[\"']?\s*[:=]\s*)([\"']?)(?:(?:Bearer|Basic)\s+)?[^\s,;\"']+\2"
 )
 _PRIVATE_KEY_RE = re.compile(
     r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----",
@@ -45,13 +46,24 @@ class _SensitiveLogFilter(logging.Filter):
         try:
             rendered = record.getMessage()
         except Exception:
-            return True
-        redacted = redact_sensitive_text(rendered)
-        if redacted != rendered:
-            record.msg = redacted
+            record.msg = redact_sensitive_text(str(record.msg))
             record.args = ()
-        if record.exc_text:
+        else:
+            redacted = redact_sensitive_text(rendered)
+            if redacted != rendered:
+                record.msg = redacted
+                record.args = ()
+        if record.exc_info:
+            try:
+                tb_text = "".join(traceback.format_exception(*record.exc_info))
+            except Exception:
+                tb_text = "<traceback formatting failed>"
+            record.exc_text = redact_sensitive_text(tb_text).rstrip("\n")
+            record.exc_info = None
+        elif record.exc_text:
             record.exc_text = redact_sensitive_text(record.exc_text)
+        if record.stack_info:
+            record.stack_info = redact_sensitive_text(record.stack_info)
         return True
 
 

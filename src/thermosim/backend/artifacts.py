@@ -233,19 +233,24 @@ class LocalDirectoryArtifactStore:
 
     def head_object_length(self, object_key: str) -> int:
         target = self._safe_path(object_key)
+        try:
+            st = target.stat()
+        except FileNotFoundError as exc:
+            raise BackendError(404, "artifact_not_found", f"Artifact '{object_key}' not found in object store.") from exc
         if not target.is_file():
             raise BackendError(404, "artifact_not_found", f"Artifact '{object_key}' not found in object store.")
-        return int(target.stat().st_size)
+        return int(st.st_size)
 
     def read_object_bounded(self, object_key: str, *, max_bytes: int = MAX_ARTIFACT_BYTES) -> bytes:
         target = self._safe_path(object_key)
-        if not target.is_file():
-            raise BackendError(404, "artifact_not_found", f"Artifact '{object_key}' not found in object store.")
-        size = target.stat().st_size
-        if size > max_bytes:
-            raise BackendError(422, "artifact_size_invalid", f"Object size {size} exceeds max_bytes={max_bytes}.")
-        with target.open("rb") as fh:
-            data = fh.read(max_bytes + 1)
+        try:
+            size = target.stat().st_size
+            if size > max_bytes:
+                raise BackendError(422, "artifact_size_invalid", f"Object size {size} exceeds max_bytes={max_bytes}.")
+            with target.open("rb") as fh:
+                data = fh.read(max_bytes + 1)
+        except FileNotFoundError as exc:
+            raise BackendError(404, "artifact_not_found", f"Artifact '{object_key}' not found in object store.") from exc
         if len(data) > max_bytes:
             raise BackendError(422, "artifact_size_invalid", f"Object read exceeded max_bytes={max_bytes}.")
         return data

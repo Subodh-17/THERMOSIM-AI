@@ -148,7 +148,9 @@ class HybridJobRepository(Protocol):
         error_message: str,
         execution_time_s: float | None,
         cancelled: bool = False,
+        clear_object_key: bool = True,
     ) -> dict[str, Any]: ...
+    def clear_failed_object_key(self, simulation_id: str, object_key: str) -> None: ...
     def reap_expired(self) -> dict[str, int]: ...
     def list_audit_events(self, *, target_id: str | None = None, limit: int = 100) -> list[dict[str, Any]]: ...
 
@@ -389,8 +391,13 @@ class PostgresHybridRepository:
                 COALESCE(SUM(result_bytes) FILTER (
                     WHERE status = 'completed' AND results_expired = FALSE AND result_object_key IS NOT NULL
                 ), 0) AS committed_bytes,
-                COALESCE(SUM(reserved_upload_bytes) FILTER (
-                    WHERE status IN ('queued', 'claimed', 'running', 'uploading')
+                COALESCE(SUM(
+                    CASE
+                        WHEN status IN ('queued', 'claimed', 'running', 'uploading') THEN reserved_upload_bytes
+                        WHEN status IN ('failed', 'cancelled') AND results_expired = FALSE AND result_object_key IS NOT NULL
+                            THEN GREATEST(COALESCE(result_bytes, 0), reserved_upload_bytes)
+                        ELSE 0
+                    END
                 ), 0) AS reserved_bytes
             FROM jobs
             WHERE 1 = 1{extra}
@@ -674,7 +681,11 @@ class PostgresHybridRepository:
             freed = (
                 int(row.get("result_bytes") or 0)
                 if (row["status"] == "completed" and not bool(row.get("results_expired")) and row.get("result_object_key"))
-                else 0
+                else (
+                    max(int(row.get("result_bytes") or 0), int(row.get("reserved_upload_bytes") or 0))
+                    if (row["status"] in ("failed", "cancelled") and not bool(row.get("results_expired")) and row.get("result_object_key"))
+                    else 0
+                )
             )
             cur.execute("DELETE FROM jobs WHERE simulation_id = %s AND owner_sub = %s", (simulation_id, owner_sub))
             self._audit(
@@ -817,7 +828,7 @@ class PostgresHybridRepository:
                     UPDATE jobs
                     SET status = 'cancelled', stage = 'cancelled', completed_at_utc = %s,
                         validation_status = 'fail', validation_label = 'Not Validated (Execution Cancelled)',
-                        scientifically_validated = FALSE, error_json = %s::jsonb, reserved_upload_bytes = 0
+                        scientifically_validated = FALSE, error_json = %s::jsonb
                     WHERE simulation_id = %s
                     """,
                     (now, err_json, simulation_id),
@@ -837,7 +848,10 @@ class PostgresHybridRepository:
                     at_cap_reject=False,
                 )
                 if not ok_q:
-                    cur.execute("UPDATE jobs SET reserved_upload_bytes = 0 WHERE simulation_id = %s", (simulation_id,))
+                    cur.execute(
+                        "UPDATE jobs SET reserved_upload_bytes = GREATEST(reserved_upload_bytes, %s) WHERE simulation_id = %s",
+                        (int(result_bytes), simulation_id),
+                    )
                     cur.connection.commit()
                     raise BackendError(
                         507,
@@ -885,6 +899,7 @@ class PostgresHybridRepository:
         error_message: str,
         execution_time_s: float | None,
         cancelled: bool = False,
+        clear_object_key: bool = True,
     ) -> dict[str, Any]:
         now = self._now()
         with self._tx() as cur:
@@ -898,22 +913,42 @@ class PostgresHybridRepository:
             status = "cancelled" if is_cancel else "failed"
             val_label = "Not Validated (Execution Cancelled)" if is_cancel else "Not Validated (Execution Failed)"
             err_json = json.dumps({"code": "simulation_cancelled" if is_cancel else error_code, "message": error_message})
+            if clear_object_key or not row.get("result_object_key"):
+                new_obj_key = None
+                new_reserved = 0
+            else:
+                # Preserve object key & reservation so quota keeps tracking the uncleaned S3 blob until deleted.
+                new_obj_key = row.get("result_object_key")
+                new_reserved = max(int(row.get("result_bytes") or 0), int(row.get("reserved_upload_bytes") or 0))
             cur.execute(
                 """
                 UPDATE jobs
                 SET status = %s, stage = %s, completed_at_utc = %s,
                     execution_time_s = %s, validation_status = 'fail',
                     validation_label = %s, scientifically_validated = FALSE,
-                    reserved_upload_bytes = 0, error_json = %s::jsonb
+                    result_object_key = %s, reserved_upload_bytes = %s, error_json = %s::jsonb
                 WHERE simulation_id = %s
                 RETURNING *
                 """,
-                (status, status, now, execution_time_s, val_label, err_json, simulation_id),
+                (status, status, now, execution_time_s, val_label, new_obj_key, new_reserved, err_json, simulation_id),
             )
             updated = dict(cur.fetchone())
             cur.execute("UPDATE workers SET active_job_id = NULL WHERE worker_id = %s AND active_job_id = %s", (worker_id, simulation_id))
             self._audit(cur, "worker", worker_id, "job_failed", simulation_id, status, {"code": error_code})
             return updated
+
+    def clear_failed_object_key(self, simulation_id: str, object_key: str) -> None:
+        with self._tx() as cur:
+            cur.execute(
+                """
+                UPDATE jobs
+                SET result_object_key = NULL, reserved_upload_bytes = 0
+                WHERE simulation_id = %s
+                  AND status IN ('failed', 'cancelled')
+                  AND result_object_key = %s
+                """,
+                (simulation_id, object_key),
+            )
 
     def reap_expired(self) -> dict[str, Any]:
         now = self._now()
@@ -1341,7 +1376,12 @@ class SQLiteHybridRepository:
             f"""
             SELECT
                 COALESCE(SUM(CASE WHEN status = 'completed' AND results_expired = 0 AND result_object_key IS NOT NULL THEN COALESCE(result_bytes, 0) ELSE 0 END), 0),
-                COALESCE(SUM(CASE WHEN status IN ('queued', 'claimed', 'running', 'uploading') THEN COALESCE(reserved_upload_bytes, 0) ELSE 0 END), 0)
+                COALESCE(SUM(CASE
+                    WHEN status IN ('queued', 'claimed', 'running', 'uploading') THEN COALESCE(reserved_upload_bytes, 0)
+                    WHEN status IN ('failed', 'cancelled') AND results_expired = 0 AND result_object_key IS NOT NULL
+                        THEN MAX(COALESCE(result_bytes, 0), COALESCE(reserved_upload_bytes, 0))
+                    ELSE 0
+                END), 0)
             FROM jobs
             WHERE 1 = 1{extra}
             """,
@@ -1599,7 +1639,11 @@ class SQLiteHybridRepository:
                 freed = (
                     int(row.get("result_bytes") or 0)
                     if (row["status"] == "completed" and not bool(row.get("results_expired")) and row.get("result_object_key"))
-                    else 0
+                    else (
+                        max(int(row.get("result_bytes") or 0), int(row.get("reserved_upload_bytes") or 0))
+                        if (row["status"] in ("failed", "cancelled") and not bool(row.get("results_expired")) and row.get("result_object_key"))
+                        else 0
+                    )
                 )
                 self._conn.execute("DELETE FROM jobs WHERE simulation_id = ? AND owner_sub = ?", (simulation_id, owner_sub))
                 self._audit(
@@ -1737,7 +1781,7 @@ class SQLiteHybridRepository:
                         UPDATE jobs
                         SET status = 'cancelled', stage = 'cancelled', completed_at_utc = ?,
                             validation_status = 'fail', validation_label = 'Not Validated (Execution Cancelled)',
-                            scientifically_validated = 0, error_json = ?, reserved_upload_bytes = 0
+                            scientifically_validated = 0, error_json = ?
                         WHERE simulation_id = ?
                         """,
                         (now_s, err_json, simulation_id),
@@ -1755,7 +1799,10 @@ class SQLiteHybridRepository:
                         at_cap_reject=False,
                     )
                     if not ok_q:
-                        self._conn.execute("UPDATE jobs SET reserved_upload_bytes = 0 WHERE simulation_id = ?", (simulation_id,))
+                        self._conn.execute(
+                            "UPDATE jobs SET reserved_upload_bytes = MAX(COALESCE(reserved_upload_bytes, 0), ?) WHERE simulation_id = ?",
+                            (int(result_bytes), simulation_id),
+                        )
                         self._conn.commit()
                         raise BackendError(
                             507,
@@ -1803,6 +1850,7 @@ class SQLiteHybridRepository:
         error_message: str,
         execution_time_s: float | None,
         cancelled: bool = False,
+        clear_object_key: bool = True,
     ) -> dict[str, Any]:
         now_s = _iso_utc(self._now())
         with self._lock:
@@ -1816,21 +1864,42 @@ class SQLiteHybridRepository:
                 status = "cancelled" if is_cancel else "failed"
                 val_label = "Not Validated (Execution Cancelled)" if is_cancel else "Not Validated (Execution Failed)"
                 err_json = json.dumps({"code": "simulation_cancelled" if is_cancel else error_code, "message": error_message})
+                if clear_object_key or not row.get("result_object_key"):
+                    new_obj_key = None
+                    new_reserved = 0
+                else:
+                    # Preserve object key & reservation so quota keeps tracking the uncleaned S3 blob until deleted.
+                    new_obj_key = row.get("result_object_key")
+                    new_reserved = max(int(row.get("result_bytes") or 0), int(row.get("reserved_upload_bytes") or 0))
                 self._conn.execute(
                     """
                     UPDATE jobs
                     SET status = ?, stage = ?, completed_at_utc = ?, execution_time_s = ?,
                         validation_status = 'fail', validation_label = ?, scientifically_validated = 0,
-                        reserved_upload_bytes = 0, error_json = ?
+                        result_object_key = ?, reserved_upload_bytes = ?, error_json = ?
                     WHERE simulation_id = ?
                     """,
-                    (status, status, now_s, execution_time_s, val_label, err_json, simulation_id),
+                    (status, status, now_s, execution_time_s, val_label, new_obj_key, new_reserved, err_json, simulation_id),
                 )
                 self._conn.execute("UPDATE workers SET active_job_id = NULL WHERE worker_id = ? AND active_job_id = ?", (worker_id, simulation_id))
                 self._audit("worker", worker_id, "job_failed", simulation_id, status, {"code": error_code})
                 updated = self._decode_job(self._conn.execute("SELECT * FROM jobs WHERE simulation_id = ?", (simulation_id,)).fetchone())
                 assert updated is not None
                 return updated
+
+    def clear_failed_object_key(self, simulation_id: str, object_key: str) -> None:
+        with self._lock:
+            with self._conn:
+                self._conn.execute(
+                    """
+                    UPDATE jobs
+                    SET result_object_key = NULL, reserved_upload_bytes = 0
+                    WHERE simulation_id = ?
+                      AND status IN ('failed', 'cancelled')
+                      AND result_object_key = ?
+                    """,
+                    (simulation_id, object_key),
+                )
 
     def reap_expired(self) -> dict[str, Any]:
         now = self._now()

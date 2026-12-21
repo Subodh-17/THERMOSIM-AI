@@ -1,7 +1,7 @@
 # Final Production Release Report — THERMOSIM AI
 
 - **Date:** 2026-12-21
-- **Status:** **Deployed and verified in production on 2026-12-21.** Pushed `f6bda94..b4c723a` and then `df0476c..744b94e`, each time with the user's explicit approval ("Push and verify"). CI, Render and Vercel are green on `744b94e`; see §6 and §8.
+- **Status:** **Deployed and verified in production on 2026-12-21.** Pushed `f6bda94..b4c723a` and then `df0476c..744b94e`, each time with the user's explicit approval ("Push and verify"). CI, Render and Vercel are green on `2becd42`; see §6, §8 and §9.
 
 ## 1. Work completed
 
@@ -121,3 +121,27 @@ Pushed `df0476c..744b94e` (`db30f39`, `7c25d05`, `744b94e`) on the user's "Push 
 | Cost | No services, plans or add-ons created; R2 not activated; **$0/month** |
 
 **Not exercised in production:** a signed-in GPU job, upload, a real failed-then-retried deletion. They would create production data; they are covered by local tests.
+
+## 9. Final push, CI and production verification brief (2026-12-21)
+
+The brief expected local `744b94e` ahead of `origin/master` `df0476c`. That push had already been made on the previous "Push and verify", so nothing new was pushed for code. This section records the brief's checks against the live HEAD **`2becd42`**.
+
+| Area | Verdict | Evidence |
+|---|---|---|
+| Push | **PASS** | Branch `master`, local = `origin/master` = `2becd42`. `db30f39`, `7c25d05`, `744b94e`, `2becd42` reachable remotely. GitHub activity shows plain `push` events (`df0476c→744b94e→2becd42`), no force push. Working tree: only the known untracked `.claude/` and `runs_live`/`bench_tmp` dirs. Secret scan of `df0476c..2becd42` clean. Organizer PDF `7011a8e7…` and `pg_rtx5070_e2e.json` `2526cd6e…` unchanged; checkpoints 5/5. |
+| CI | **PASS** | Run `50800170388` (the only workflow on `2becd42`): `frontend-build-and-test` success, `cloud-api-torch-free` success. `744b94e`: run `50799831692`, both success. |
+| Render | **PASS** | `dep-dckhldff3r2c739pbjs0`, commit `2becd42`, live. `https://thermosim-cloud-api-4dkc.onrender.com`: `/api/health/live` 200; `/api/health/ready` database `ok`, artifact store `ok`, `worker_status: online`, `active_workers: 1`; `worker_cuda_available: true`; `/api/system/info` `torch_version: null` (torch-free). |
+| Vercel | **PASS** | Production alias `thermosim-ai.vercel.app` → `dpl_ovZ6oeatidkHsxHw8Adokeoo7sxH` (commit `2becd42`, READY, target production). Serves `index-CRUpezxg.js` with the L3 strings. Headers: CSP, HSTS (1 year, subdomains), `X-Frame-Options: DENY`, `nosniff`, `strict-origin-when-cross-origin`, restrictive `Permissions-Policy`. |
+| Production security | **PASS** | No token → 401 on `GET /api/simulations`, `DELETE /api/simulations/{id}`, `POST /api/admin/workers/register`. Forged RS256 token → 401 `invalid_token`; `alg=none` token → 401; unsigned worker claim → 401. CORS: trusted-origin `DELETE` preflight 200; untrusted 400 and no `Access-Control-Allow-Origin` on simple requests. CSP `connect-src` = `'self'` + the Render API + Supabase only. Render app logs (12:20 UTC onwards) record only method, path and status: a regex search for bearer tokens, JWTs, `X-Amz-Signature`/`Credential`, private keys, `sb_secret_`, `service_role` and `password=` found nothing. |
+| Browser QA | **PASS, with one pre-existing LOW finding** | Real browser on `https://thermosim-ai.vercel.app`. Overview, Simulation Workspace and Benchmarks in dark and light at 1024 px and 375 px (mobile): 0 px page overflow, 0 elements past the viewport edge on mobile, 0 CSP violations, no failed API calls except the **expected signed-out 401** on `/api/simulations` (read-only catalog mode, not a defect). Recorded Benchmark Evidence renders both source hashes and labels DDP as sample-parallel and XPINN as experimental. Results is correctly disabled until a run exists. Worker note absent while the worker is online (correct, not stale). |
+| L3 control | Not shown live | The **Retry delete** control only appears on a signed-in owner's run whose storage deletion failed. Producing that would need production data and an injected storage fault, which the brief forbids. Verified instead by the live OpenAPI field `deletion_pending`, the live bundle strings, and the local tests (§7). |
+| Worker | **PASS** | Same process since 17:50 local (not restarted again). `online`, CUDA true, RTX 5070, 5 checkpoints at startup and 5/5 SHA match now. One `worker_poll_rejected status=502` at 12:26:10 UTC, the moment Render swapped to `dep-dckhldff3r2c739pbjs0`; it recovered on the next poll. Its log has no URLs, tokens or keys. |
+| Cost | **PASS** | No services, plans, add-ons or billing changes; Cloudflare R2 not activated; $0/month. |
+
+**Browser finding B-01 (LOW, pre-existing, not fixed here).** From 1024 px up to roughly 1070 px wide, signed out, the header nav is 45 px wider than its slot. The last tab, *Benchmarks*, is about 40 % hidden behind the Sign-in/theme controls, and the nav's scroll arrows are hidden from the `lg` breakpoint (1024 px) up. The tab still works by keyboard (focus scrolls it into view), by trackpad scroll and from the Overview's *Performance Benchmarks* button. At 1280 px and at mobile/tablet widths the nav fits or shows arrows. `Navbar.tsx` was last changed in `923d2af` (before this campaign). Suggested fix: keep the arrows (or move the nav to its own row) until the `xl` breakpoint.
+
+**Observation:** for under a second after each page load the header reads *Backend Offline* and the compute card *Unavailable*, until the first `/api/health` response arrives. Pre-existing loading-state wording, not a stale status.
+
+**Not exercised in production:** a signed-in GPU job, an artifact upload, and a real failed-then-retried deletion (these would create or delete production data).
+
+**Final production verdict: PASS.** `2becd42` is live on Render and Vercel, CI is green, and security, browser and worker checks pass. Open items: B-01 and the limitations in §5.

@@ -71,6 +71,9 @@ reports/TASK_027/
 reports/**/*.png
 reports/**/*.jpg
 reports/**/*.jpeg
+# ...except the 17 QA screenshots pinned by tests/fixtures/historical_evidence_sha256.json
+!reports/qa_screenshots_task005B/*.png
+!reports/qa_screenshots_task005C/*.png
 reports/production/review_package/
 deliverables/
 

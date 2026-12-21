@@ -1,7 +1,7 @@
 # Final Production Release Report — THERMOSIM AI
 
 - **Date:** 2026-12-21
-- **Status:** **Release candidate, committed locally. Not pushed and not deployed.** Production still runs `f6bda94` (CI run `50753413020` = success; Render + Vercel as in `PHASE_H5_7_FINAL_PRODUCTION_ACCEPTANCE.md`). The brief allows deployment only with explicit authorization. Section 6 is filled in only after an approved push and a real production check.
+- **Status:** **Deployed and verified in production on 2026-12-21.** Pushed `f6bda94..b4c723a` with the user's explicit approval ("Push and verify"). CI, Render and Vercel are all green on `b4c723a`; see §6.
 
 ## 1. Work completed
 
@@ -16,14 +16,12 @@
 | G. Review | Diff reviewed adversarially. Three important findings (R-01…R-03) and two security findings (R-04, R-05) were all fixed. No CRITICAL or HIGH findings open. |
 | H. Release | Four logically separated commits (§2). Push and deploy await approval. |
 
-## 2. Commits (local, on `master` after `f6bda94`)
+## 2. Commits (pushed to `origin/master`)
 
-1. `feat(pinn)`: experimental 1D XPINN/cPINN prototype, 3-seed validation and the source-term guard.
-2. `fix(backend)`: L1/L2/L4/R2-10 hardening, worker fresh-URL upload retry, local artifact-store Windows path fix, and tests.
-3. `feat(frontend)`: recorded benchmark evidence, worker-status UX, UI fixes, CSP `connect-src` restriction, UI evidence capture.
-4. `docs(release)`: ADR-035, README, traceability, runbook, progress, and the campaign and earlier-phase reports.
-
-The SHAs are listed by `git log f6bda94..HEAD`.
+1. `05bf2c6` feat(pinn): experimental 1D XPINN/cPINN prototype, 3-seed validation and the source-term guard.
+2. `9db35f9` fix(backend): L1/L2/L4/R2-10 hardening, worker fresh-URL upload retry, local artifact-store Windows path fix, and tests.
+3. `f9f45d4` feat(frontend): recorded benchmark evidence, worker-status UX, UI fixes, CSP `connect-src` restriction, UI evidence capture.
+4. `b4c723a` docs(release): ADR-035, README, traceability, runbook, progress, and the campaign and earlier-phase reports.
 
 ## 3. Test results (local, Windows 11, RTX 5070 Laptop GPU, Python 3.11, torch 2.14.0+cu130)
 
@@ -59,6 +57,24 @@ These are listed in `CLAUDE_FINAL_ENGINEERING_AUDIT.md` §2 under "Remaining". M
 
 This report does not claim zero bugs.
 
-## 6. Production verification
+## 6. Production verification (2026-12-21, after deploy)
 
-**Not yet performed.** This section stays empty until a push is approved, CI passes, the Render and Vercel deploys go live, and production is checked: live commit, `/api/health/ready`, worker online, frontend 200, CSP header, and a console/network check.
+| Check | Result |
+|---|---|
+| GitHub Actions CI | Run `50792428198` on `b4c723a`: **success** (`frontend-build-and-test`, `cloud-api-torch-free`) |
+| Render | Deploy `dep-dckgvoom7kps73apni00` (GitHub deployment `8725443218`), commit `b4c723a`, status **live** (11:39:15 → 11:40:05 UTC) |
+| Vercel | Commit status `Vercel: success`, deployment `x1t5VHwQYuGeH9JmiD44uNUK1Gq3`. Serves `index-3p2V-iKI.js`; the *Recorded Benchmark Evidence* section is present in `BenchmarkLab-1v7wkKr2.js` |
+| Frontend | `GET https://thermosim-ai.vercel.app/` → 200 |
+| CSP header (live) | `connect-src 'self' https://thermosim-cloud-api-4dkc.onrender.com https://lydjkfrldbqlfccjbjck.supabase.co` |
+| `/api/health/live` | 200 |
+| `/api/health/ready` | 200: `ready`, `hybrid_api`, database `ok`, artifact store `ok`, `worker_status: online`, `active_workers: 1` |
+| `/api/health` | 200: `worker_cuda_available: true`, 0 active / 0 queued jobs |
+| Public catalog | `GET /api/simulations/cases` → 200 |
+| Auth enforcement | `GET /api/simulations` without a token → 401; a forged RS256 token → 401 `invalid_token` |
+| CORS | `DELETE` preflight from `thermosim-ai.vercel.app` → 200; from an untrusted origin → 400 |
+| Real browser, production page | Every API call (cases, health, system info, case detail) succeeds under the new CSP; **0 CSP violations**. The only console error is the expected signed-out 401 on `/api/simulations` (read-only catalog mode). No worker note shown, which is correct while the worker is online. The page shows source hashes `386e982454d8…` / `d00f6b898fca…`, matching the committed blobs. |
+| Cost | No services, plans or add-ons created; Cloudflare R2 not activated; **$0/month** unchanged |
+
+**Not exercised in production:** a signed-in GPU job submission, artifact upload and deletion. These need the owner's OAuth session and would create production data. They are covered by the local hybrid suite (59 passed) and by the H5.7 acceptance.
+
+**Operator note:** restart the local worker daemon (`rtx5070-laptop-01`) on the new code so that a failed upload retries with a fresh presigned URL (R-01). Until then the old worker reuses its first URL, which now expires after 30 s.

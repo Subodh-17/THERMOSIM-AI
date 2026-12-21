@@ -35,8 +35,6 @@ dist/
 .DS_Store
 Thumbs.db
 *.log
-# ...but logs cited as retained TASK 006 package evidence are committed
-!reports/task006_*_evidence/*.log
 
 # Per-run generated test evidence (TASK 006 Package 1); never retained history
 test-artifacts/
@@ -58,3 +56,26 @@ deliverables/THERMOSIM_AI_PPT_PREPARATION_KIT/
 deliverables/slide_previews/
 frontend/test-results/
 playwright-report/
+
+# Kept locally but not published: organizer document, agent-process notes, repository-housekeeping records,
+# QA screenshots, raw logs, diff dumps and the old slide deck (repository cleanup, 2026-12-21)
+/WCE_Hackathon_2027_PS3.pdf
+/TASK_PROMPT.md
+docs/architecture/AI_TOOL_COORDINATION.md
+reports/TASK_020_GITHUB_REPOSITORY_AUDIT.md
+reports/TASK_022_GITHUB_ATTRIBUTION_AUDIT.md
+reports/TASK_024/
+reports/TASK_025A/
+reports/TASK_026/
+reports/TASK_027/
+reports/**/*.png
+reports/**/*.jpg
+reports/**/*.jpeg
+reports/production/review_package/
+deliverables/
+
+# Local run folders, tool state and the friend handover archive
+reports/*/runs_live/
+reports/*/bench_tmp/
+.claude/
+release/friend-handover/*.zip

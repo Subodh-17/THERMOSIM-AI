@@ -36,7 +36,7 @@
   - Parallel computing & benchmark tests
   - Release ZIP verifier & test-infrastructure tests (`test_retained_historical_qa_evidence_is_unchanged`)
   - Playwright E2E (`test_task013_mobile_ux_e2e.py` and frontend E2E tests)
-- **Raw log path:** `C:\Users\Subodh\.gemini\antigravity\brain\eabaf5d7-8b54-4ffe-a490-939e4b4f88c5\scratch\h54_pytest_full.log`
+- **Raw log path:** `<home>\.gemini\antigravity\brain\eabaf5d7-8b54-4ffe-a490-939e4b4f88c5\scratch\h54_pytest_full.log`
 - **Excluded (1 test file):** `tests/test_hybrid/test_network_separated_pg_e2e.py` (would overwrite `reports/task019_evidence/pg_rtx5070_e2e.json`). *(Last verified `1/1` passed in Phase G.)*
 
 ---

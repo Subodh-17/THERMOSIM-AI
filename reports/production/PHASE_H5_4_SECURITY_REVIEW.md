@@ -20,7 +20,7 @@
 
 ## 2. Independent Claude Code Findings (Read-Only, Verbatim Summary)
 
-Raw log: `C:\Users\Subodh\.gemini\antigravity\brain\eabaf5d7-8b54-4ffe-a490-939e4b4f88c5\scratch\claude_h54_review.txt`
+Raw log: `<home>\.gemini\antigravity\brain\eabaf5d7-8b54-4ffe-a490-939e4b4f88c5\scratch\claude_h54_review.txt`
 
 ### MEDIUM (`4`)
 

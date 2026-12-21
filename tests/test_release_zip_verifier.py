@@ -11,10 +11,15 @@ import sys
 import zipfile
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 VERIFIER_PATH = REPO_ROOT / "reports" / "task020_evidence" / "release" / "verify_release_zip.py"
 PPTX_PATH = REPO_ROOT / "deliverables" / "THERMOSIM_AI_WCE_2027_FINAL.pptx"
 PDF_PATH = REPO_ROOT / "WCE_Hackathon_2027_PS3.pdf"
+
+# The verifier pins the organizer PDF's SHA-256; the PDF is kept locally but not published in Git.
+pytestmark = pytest.mark.skipif(not PDF_PATH.is_file(), reason="organizer PDF is local-only (not tracked in Git)")
 TOP = "THERMOSIM_AI_FINAL_RELEASE"
 
 

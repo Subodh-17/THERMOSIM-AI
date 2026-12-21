@@ -142,7 +142,7 @@ Weaknesses:
 - Size and clutter in the public repo: 757 tracked files, ~114 MB, of which ~57 MB are superseded candidate
   `fields.npz`/`model.pt`; 395 files under `reports/` including old logs (R2-13, overlaps R1-REPO-2).
 - `PROGRESS.md` has ~110 `file:///F:/…` links (broken on GitHub); ~30 tracked files contain local paths with the Windows
-  user name `C:\Users\Subodh\…` (R2-12).
+  user name `<home>\…` (R2-12).
 - Dangling references: `TASK_020_FINAL_TEST_EVIDENCE.md` §7 cites `TASK_020_GITHUB_PUBLICATION.md` (does not exist);
   `PROGRESS.md` cites `reports/TASK_020_FINAL_ACCEPTANCE.md` (does not exist); `TASK_020_GITHUB_REPOSITORY_AUDIT.md` is
   untracked; README:112 mentions a `/jobs` route that does not exist (R2-14).
@@ -181,7 +181,7 @@ Weaknesses:
 | R2-09 | Low | Navbar role can differ from the server role: the UI shows the first role-like claim even if invalid and shows nothing for a generic Supabase sign-in (server: viewer). User learns about "viewer" only from a 403. | `pkceAuth.ts:145-151`; `auth.py:45-57`; `Navbar.tsx:248` | Show "viewer (no run permission)" when no valid THERMOSIM role is present; disable Run with a tooltip. |
 | R2-10 | Low | `register_worker` accepts any PEM type and, on conflict, replaces the public key of an already **active** worker without returning it to `pending`. | `hybrid_repo.py:239-241` (Postgres), `:951-953` (SQLite); `hybrid_api.py:262-277` | Validate Ed25519 at registration; on key change set `status='pending'` and audit the rotation. |
 | R2-11 | Low | Worker `/complete` with metadata lacking `resolution` raises `KeyError` → HTTP 500, and the uploaded object is not cleaned up. | `hybrid_service.py:923-926` | Validate `metadata_json.resolution.{nt,nx}` and raise `BackendError(422, "artifact_schema_invalid")` (already in the cleanup list). |
-| R2-12 | Low | `PROGRESS.md` (~110) and several `docs/` files use `file:///F:/…` links (broken on GitHub); ~30 tracked files contain `C:\Users\Subodh\…` paths. | `git grep -l "file:///"`, `git grep -l "Users[\\/]Subodh"` | Rewrite to repo-relative links; replace local paths with `<repo>` / `<user>` placeholders in reports where practical. |
+| R2-12 | Low | `PROGRESS.md` (~110) and several `docs/` files use `file:///F:/…` links (broken on GitHub); ~30 tracked files contain `<home>\…` paths. | `git grep -l "file:///"`, `git grep -l "Users[\\/]Subodh"` | Rewrite to repo-relative links; replace local paths with `<repo>` / `<user>` placeholders in reports where practical. |
 | R2-13 | Low | Public repo carries ~57 MB of superseded candidate arrays and 395 report files; ZIP ships duplicate legacy/staging benchmark folders and `TASK_PROMPT.md`. | `experiments/pinn/outputs/candidates_*`, `experiments/benchmarks/outputs_legacy_mlp_backup/`, `outputs_task004F8_staging/` | Move superseded artifacts to a GitHub Release asset or drop them from the tip; extend the ZIP exclude rule to legacy/staging folders. |
 | R2-14 | Low | Dangling doc references: `TASK_020_GITHUB_PUBLICATION.md` and `TASK_020_FINAL_ACCEPTANCE.md` do not exist; `TASK_020_GITHUB_REPOSITORY_AUDIT.md` is untracked; README:112 names a non-existent `/jobs` route. | `TASK_020_FINAL_TEST_EVIDENCE.md` §7; `PROGRESS.md`; `README.md:112` | Write and commit the referenced files (or remove the references) before the final ZIP rebuild; fix the README route list. |
 | R2-15 | Low | Worker uses `SimulationManager` private fields `_jobs_lock` / `_jobs`. | `src/thermosim/worker/runner.py:185-186` | Add a small public `wait_for_job(local_id)` on `SimulationManager`. |

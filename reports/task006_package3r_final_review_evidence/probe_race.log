@@ -1,6 +1,0 @@
-jobs: 120 statuses: {'completed': 109, 'cancelled': 11} | poll non-200: 0 | invariant violations: [] 0
-stray files in results/: []
-second open in same process: refused -> Another THERMOSIM backend instance holds the store lock at C
-reopen after close: ok
-garbage index.db: startup fails -> DatabaseError file is not a database
-  lock released after failed open (same db error again): DatabaseError

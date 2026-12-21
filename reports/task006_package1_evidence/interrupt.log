@@ -1,9 +1,0 @@
-============================= test session starts =============================
-platform win32 -- Python 3.11.0, pytest-9.0.2, pluggy-1.6.0
-rootdir: F:\wce 2027 thermosim AI
-configfile: pyproject.toml
-plugins: anyio-4.14.2, hypothesis-6.168.3, langsmith-0.14.4, asyncio-1.4.0, cov-7.1.0, requests-mock-1.12.1
-asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
-collected 1 item
-
-tests\test_frontend_e2e.py 

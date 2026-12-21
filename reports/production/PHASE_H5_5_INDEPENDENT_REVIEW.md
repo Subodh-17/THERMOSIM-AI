@@ -21,7 +21,7 @@ Verdict: *changes needed before release.*
 | **L7** | LOW | Custom `case_id` accepted any `custom-*` string (provenance note; cannot forge validation) | **ACCEPTED / DOCUMENTED** |
 | **L8** | LOW | Quoted header keys missed; `getMessage()` failure skipped traceback redaction | **FIXED & CLOSED** |
 
-Raw Round-1 log: `C:\Users\Subodh\.gemini\antigravity\brain\eabaf5d7-8b54-4ffe-a490-939e4b4f88c5\scratch\claude_h55_review.txt`
+Raw Round-1 log: `<home>\.gemini\antigravity\brain\eabaf5d7-8b54-4ffe-a490-939e4b4f88c5\scratch\claude_h55_review.txt`
 
 ---
 
@@ -35,4 +35,4 @@ Raw Round-1 log: `C:\Users\Subodh\.gemini\antigravity\brain\eabaf5d7-8b54-4ffe-a
   - `clear_failed_object_key` on Postgres updates one terminal row without taking the global advisory lock (benign).
 - **Checks Claude could not run directly (read-only rule):** `pytest` execution (executed independently by Antigravity) and live Postgres/R2.
 
-Raw Round-2 log: `C:\Users\Subodh\.gemini\antigravity\brain\eabaf5d7-8b54-4ffe-a490-939e4b4f88c5\scratch\claude_h55_r2_review.txt`
+Raw Round-2 log: `<home>\.gemini\antigravity\brain\eabaf5d7-8b54-4ffe-a490-939e4b4f88c5\scratch\claude_h55_r2_review.txt`

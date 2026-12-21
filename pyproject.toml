@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "thermosim"
 version = "0.1.0"
-description = "THERMOSIM AI — Physics-Informed Heat Transfer Simulation & Reference Validation Engine (WCE Hackathon 2027 PS3)"
+description = "THERMOSIM AI — Physics-Informed Heat Transfer Simulation & Reference Validation Engine"
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
 dependencies = [

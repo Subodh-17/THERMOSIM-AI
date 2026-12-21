@@ -111,7 +111,7 @@
 ## 7. Phase C Cloudflare R2 Preflight Audit (`2026-12-20T19:35+05:30`)
 
 - **Baseline Commit:** `1b83dfd044ec92f062beec9eddc2d8a02802132a` (`master`, matches `origin/master`, CI run `50634638686` `success`).
-- **Cloudflare Authentication:** Verified via `cloudflare_cloudflare` MCP (`whoami`: `subodh171011@gmail.com`; single account `Subodh171011@gmail.com's Account`, ID `59fa2a65c841281be4fa008969a914d5`, created `2026-12-20T13:42:19Z`).
+- **Cloudflare Authentication:** Verified via `cloudflare_cloudflare` MCP (`whoami`: `<owner-email>`; single account `<owner-email>'s Account`, ID `59fa2a65c841281be4fa008969a914d5`, created `2026-12-20T13:42:19Z`).
 - **R2 Enablement Blocker (Stopped Before Provisioning):**
   - `GET /accounts/59fa2a65c841281be4fa008969a914d5/r2/buckets` → HTTP **`403`**, code **`10042`**: `"Please enable R2 through the Cloudflare Dashboard."`
   - `GET /accounts/59fa2a65c841281be4fa008969a914d5/subscriptions` → HTTP **`403`**, code **`10000`** (missing `billing:read` / `billing:write` scope).

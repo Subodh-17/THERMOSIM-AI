@@ -1,8 +1,0 @@
-2026-12-16 00:54:37,458 WARNING [thermosim.backend] compare_rejected reason=too_many_compares job_id=18d5e9901c714381 max_concurrent_compares=2
-2026-12-16 00:54:37,461 WARNING [thermosim.backend] compare_rejected reason=too_many_compares job_id=18d5e9901c714381 max_concurrent_compares=2
-2026-12-16 00:54:37,477 WARNING [thermosim.backend] compare_rejected reason=too_many_compares job_id=18d5e9901c714381 max_concurrent_compares=2
-2026-12-16 00:54:37,479 WARNING [thermosim.backend] compare_rejected reason=too_many_compares job_id=18d5e9901c714381 max_concurrent_compares=2
-round 1 (clients give up after 0.5 s): ['client-timeout(disconnect)', 'client-timeout(disconnect)']
-  after disconnect: health.compares_in_flight=2, solver threads still running=2
-round 2 (4 more, give up after 0.5 s): [429, 429, 429, 429] -> peak concurrent solver threads=2 (limit 2)
-released: health.compares_in_flight=0

@@ -461,6 +461,8 @@ class SimulationHistoryItem(BaseModel):
     error: ErrorDetail | None = None
     results_available: bool = False
     results_status: Literal["available", "expired", "corrupt", "pending", "unavailable"] = "pending"
+    # L3: a DELETE marked this run but could not remove its stored result yet; retrying DELETE is safe.
+    deletion_pending: bool = False
 
 
 class SimulationListResponse(BaseModel):

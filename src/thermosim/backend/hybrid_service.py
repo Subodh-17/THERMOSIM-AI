@@ -540,6 +540,7 @@ class HybridSimulationService:
                     error=err,
                     results_available=res_avail,
                     results_status=res_status,  # type: ignore[arg-type]
+                    deletion_pending=deleting_flag,
                 )
             )
         return SimulationListResponse(
@@ -583,7 +584,17 @@ class HybridSimulationService:
         if object_key:
             # Execute external object deletion OUTSIDE the DB lock; if it fails, deletion_requested_at stays set
             # and storage quota keeps accounting for the artifact so retrying DELETE is completely safe.
-            self.artifact_store.delete_object(str(object_key))
+            try:
+                self.artifact_store.delete_object(str(object_key))
+            except BackendError as exc:
+                log.warning("deletion_pending simulation_id=%s cause=%s", simulation_id, exc.code)
+                raise BackendError(
+                    exc.status_code if exc.status_code >= 500 else 502,
+                    "deletion_retry_required",
+                    "The run is marked for deletion but its stored result could not be removed yet. "
+                    "Nothing else was changed; retry the deletion.",
+                    details={"deletion_pending": True, "retry_safe": True, "cause": exc.code},
+                ) from None
             artifact_deleted = True
         fin = self.repo.finalize_delete_job(simulation_id, user.sub, artifact_deleted=artifact_deleted)
         return SimulationDeleteResponse(

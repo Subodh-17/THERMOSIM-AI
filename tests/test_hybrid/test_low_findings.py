@@ -111,3 +111,25 @@ def test_local_store_accepts_windows_extended_length_resolve_but_still_blocks_es
     assert store._safe_path(key) == store.root_dir / "results" / "abc" / "sim" / "attempt_1.npz"
     with pytest.raises(BackendError):
         store._safe_path("../outside.npz")
+
+
+def test_local_store_never_resolves_the_file_itself(tmp_path: Path, monkeypatch) -> None:
+    """A file mid-delete can resolve to NTFS's C:\\$Extend\\$Deleted\\...; only the directory may be resolved."""
+    from thermosim.backend.artifacts import LocalDirectoryArtifactStore
+    from thermosim.backend.core import BackendError
+
+    store = LocalDirectoryArtifactStore(tmp_path / "art")
+    real_resolve = Path.resolve
+
+    def _resolve(self: Path, strict: bool = False) -> Path:
+        if self.suffix == ".npz":
+            return Path("C:\\$Extend\\$Deleted\\0132000000043018")
+        return real_resolve(self, strict)
+
+    monkeypatch.setattr(Path, "resolve", _resolve)
+    key = "results/abc/sim/attempt_1.npz"
+    assert store._safe_path(key) == store.root_dir / "results" / "abc" / "sim" / "attempt_1.npz"
+    for bad in ("../x.npz", "results/../../x.npz", "results/..", ""):
+        with pytest.raises(BackendError):
+            store._safe_path(bad)
+    store.delete_object(key)  # missing object: idempotent success

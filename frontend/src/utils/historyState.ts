@@ -46,6 +46,7 @@ export function historyItemToRecentRun(item: SimulationHistoryItem): RecentRunSu
     error: item.error ?? null,
     results_available: item.results_available,
     results_status: item.results_status,
+    deletion_pending: item.deletion_pending ?? false,
   };
 }
 

@@ -882,6 +882,10 @@ export default function App() {
           setAuthError("Authentication expired or required (401). Please sign in before deleting simulations.");
         }
         setBannerError(`${err.code}: ${err.message}`);
+        if (err.code === "deletion_retry_required") {
+          // The run is now marked deletion-pending server-side; refresh so its row offers "Retry delete".
+          void refreshHistory({ offset: historyOffset });
+        }
       } else {
         setBannerError(err instanceof Error ? err.message : "Failed to delete simulation.");
       }

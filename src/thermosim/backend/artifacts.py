@@ -11,6 +11,7 @@ import io
 import logging
 from pathlib import Path
 import re
+import time
 from typing import Any, Protocol
 from urllib.parse import quote, urlparse
 import zipfile
@@ -196,13 +197,17 @@ class LocalDirectoryArtifactStore:
 
     def _safe_path(self, object_key: str) -> Path:
         clean = object_key.lstrip("/")
-        target = (self.root_dir / clean).resolve()
-        # Windows 3.11 resolve() can return the \\?\ form for a file mid-replace/unlink; same path, so drop the prefix.
-        if str(target).startswith("\\\\?\\") and not str(target).startswith("\\\\?\\UNC\\"):
-            target = Path(str(target)[4:])
-        if target == self.root_dir or self.root_dir not in target.parents:
+        lexical = self.root_dir / clean
+        if lexical.name in ("", ".", ".."):
             raise BackendError(400, "invalid_object_key", "Object key escapes artifact root.")
-        return target
+        # Resolve only the directory: on Windows, resolve() of a file another thread is replacing or deleting can
+        # return \\?\C:\... or NTFS's C:\$Extend\$Deleted\... path, which would wrongly fail the containment check.
+        parent = lexical.parent.resolve()
+        if str(parent).startswith("\\\\?\\") and not str(parent).startswith("\\\\?\\UNC\\"):
+            parent = Path(str(parent)[4:])
+        if parent != self.root_dir and self.root_dir not in parent.parents:
+            raise BackendError(400, "invalid_object_key", "Object key escapes artifact root.")
+        return parent / lexical.name
 
     def ping(self) -> bool:
         return self.root_dir.is_dir()
@@ -259,7 +264,15 @@ class LocalDirectoryArtifactStore:
         return data
 
     def delete_object(self, object_key: str) -> None:
-        self._safe_path(object_key).unlink(missing_ok=True)
+        target = self._safe_path(object_key)
+        try:
+            target.unlink(missing_ok=True)
+        except PermissionError:
+            # Windows: a concurrent delete left the file delete-pending; it is gone once that handle closes.
+            if target.exists():
+                time.sleep(0.05)
+                if target.exists():
+                    raise BackendError(502, "artifact_store_error", "Local artifact delete failed (file in use).") from None
 
 
 def _hmac_sha256(key: bytes, msg: str) -> bytes:

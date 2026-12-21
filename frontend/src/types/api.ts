@@ -502,6 +502,8 @@ export interface SimulationHistoryItem {
   error?: ErrorDetail | null;
   results_available: boolean;
   results_status: ResultsAvailabilityStatus;
+  /** Hybrid: a delete was accepted but the stored result could not be removed yet; retrying is safe. */
+  deletion_pending?: boolean;
 }
 
 export interface SimulationListResponse {
@@ -549,4 +551,5 @@ export interface RecentRunSummary {
   error?: ErrorDetail | null;
   results_available?: boolean;
   results_status?: ResultsAvailabilityStatus;
+  deletion_pending?: boolean;
 }

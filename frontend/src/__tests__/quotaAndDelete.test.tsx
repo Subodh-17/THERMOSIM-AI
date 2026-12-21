@@ -107,4 +107,56 @@ describe("Phase G storage quota & explicit owner deletion", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirm delete sim_del_01" }));
     await waitFor(() => expect(onDelete).toHaveBeenCalledWith("sim_del_01"));
   });
+
+  it("L3: a deletion-pending run offers a confirmed retry instead of a plain delete", async () => {
+    const onDelete = vi.fn();
+    const pending: RecentRunSummary = {
+      ...SAMPLE_RUN,
+      results_available: false,
+      results_status: "unavailable",
+      deletion_pending: true,
+    };
+    render(
+      <OverviewDashboard
+        health={null}
+        systemInfo={null}
+        cases={[]}
+        recentRuns={[pending]}
+        onOpenCase={vi.fn()}
+        onInspectSimulation={vi.fn()}
+        onDeleteSimulation={onDelete}
+        onGoToWorkspace={vi.fn()}
+        onGoToBenchmarks={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: "Delete sim_del_01" })).toBeNull();
+    const retry = screen.getByRole("button", { name: "Retry deleting sim_del_01" });
+    expect(retry).toHaveTextContent("Retry delete");
+    expect(retry.getAttribute("title")).toMatch(/Retrying is safe/);
+
+    fireEvent.click(retry);
+    expect(onDelete).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm delete sim_del_01" }));
+    await waitFor(() => expect(onDelete).toHaveBeenCalledWith("sim_del_01"));
+  });
+
+  it("L3: surfaces deletion_retry_required as a structured, retryable error", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          error: {
+            code: "deletion_retry_required",
+            message: "The run is marked for deletion but its stored result could not be removed yet.",
+            details: { deletion_pending: true, retry_safe: true, cause: "artifact_store_error" },
+          },
+        }),
+        { status: 502, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    await expect(apiClient.deleteSimulation("sim_del_01")).rejects.toMatchObject<Partial<ApiClientError>>({
+      status: 502,
+      code: "deletion_retry_required",
+    });
+  });
 });

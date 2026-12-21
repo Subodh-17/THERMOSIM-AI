@@ -600,16 +600,21 @@ export function OverviewDashboard({
                             ) : (
                               <button
                                 type="button"
-                                aria-label={`Delete ${run.simulation_id}`}
+                                aria-label={run.deletion_pending ? `Retry deleting ${run.simulation_id}` : `Delete ${run.simulation_id}`}
+                                title={
+                                  run.deletion_pending
+                                    ? "Deletion pending: the stored result could not be removed yet. Retrying is safe."
+                                    : undefined
+                                }
                                 onClick={() => setConfirmDeleteId(run.simulation_id)}
                                 className="rounded border px-2 py-1 text-xs font-medium"
                                 style={{
                                   backgroundColor: "var(--bg-subtle)",
-                                  borderColor: "var(--border-subtle)",
-                                  color: "var(--text-secondary)",
+                                  borderColor: run.deletion_pending ? "var(--warn-border, rgba(245, 158, 11, 0.45))" : "var(--border-subtle)",
+                                  color: run.deletion_pending ? "var(--warn-fg)" : "var(--text-secondary)",
                                 }}
                               >
-                                Delete
+                                {run.deletion_pending ? "Retry delete" : "Delete"}
                               </button>
                             )
                           )}

@@ -61,12 +61,26 @@ These are the production HeatPINN checkpoints only. XPINN/cPINN results stay sep
 
 ## 6. CI verification
 
-PENDING_CI
+Release commit `ae69c44` (pushed `54e130d..ae69c44`, normal push). GitHub Actions run `50823896697`: `frontend-build-and-test` success (Vitest, tsc, build), `cloud-api-torch-free` success. On Linux CI `test_local_artifact_store_links.py` ran **6/6 passed**, including the file-symlink case skipped on Windows. A green CI run is not by itself production verification; see §7.
 
 ## 7. Deployment and live production readiness
 
-PENDING_PROD
+| Check | Result |
+|---|---|
+| Render | `dep-dckjimvf3r2c739sf87g`, commit `ae69c44`, **live** (14:36:11 → 14:36:59 UTC) |
+| Vercel | `dpl_CeTSZREy1BkjFiG3pQincrWom1zG`, commit `ae69c44`, READY, production; `thermosim-ai.vercel.app` serves `index-DOPbVlJe.js`, which contains the new worker-status text, the overlay arrow classes and `deletion_blocked_storage_access`; the Benchmarks chunk contains "sample-parallel (Gloo)" |
+| `/api/health/live`, `/ready` | 200; `ready`, `hybrid_api`, database `ok`, artifact store `ok`, worker `online`, 1 active worker |
+| `/api/health`, `/api/system/info` | v0.2.0, worker CUDA true, 0 active / 0 queued jobs; `torch_version` null (API torch-free) |
+| Auth | `/api/simulations` without a token → 401 (expected) |
+| Headers / CSP | `connect-src 'self' https://thermosim-cloud-api-4dkc.onrender.com https://lydjkfrldbqlfccjbjck.supabase.co`; HSTS, `X-Frame-Options: DENY`, `nosniff` present |
+| Live nav, 1024×768 signed out (real Sign-in button) | nav 523 px, 47 px overflow → right arrow; 1 click brings Benchmarks fully into view (before this release: 91 px hidden behind a 44 px narrower nav); Benchmarks opens with Recorded Benchmark Evidence; page overflow 0; 0 CSP violations; only failed request the expected signed-out 401 |
+| Retained production data (read-only SQL) | 4 completed jobs, 915,204 committed bytes (unchanged), 0 reserved, 0 deletion-pending |
+| Migration state | `schema_migrations` = `[2,3,4]`; `idx_audit_log_deleted_target_actor` absent — migration 004 **not applied** (needs owner approval; API correct without it) |
+| Worker | `rtx5070-laptop-01` online with CUDA, but still running the pre-release worker process (restart needed to pick up the IR-MED-01 client; not done without approval) |
+| Cost | $0/month; nothing created, upgraded or enabled |
+
+No production job, upload, deletion or fault injection was performed.
 
 ## 8. Verdict
 
-PENDING_VERDICT
+**PASS WITH LIMITATIONS.** All 7 findings are resolved in code and tested (IR-LOW-03's index is shipped as a migration but not yet applied to the production database). CI is green and commit `ae69c44` is live on Render and Vercel with production readiness verified. Open items: apply migration 004 (owner approval), restart the RTX 5070 worker to run the new upload client (owner approval), and the limits listed in the release report §10. Authenticated production E2E was not performed.

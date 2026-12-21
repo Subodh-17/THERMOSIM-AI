@@ -57,7 +57,7 @@ See [`ENGINEERING_HARDENING_TEST_EVIDENCE.md`](ENGINEERING_HARDENING_TEST_EVIDEN
 
 ## 8–9. CI, deployment and live production verification
 
-Recorded after push in the evidence file, §6–§7.
+Release commit `ae69c44`. CI run `50823896697` success (both jobs). Render `dep-dckjimvf3r2c739sf87g` live on `ae69c44`; Vercel `dpl_CeTSZREy1BkjFiG3pQincrWom1zG` READY on `ae69c44`, serving the new bundle. Live readiness, auth, CSP, nav at 1024 px and retained data (4 jobs, 915,204 B) verified; details in the evidence file §6–§7.
 
 ## 10. Remaining limitations and blocked checks
 
@@ -71,4 +71,4 @@ Recorded after push in the evidence file, §6–§7.
 
 ## 11. Verdict
 
-See evidence §8 (filled after production verification).
+**PASS WITH LIMITATIONS** — all seven findings resolved in code and tested; deployed and verified in production except that migration 004 is not applied and the worker still runs the previous upload client (both await the owner's approval). See evidence §8.

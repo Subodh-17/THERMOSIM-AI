@@ -1,0 +1,339 @@
+{
+  "case_id": "Case-0",
+  "protocol": {
+    "seeds": [
+      42,
+      43,
+      44
+    ],
+    "cuda_warmup": true,
+    "alternating_order": true,
+    "adam_steps": 800,
+    "lbfgs_max_iter": 100,
+    "n_interior_total": 1024,
+    "n_ic_total": 128,
+    "n_bc_per_end_matched": 128,
+    "inference_timing_scope": "end_to_end_numpy_meshgrid_h2d_forward_d2h",
+    "flux_loss_normalized_by_k_ref": true
+  },
+  "environment": {
+    "torch": "2.14.0+cu130",
+    "cuda_available": true,
+    "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+    "allow_tf32": false
+  },
+  "xpinn_cpinn_2sub_summary": {
+    "training_time_s": {
+      "mean": 28.97136706666667,
+      "std": 2.0148708015857197,
+      "min": 27.03850969999985,
+      "max": 31.05929079999987
+    },
+    "inference_time_s": {
+      "mean": 0.001994300000660587,
+      "std": 0.000664608464186554,
+      "min": 0.0015863000007811934,
+      "max": 0.002761200001259567
+    },
+    "final_loss": {
+      "mean": 0.0004791505210674575,
+      "std": 4.907268750210641e-05,
+      "min": 0.00042251001360049033,
+      "max": 0.0005088914591757125
+    },
+    "rel_l2_delta_t": {
+      "mean": 0.004721486155529846,
+      "std": 0.0005056343475987097,
+      "min": 0.00415515157370427,
+      "max": 0.005127596317496267
+    },
+    "mae": {
+      "mean": 0.0009611555647689999,
+      "std": 0.0001073538262996805,
+      "min": 0.0008501074032719179,
+      "max": 0.0010643878564698546
+    },
+    "rmse": {
+      "mean": 0.0011994688694415797,
+      "std": 0.00012845376207546968,
+      "min": 0.0010555945302586954,
+      "max": 0.001302639032563224
+    },
+    "l_inf": {
+      "mean": 0.005737350288097794,
+      "std": 0.0011293479994092786,
+      "min": 0.004571281019035699,
+      "max": 0.006825992229321974
+    },
+    "pde_residual_mse": {
+      "mean": 0.00035728850911345743,
+      "std": 2.455155592698224e-05,
+      "min": 0.00033481318054848095,
+      "max": 0.0003834902504760065
+    },
+    "interface_temp_jump_rmse": {
+      "mean": 0.0008676642227982201,
+      "std": 0.0004631094765833702,
+      "min": 0.0005490927626883422,
+      "max": 0.001398910375349852
+    },
+    "interface_temp_jump_max": {
+      "mean": 0.0028392248632144457,
+      "std": 0.001105925350606446,
+      "min": 0.0016067229325276156,
+      "max": 0.003744915155971945
+    },
+    "interface_flux_jump_rmse": {
+      "mean": 0.0006940123546905477,
+      "std": 0.00015446823704675302,
+      "min": 0.0005640827774695387,
+      "max": 0.0008648032505653245
+    },
+    "interface_flux_jump_max": {
+      "mean": 0.0027373088831049615,
+      "std": 0.0013572098742575943,
+      "min": 0.0015507738403648485,
+      "max": 0.004217210256211237
+    },
+    "max_energy_imbalance": {
+      "mean": 0.003983219748807463,
+      "std": 0.0019480632939922868,
+      "min": 0.002293444031260058,
+      "max": 0.00611397078680765
+    },
+    "final_energy_imbalance": {
+      "mean": 0.002208532540921411,
+      "std": 0.0019074579143904626,
+      "min": 0.0005394208155024799,
+      "max": 0.0042876546860050185
+    }
+  },
+  "single_domain_matched_summary": {
+    "training_time_s": {
+      "mean": 10.458958366667503,
+      "std": 0.10363059635873635,
+      "min": 10.385321900001145,
+      "max": 10.577462299999752
+    },
+    "inference_time_s": {
+      "mean": 0.001246466667604788,
+      "std": 2.3233670338926084e-05,
+      "min": 0.0012199999982840382,
+      "max": 0.0012635000020964071
+    },
+    "final_loss": {
+      "mean": 0.0001377342726458142,
+      "std": 4.407446898960605e-05,
+      "min": 8.735762637360696e-05,
+      "max": 0.00016918390151550303
+    },
+    "rel_l2_delta_t": {
+      "mean": 0.0022001981824826358,
+      "std": 0.000811518863303268,
+      "min": 0.0014913534851053957,
+      "max": 0.0030853909728380414
+    },
+    "mae": {
+      "mean": 0.0004265985719443663,
+      "std": 0.0001587150672809256,
+      "min": 0.00028361065546449546,
+      "max": 0.0005973715027190124
+    },
+    "rmse": {
+      "mean": 0.0005589488435540502,
+      "std": 0.00020616212383824155,
+      "min": 0.0003788705546921985,
+      "max": 0.000783827443323297
+    },
+    "l_inf": {
+      "mean": 0.002867908432704776,
+      "std": 0.0007833997286248319,
+      "min": 0.001974509404255323,
+      "max": 0.0034374646389883426
+    },
+    "pde_residual_mse": {
+      "mean": 0.0001305154363562765,
+      "std": 2.9679810541656584e-05,
+      "min": 9.662984998543387e-05,
+      "max": 0.00015189854833844567
+    },
+    "max_energy_imbalance": {
+      "mean": 0.005909699588594557,
+      "std": 0.005895961020195687,
+      "min": 0.0010666214733106808,
+      "max": 0.01247500530576388
+    },
+    "final_energy_imbalance": {
+      "mean": 0.0004454216243370949,
+      "std": 0.00035551495593799366,
+      "min": 6.839257393489147e-05,
+      "max": 0.0007745693791114492
+    }
+  },
+  "xpinn_cpinn_2sub_runs": [
+    {
+      "seed": 42,
+      "order": "xpinn_first",
+      "method": "xpinn_cpinn_1d",
+      "n_subdomains": 2,
+      "total_params": 4482,
+      "device": "cuda",
+      "dtype": "float64",
+      "grid_shape": [
+        101,
+        101
+      ],
+      "training_time_s": 31.05929079999987,
+      "inference_time_s": 0.002761200001259567,
+      "final_loss": 0.0005060500904261697,
+      "rel_l2_delta_t": 0.004881710575389001,
+      "mae": 0.0009689714345652272,
+      "rmse": 0.0012401730455028196,
+      "l_inf": 0.00581477761593571,
+      "pde_residual_mse": 0.00033481318054848095,
+      "interface_temp_jump_rmse": 0.001398910375349852,
+      "interface_temp_jump_max": 0.003744915155971945,
+      "interface_flux_jump_rmse": 0.0005640827774695387,
+      "interface_flux_jump_max": 0.0015507738403648485,
+      "max_energy_imbalance": 0.002293444031260058,
+      "final_energy_imbalance": 0.0005394208155024799
+    },
+    {
+      "seed": 43,
+      "order": "xpinn_second",
+      "method": "xpinn_cpinn_1d",
+      "n_subdomains": 2,
+      "total_params": 4482,
+      "device": "cuda",
+      "dtype": "float64",
+      "grid_shape": [
+        101,
+        101
+      ],
+      "training_time_s": 27.03850969999985,
+      "inference_time_s": 0.0016353999999410007,
+      "final_loss": 0.00042251001360049033,
+      "rel_l2_delta_t": 0.00415515157370427,
+      "mae": 0.0008501074032719179,
+      "rmse": 0.0010555945302586954,
+      "l_inf": 0.004571281019035699,
+      "pde_residual_mse": 0.00035356209631588493,
+      "interface_temp_jump_rmse": 0.0005490927626883422,
+      "interface_temp_jump_max": 0.0016067229325276156,
+      "interface_flux_jump_rmse": 0.0008648032505653245,
+      "interface_flux_jump_max": 0.004217210256211237,
+      "max_energy_imbalance": 0.0035422444283546794,
+      "final_energy_imbalance": 0.0017985221212567348
+    },
+    {
+      "seed": 44,
+      "order": "xpinn_first",
+      "method": "xpinn_cpinn_1d",
+      "n_subdomains": 2,
+      "total_params": 4482,
+      "device": "cuda",
+      "dtype": "float64",
+      "grid_shape": [
+        101,
+        101
+      ],
+      "training_time_s": 28.816300700000284,
+      "inference_time_s": 0.0015863000007811934,
+      "final_loss": 0.0005088914591757125,
+      "rel_l2_delta_t": 0.005127596317496267,
+      "mae": 0.0010643878564698546,
+      "rmse": 0.001302639032563224,
+      "l_inf": 0.006825992229321974,
+      "pde_residual_mse": 0.0003834902504760065,
+      "interface_temp_jump_rmse": 0.0006549895303564656,
+      "interface_temp_jump_max": 0.0031660365011437763,
+      "interface_flux_jump_rmse": 0.0006531510360367797,
+      "interface_flux_jump_max": 0.0024439425527387976,
+      "max_energy_imbalance": 0.00611397078680765,
+      "final_energy_imbalance": 0.0042876546860050185
+    }
+  ],
+  "single_domain_matched_runs": [
+    {
+      "order": "single_second",
+      "seed": 42,
+      "method": "single_domain_heatpinn_matched",
+      "n_subdomains": 1,
+      "total_params": 4897,
+      "device": "cuda",
+      "dtype": "float64",
+      "grid_shape": [
+        101,
+        101
+      ],
+      "training_time_s": 10.385321900001145,
+      "inference_time_s": 0.0012559000024339184,
+      "final_loss": 0.00015666129004833257,
+      "rel_l2_delta_t": 0.0020238500895044696,
+      "mae": 0.00039881355764959103,
+      "rmse": 0.0005141485326466548,
+      "l_inf": 0.0034374646389883426,
+      "pde_residual_mse": 0.00014301791074494997,
+      "interface_temp_jump_rmse": null,
+      "interface_temp_jump_max": null,
+      "interface_flux_jump_rmse": null,
+      "interface_flux_jump_max": null,
+      "max_energy_imbalance": 0.01247500530576388,
+      "final_energy_imbalance": 0.0007745693791114492
+    },
+    {
+      "order": "single_first",
+      "seed": 43,
+      "method": "single_domain_heatpinn_matched",
+      "n_subdomains": 1,
+      "total_params": 4897,
+      "device": "cuda",
+      "dtype": "float64",
+      "grid_shape": [
+        101,
+        101
+      ],
+      "training_time_s": 10.41409090000161,
+      "inference_time_s": 0.0012199999982840382,
+      "final_loss": 0.00016918390151550303,
+      "rel_l2_delta_t": 0.0030853909728380414,
+      "mae": 0.0005973715027190124,
+      "rmse": 0.000783827443323297,
+      "l_inf": 0.0031917512548706615,
+      "pde_residual_mse": 0.00015189854833844567,
+      "interface_temp_jump_rmse": null,
+      "interface_temp_jump_max": null,
+      "interface_flux_jump_rmse": null,
+      "interface_flux_jump_max": null,
+      "max_energy_imbalance": 0.0010666214733106808,
+      "final_energy_imbalance": 6.839257393489147e-05
+    },
+    {
+      "order": "single_second",
+      "seed": 44,
+      "method": "single_domain_heatpinn_matched",
+      "n_subdomains": 1,
+      "total_params": 4897,
+      "device": "cuda",
+      "dtype": "float64",
+      "grid_shape": [
+        101,
+        101
+      ],
+      "training_time_s": 10.577462299999752,
+      "inference_time_s": 0.0012635000020964071,
+      "final_loss": 8.735762637360696e-05,
+      "rel_l2_delta_t": 0.0014913534851053957,
+      "mae": 0.00028361065546449546,
+      "rmse": 0.0003788705546921985,
+      "l_inf": 0.001974509404255323,
+      "pde_residual_mse": 9.662984998543387e-05,
+      "interface_temp_jump_rmse": null,
+      "interface_temp_jump_max": null,
+      "interface_flux_jump_rmse": null,
+      "interface_flux_jump_max": null,
+      "max_energy_imbalance": 0.00418747198670911,
+      "final_energy_imbalance": 0.0004933029199649441
+    }
+  ]
+}

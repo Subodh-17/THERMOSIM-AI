@@ -197,6 +197,9 @@ class LocalDirectoryArtifactStore:
     def _safe_path(self, object_key: str) -> Path:
         clean = object_key.lstrip("/")
         target = (self.root_dir / clean).resolve()
+        # Windows 3.11 resolve() can return the \\?\ form for a file mid-replace/unlink; same path, so drop the prefix.
+        if str(target).startswith("\\\\?\\") and not str(target).startswith("\\\\?\\UNC\\"):
+            target = Path(str(target)[4:])
         if target == self.root_dir or self.root_dir not in target.parents:
             raise BackendError(400, "invalid_object_key", "Object key escapes artifact root.")
         return target

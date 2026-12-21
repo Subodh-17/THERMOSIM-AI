@@ -1050,7 +1050,7 @@ class HybridSimulationService:
                 obj_key,
                 content_length=payload.result_bytes,
                 sha256_hex=payload.result_sha256,
-                expires_in_s=120,
+                expires_in_s=int(min(120.0, self.settings.worker_lease_s)),  # a lost lease must not leave a live upload URL
             )
         except Exception:
             self.repo.release_upload_reservation(

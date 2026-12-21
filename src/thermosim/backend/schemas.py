@@ -56,6 +56,20 @@ class WorkerRegisterRequest(BaseModel):
     display_name: str = Field(..., min_length=1, max_length=128)
     public_key_pem: str = Field(..., min_length=32, max_length=4096)
 
+    @field_validator("public_key_pem")
+    @classmethod
+    def _require_ed25519(cls, v: str) -> str:
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+        from cryptography.hazmat.primitives.serialization import load_pem_public_key
+
+        try:
+            key = load_pem_public_key(v.encode("utf-8"))
+        except Exception as exc:
+            raise ValueError("public_key_pem is not a valid PEM public key.") from exc
+        if not isinstance(key, Ed25519PublicKey):
+            raise ValueError("public_key_pem must be an Ed25519 public key.")
+        return v
+
 
 class WorkerHeartbeatRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -84,7 +98,7 @@ class WorkerUploadUrlRequest(BaseModel):
 
     attempt: int = Field(..., ge=1)
     result_bytes: int = Field(..., ge=1, le=33_554_432)
-    result_sha256: str = Field(..., min_length=64, max_length=64)
+    result_sha256: str = Field(..., min_length=64, max_length=64, pattern=r"^[0-9a-fA-F]{64}$")
 
 
 class WorkerUploadUrlResponse(BaseModel):
@@ -98,7 +112,7 @@ class WorkerCompleteRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     attempt: int = Field(..., ge=1)
-    result_sha256: str = Field(..., min_length=64, max_length=64)
+    result_sha256: str = Field(..., min_length=64, max_length=64, pattern=r"^[0-9a-fA-F]{64}$")
     result_bytes: int = Field(..., ge=1, le=33_554_432)
     execution_time_s: float = Field(..., ge=0.0)
     validation_status: str = Field(..., min_length=1, max_length=64)

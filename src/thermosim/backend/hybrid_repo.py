@@ -56,7 +56,7 @@ class HybridJobRepository(Protocol):
         public_key_pem: str,
         initial_status: str = "pending",
     ) -> dict[str, Any]: ...
-    def set_worker_status(self, worker_id: str, status: str) -> dict[str, Any]: ...
+    def set_worker_status(self, worker_id: str, status: str, actor_id: str = "operator") -> dict[str, Any]: ...
     def get_worker(self, worker_id: str) -> dict[str, Any] | None: ...
     def consume_worker_nonce(self, worker_id: str, nonce: str, ttl_s: int = 90) -> bool: ...
     def record_heartbeat(
@@ -257,7 +257,10 @@ class PostgresHybridRepository:
                 VALUES (%s, %s, %s, %s)
                 ON CONFLICT (worker_id) DO UPDATE
                 SET display_name = EXCLUDED.display_name,
-                    public_key_pem = EXCLUDED.public_key_pem
+                    public_key_pem = EXCLUDED.public_key_pem,
+                    status = CASE WHEN workers.status = 'revoked' THEN 'revoked'
+                                  WHEN workers.public_key_pem <> EXCLUDED.public_key_pem
+                                  THEN 'pending' ELSE workers.status END
                 RETURNING *
                 """,
                 (worker_id, display_name, public_key_pem, initial_status),
@@ -266,7 +269,7 @@ class PostgresHybridRepository:
             self._audit(cur, "system", "control_plane", "worker_registered", worker_id, "ok", {"status": row["status"]})
             return row
 
-    def set_worker_status(self, worker_id: str, status: str) -> dict[str, Any]:
+    def set_worker_status(self, worker_id: str, status: str, actor_id: str = "operator") -> dict[str, Any]:
         if status not in ("pending", "active", "revoked"):
             raise ValueError(f"Invalid worker status '{status}'.")
         with self._tx() as cur:
@@ -274,7 +277,7 @@ class PostgresHybridRepository:
             row = cur.fetchone()
             if row is None:
                 raise BackendError(404, "worker_unknown", f"Unknown worker '{worker_id}'.")
-            self._audit(cur, "system", "operator", "worker_status_changed", worker_id, status, {})
+            self._audit(cur, "system" if actor_id == "operator" else "user", actor_id, "worker_status_changed", worker_id, status, {})
             return dict(row)
 
     def get_worker(self, worker_id: str) -> dict[str, Any] | None:
@@ -1252,7 +1255,10 @@ class SQLiteHybridRepository:
                     VALUES (?, ?, ?, ?, ?)
                     ON CONFLICT(worker_id) DO UPDATE SET
                         display_name = excluded.display_name,
-                        public_key_pem = excluded.public_key_pem
+                        public_key_pem = excluded.public_key_pem,
+                        status = CASE WHEN workers.status = 'revoked' THEN 'revoked'
+                                      WHEN workers.public_key_pem <> excluded.public_key_pem
+                                      THEN 'pending' ELSE workers.status END
                     """,
                     (worker_id, display_name, public_key_pem, initial_status, now_s),
                 )
@@ -1261,7 +1267,7 @@ class SQLiteHybridRepository:
                 self._audit("system", "control_plane", "worker_registered", worker_id, "ok", {"status": row["status"]})
                 return row
 
-    def set_worker_status(self, worker_id: str, status: str) -> dict[str, Any]:
+    def set_worker_status(self, worker_id: str, status: str, actor_id: str = "operator") -> dict[str, Any]:
         if status not in ("pending", "active", "revoked"):
             raise ValueError(f"Invalid worker status '{status}'.")
         with self._lock:
@@ -1270,7 +1276,7 @@ class SQLiteHybridRepository:
                 if cur.rowcount == 0:
                     raise BackendError(404, "worker_unknown", f"Unknown worker '{worker_id}'.")
                 row = self._decode_worker(self._conn.execute("SELECT * FROM workers WHERE worker_id = ?", (worker_id,)).fetchone())
-                self._audit("system", "operator", "worker_status_changed", worker_id, status, {})
+                self._audit("system" if actor_id == "operator" else "user", actor_id, "worker_status_changed", worker_id, status, {})
                 assert row is not None
                 return row
 

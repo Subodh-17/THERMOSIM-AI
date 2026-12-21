@@ -252,13 +252,22 @@ class WorkerRunner:
                 "exec_mode_resolved": ljob.exec_mode_resolved,
             }
 
-            up = self.client.request_upload_url(
-                remote_id,
-                attempt=attempt,
-                result_bytes=size_bytes,
-                result_sha256=sha256_hex,
-            )
-            self.client.upload_presigned_npz(up["put_url"], up["headers"], npz_bytes)
+            # A presigned PUT lives no longer than the lease (L1), so a failed upload retries with a fresh URL;
+            # re-requesting is idempotent for the same attempt while the lease is held.
+            for put_try in range(2):
+                up = self.client.request_upload_url(
+                    remote_id,
+                    attempt=attempt,
+                    result_bytes=size_bytes,
+                    result_sha256=sha256_hex,
+                )
+                try:
+                    self.client.upload_presigned_npz(up["put_url"], up["headers"], npz_bytes)
+                    break
+                except WorkerAPIError as exc:
+                    if put_try == 1 or exc.code != "artifact_upload_failed":
+                        raise
+                    log.warning("artifact_upload_retry_fresh_url simulation_id=%s status=%s", remote_id, exc.status_code)
             for comp_attempt in range(3):
                 try:
                     self.client.complete_job(

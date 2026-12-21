@@ -129,7 +129,7 @@ class OIDCVerifier:
                 options={"require": ["exp", "iss", "aud", "sub"]},
             )
         except InvalidTokenError as exc:
-            raise BackendError(401, "unauthorized", f"Token verification failed: {exc}") from exc
+            raise BackendError(401, "unauthorized", "Token verification failed.") from exc
 
         sub = str(claims.get("sub") or "").strip()
         if not sub:

@@ -295,7 +295,7 @@ async def admin_set_worker_status(
     svc: HybridSimulationService = Depends(get_hybrid_service),
 ) -> dict[str, Any]:
     require_role(user, ("admin",))
-    return await _run_in_pool(svc.runtime.control_executor, svc.repo.set_worker_status, worker_id, status)
+    return await _run_in_pool(svc.runtime.control_executor, svc.repo.set_worker_status, worker_id, status, user.sub)
 
 
 # --- Internal Outbound-Worker Plane (/api/internal/workers/*, Ed25519 Signed Only) ---

@@ -520,6 +520,7 @@ export type HistoryLoadState =
   | { phase: "loading" }
   | { phase: "ready" }
   | { phase: "reconnecting"; message: string }
+  | { phase: "sign_in_required" }
   | { phase: "unavailable"; message: string }
   | { phase: "error"; message: string };
 

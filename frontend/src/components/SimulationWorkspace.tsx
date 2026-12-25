@@ -24,6 +24,7 @@ import {
   validateSimulationDraft,
 } from "../utils/simulationRequest";
 import { DomainSchematic } from "./DomainSchematic";
+import { RunBlockedNotice } from "./RunBlockedNotice";
 
 interface SimulationWorkspaceProps {
   cases: CaseSummaryResponse[];
@@ -38,6 +39,9 @@ interface SimulationWorkspaceProps {
   onSubmitSimulation: (req: SimulationRunRequest) => void;
   onCancelSimulation: (simId: string) => void;
   onResumePolling: (simId: string) => void;
+  /** Why a new run cannot start, or null/undefined when it can. */
+  runBlocked?: string | null;
+  onViewSample?: () => void;
 }
 
 function makeDefaultBcDraft(kind: BoundaryKind = "neumann", value = 0, h = 0, t_inf = 300): BcDraft {
@@ -94,6 +98,8 @@ export function SimulationWorkspace({
   onSubmitSimulation,
   onCancelSimulation,
   onResumePolling,
+  runBlocked = null,
+  onViewSample,
 }: SimulationWorkspaceProps) {
   const [customMode, setCustomMode] = useState(false);
   const [executionMode, setExecutionMode] = useState<ExecutionMode>("pinn_pretrained");
@@ -278,7 +284,7 @@ export function SimulationWorkspace({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (validationErrors.length > 0) return;
+    if (validationErrors.length > 0 || runBlocked) return;
     onSubmitSimulation(buildSimulationRequest(draft));
   };
 
@@ -479,7 +485,8 @@ export function SimulationWorkspace({
           )}
           <button
             type="submit"
-            disabled={validationErrors.length > 0 || isSubmitting || isLoadingCaseDetail || Boolean(isRunning)}
+            disabled={validationErrors.length > 0 || isSubmitting || isLoadingCaseDetail || Boolean(isRunning) || Boolean(runBlocked)}
+            aria-describedby={runBlocked ? "workspace-run-blocked" : undefined}
             className="btn-primary inline-flex items-center gap-2 rounded px-4 py-2 text-sm font-medium disabled:cursor-not-allowed"
           >
             <Play className="h-4 w-4" aria-hidden="true" />
@@ -487,6 +494,8 @@ export function SimulationWorkspace({
           </button>
         </div>
       </div>
+
+      {runBlocked && <RunBlockedNotice id="workspace-run-blocked" reason={runBlocked} onViewSample={onViewSample} />}
 
       {customMode ? (
         <div

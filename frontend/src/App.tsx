@@ -32,6 +32,7 @@ import {
   writeStoredActiveSimulationId,
   writeStoredActiveTab,
 } from "./utils/historyState";
+import { runBlockReason } from "./utils/runAccess";
 import { applyTheme, readInitialTheme } from "./utils/theme";
 
 // Bounded exponential backoff: 250ms..4s cap across 11 retries (~31.75s total), spanning >=20s backend restarts.
@@ -339,10 +340,7 @@ export default function App() {
         const msg = err instanceof Error ? err.message : "Failed to load simulation history.";
         if (err instanceof ApiClientError && err.status === 401) {
           authManager.clearSession();
-          setHistoryState({
-            phase: "unavailable",
-            message: "Sign in via OAuth to view your private simulation history and execute jobs.",
-          });
+          setHistoryState({ phase: "sign_in_required" });
         } else if (err instanceof ApiClientError && err.code === "network_unreachable") {
           setHistoryState({ phase: "reconnecting", message: msg });
         } else if (err instanceof ApiClientError && err.status >= 500) {
@@ -559,10 +557,7 @@ export default function App() {
     if (activeTabRef.current === "results") {
       setActiveTab("overview");
     }
-    setHistoryState({
-      phase: "unavailable",
-      message: "Signed out. Sign in again to access private simulation history and GPU compute.",
-    });
+    setHistoryState({ phase: "sign_in_required" });
   }, [stopPolling, invalidateComparison]);
 
   useEffect(() => {
@@ -1018,6 +1013,13 @@ export default function App() {
     }
   };
 
+  const runBlocked = runBlockReason({
+    health,
+    connectionFailed: connectionError !== null || healthUnreachable,
+    session: authSession,
+    authConfigured,
+  });
+
   const activeRun = activeJob ? recentRuns.find((r) => r.simulation_id === activeJob.simulation_id) ?? null : null;
 
   return (
@@ -1166,7 +1168,7 @@ export default function App() {
               <div style={{ color: "var(--text-secondary)" }}>
                 Canonical problem definitions are publicly inspectable below.{" "}
                 {authConfigured
-                  ? "Sign in with OAuth2 PKCE to submit RTX 5070 simulations, view your private job history, and run reference comparisons."
+                  ? "Sign in to see your own simulation history. Starting a simulation also needs run access; new accounts can only view."
                   : "Configure VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY (or VITE_OIDC_* PKCE settings) to enable browser sign-in."}
               </div>
             </div>
@@ -1251,6 +1253,7 @@ export default function App() {
               onGoToWorkspace={() => setActiveTab("workspace")}
               onGoToBenchmarks={() => setActiveTab("benchmarks")}
               onViewSample={() => setActiveTab("sample")}
+              runBlocked={runBlocked}
             />
           </PanelErrorBoundary>
         )}
@@ -1278,6 +1281,8 @@ export default function App() {
               onSubmitSimulation={(req) => void handleSubmitSimulation(req)}
               onCancelSimulation={(sid) => void handleCancelSimulation(sid)}
               onResumePolling={(sid) => pollJobStatus(sid)}
+              runBlocked={runBlocked}
+              onViewSample={() => setActiveTab("sample")}
             />
           </PanelErrorBoundary>
         )}
@@ -1306,6 +1311,7 @@ export default function App() {
                 systemInfo={systemInfo}
                 recentRuns={recentRuns}
                 theme={theme}
+                runBlocked={runBlocked}
                 onBenchmarkStart={() => {
                   stopPolling();
                   invalidateComparison();

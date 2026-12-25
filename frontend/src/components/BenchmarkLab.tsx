@@ -18,6 +18,7 @@ import { getPlotlyPalette } from "../utils/theme";
 import { PanelErrorBoundary } from "./PanelErrorBoundary";
 import { PlotlyChart } from "./PlotlyChart";
 import { RecordedBenchmarks } from "./RecordedBenchmarks";
+import { RunBlockedNotice } from "./RunBlockedNotice";
 
 export interface BenchmarkJobContext {
   caseId: string;
@@ -34,6 +35,8 @@ interface BenchmarkLabProps {
   systemInfo: SystemInfoResponse | null;
   recentRuns: RecentRunSummary[];
   theme: ThemeMode;
+  /** Why a new run cannot start, or null/undefined when it can. */
+  runBlocked?: string | null;
   onBenchmarkStart?: () => void;
   onBenchmarkJobUpdate?: (status: SimulationStatusResponse, context: BenchmarkJobContext) => void;
   onBenchmarkJobResult?: (result: SimulationResultsResponse) => void;
@@ -68,6 +71,7 @@ export function BenchmarkLab({
   systemInfo,
   recentRuns,
   theme,
+  runBlocked = null,
   onBenchmarkStart,
   onBenchmarkJobUpdate,
   onBenchmarkJobResult,
@@ -404,7 +408,8 @@ export function BenchmarkLab({
             ) : (
               <button
                 type="button"
-                disabled={!health || pinnCases.length === 0}
+                disabled={!health || pinnCases.length === 0 || runBlocked !== null}
+                aria-describedby={runBlocked ? "benchmark-run-blocked" : undefined}
                 onClick={() => void runLiveSuite()}
                 className="btn-primary inline-flex items-center gap-1.5 rounded px-3.5 py-1.5 text-xs font-medium"
               >
@@ -414,6 +419,12 @@ export function BenchmarkLab({
             )}
           </div>
         </div>
+
+        {runBlocked && (
+          <div className="mt-3">
+            <RunBlockedNotice id="benchmark-run-blocked" reason={runBlocked} />
+          </div>
+        )}
 
         <div
           className="mt-3 rounded border px-3 py-2 text-[11px]"

@@ -10,7 +10,6 @@ from datetime import datetime, timezone
 from .catalog import CanonicalCaseCatalog
 import json
 import logging
-import math
 import threading
 import time
 from typing import TYPE_CHECKING, Any, Iterator, Literal
@@ -73,7 +72,6 @@ from .validation import (
     METRIC_DEFINITIONS,
     build_validation_assessment,
     compute_auto_strides,
-    is_validated_resolution,
 )
 
 log = logging.getLogger("thermosim.backend")

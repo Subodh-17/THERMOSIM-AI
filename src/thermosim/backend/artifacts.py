@@ -14,7 +14,7 @@ from pathlib import Path
 import re
 import stat
 import time
-from typing import Any, Protocol
+from typing import Protocol
 from urllib.parse import quote, urlparse
 import zipfile
 

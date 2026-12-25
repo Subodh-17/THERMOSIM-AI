@@ -9,7 +9,6 @@ from pathlib import Path
 import sqlite3
 import threading
 from typing import Any, Callable, Iterator, Protocol
-import uuid
 
 from .core import BackendError
 

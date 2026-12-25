@@ -1121,7 +1121,7 @@ export function SimulationWorkspace({
             </h2>
             <ParamHelpButton
               topic="Boundary conditions"
-              text="Dirichlet prescribes T; Neumann prescribes inward flux q'' (-k ∂T/∂n = q'', 0 = adiabatic); Robin models convection -k ∂T/∂n = h(T - T∞)."
+              text="Dirichlet prescribes T; Neumann prescribes heat flux into the body (+k ∂T/∂n = q'', 0 = adiabatic); Robin models convection -k ∂T/∂n = h(T - T∞). n points out of the body."
             />
           </div>
 

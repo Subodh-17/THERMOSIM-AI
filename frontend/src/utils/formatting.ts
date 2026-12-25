@@ -1,3 +1,5 @@
+import { RECORDED_ACCURACY } from "../data/recordedAccuracy";
+
 const INT_FORMATTER = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
 export function formatIntEn(value: number): string {
@@ -83,4 +85,13 @@ export function executionModeLabel(mode: string): string {
 
 export function evidenceScopeLabel(scope: string): string {
   return EVIDENCE_SCOPE_LABELS[scope] ?? scope;
+}
+
+/** Largest recorded PINN error of a canonical case and when it happens, e.g. "8.47 K at time zero". */
+export function formatLargestError(caseId: string): string {
+  const a = RECORDED_ACCURACY[caseId];
+  if (!a) return "not recorded";
+  const unit = a.units === "dimensionless" ? "" : ` ${a.units}`;
+  const when = a.l_inf_time === 0 ? "time zero" : `t = ${a.l_inf_time}${unit ? " s" : ""}`;
+  return `${a.l_inf >= 1 ? a.l_inf.toFixed(2) : a.l_inf.toPrecision(2)}${unit} at ${when}`;
 }

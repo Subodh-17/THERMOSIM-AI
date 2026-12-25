@@ -30,12 +30,28 @@ Details: [Technology stack](docs/TECH_STACK.md) · [Architecture](docs/PROJECT_A
 | Capability | Status | Scope / Verification Evidence |
 |---|---|---|
 | **Scientific Core (`physics/`, `reference/`, `pinn/`)** | **Implemented & Verified (`PASS`)** | Non-dimensionalized `HeatPINN` (`Case-0`, `1A`, `1B`, `2A`) & step-lifted `StepLiftedHeatPINN` (`Case-2B`), `allow_tf32=False`, closed-form analytical + `float64` sparse Crank–Nicolson/Rannacher solver, composite Simpson First-Law energy auditor (`reverify.py 5/5 PASS`). **`Case-1C` is Reference-Only**; custom runs are bounded (`<=2k` steps / `<=4,096` pts / `<=250k` grid) and strictly tagged `unvalidated`. |
-| **Parallel Computing (`parallel/`)** | **Implemented & Verified (`PASS` / Historical `a181693`)** | Multi-threaded CPU (`thread_cpu`, P-core pinning), `spawn` multiprocessing (`mp_cpu`), CUDA batched inference (`cuda_gpu`, `84.06×` historical speedup on 1M pts), sample-weighted Gloo DDP & CUDA training (`train_ddp_cpu`, `train_cuda_gpu`). *(Note: sample-parallel DDP splits training samples across processes; spatial domain decomposition exists only as an experimental 1D XPINN/cPINN prototype that is not exposed in the UI or API.)* |
+| **Parallel Computing (`parallel/`)** | **Implemented & Verified (`PASS` / Historical `a181693`)** | Multi-threaded CPU (`thread_cpu`, P-core pinning), `spawn` multiprocessing (`mp_cpu`), CUDA batched inference (`cuda_gpu`, recorded `84.06×` against one CPU core on 1M points of `Case-2B`, or 11.4× against 16 CPU threads), sample-weighted Gloo DDP & CUDA training (`train_ddp_cpu`, `train_cuda_gpu`). *(Note: sample-parallel DDP splits training samples across processes; spatial domain decomposition exists only as an experimental 1D XPINN/cPINN prototype that is not exposed in the UI or API.)* |
 | **Local Workstation Mode (`deployment_mode=local`)** | **Implemented & Verified (`PASS`)** | Single-process FastAPI + SQLite WAL + `.npz` store (`127.0.0.1:8000`) with zero external auth setup; intended for loopback/single-user demo & dev. |
 | **Hybrid Cloud Control Plane (`deployment_mode=hybrid_api`)** | **Deployed & Verified (`PASS`)** | **Torch-free** FastAPI control plane (`hybrid_api`, `hybrid_repo`, `hybrid_service`, `auth`, `artifacts`), PostgreSQL `FOR UPDATE OF j SKIP LOCKED` job dispatch, OIDC/Supabase `RS256`/`ES256` JWKS JWT auth, S3/R2 SigV4 artifact links (`<=32 MiB` `.npz` cap), sliding-window rate limits, idempotent `/complete`, and orphan object reaper. Tested against PostgreSQL 18.6 locally and running on Render with Supabase PostgreSQL and Storage. |
 | **Outbound-Only GPU Worker (`src/thermosim/worker/`)** | **Implemented & Verified (`PASS`)** | Outbound HTTPS-only worker (`0` listening TCP sockets via `psutil`) signing requests via Ed25519 + monotonic/random nonces against replay, running RTX 5070 CUDA inference cleanly (`Case-0` `0.763 s`, `Case-2B` `1.160 s`). |
 | **React 19 + Plotly Workbench (`frontend/`)** | **Implemented & Verified (`PASS`)** | Overview Portal, Canonical/Custom Workspace, `TSIM v1` binary streaming (`-77.8%` wire payload), animated 2D heatmaps / 3D surfaces / 1D space-time views, PINN vs Reference comparison, live Benchmark Lab, and WebCrypto OAuth2 PKCE `S256` auth (`Sign in` / `Sign out`). |
 | **Cloud Hosting (`$0/month`)** | **Deployed & Verified (`PASS`)** | Vercel (frontend, strict CSP), Render free web service built from `infra/Dockerfile.api` (torch-free), Supabase PostgreSQL (migrations `001`–`004`, row-level security) and private Storage via its S3 endpoint; GitHub Actions CI on every push. |
+
+### Recorded accuracy, and when to use the plain solver
+
+| Case | PINN relative L2 error | PINN largest error | Crank–Nicolson relative L2 error | PINN training time |
+|---|---|---|---|---|
+| `Case-0` | 0.047% | 0.00048 (dimensionless) | 0.00083% | 119 s |
+| `Case-1A` | 0.200% | **8.47 K at time zero** | 0.0142% | 135 s |
+| `Case-1B` | 0.029% | 0.095 K | 0.00034% | 69 s |
+| `Case-2A` | 0.085% | 0.23 K | 0.00460% | 365 s |
+| `Case-2B` | 0.305% | 2.00 K | is the reference | 252 s |
+
+Errors are against the closed-form solution, except `Case-2B`, which has none. Sources: `experiments/pinn/outputs/Case-*/metrics.json` and [the convergence report](reports/CONVERGENCE_REPORT.md), which also lists the solver grids.
+
+- **`Case-1A` has a large local error.** Its 0.200% is an average over the whole field. At time zero, at the cooled face, the network is 8.47 K off, because the uniform start and the cooling condition contradict each other there. Any other canonical network fails its result check if its time-zero error is above 2 K (0.05 for the dimensionless `Case-0`). `Case-1A` alone is allowed up to 15 K and shows a warning instead (`src/thermosim/backend/validation.py`).
+- **For one of these problems on its own, use the Crank–Nicolson solver.** It is more accurate than the PINN on all four cases with a closed-form solution, and it needs no training. A recorded `Case-2B` solve on a 101 × 101 × 201 grid took [about 0.3 s](reports/TASK_006_PACKAGE_2_IMPLEMENTATION_REPORT.md); training that network took 252 s on the GPU.
+- **After training, the comparison depends on hardware.** The `Case-2B` network predicts 1,000,000 points in 0.028 s on the GPU, 0.32 s on 16 CPU threads and 2.34 s on one core. No recorded run times the solver and a trained network on the same grid and hardware.
 
 ### Component Directories
 

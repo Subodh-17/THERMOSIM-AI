@@ -577,8 +577,9 @@ export function BenchmarkLab({
             <p className="-mt-1 mb-3 text-xs leading-relaxed" style={{ color: "var(--text-muted)" }}>
               One cold-start run per backend on this grid. At this size, fixed costs (CUDA launch and host–device
               transfer, thread and process start-up) can outweigh the parallel gain, so speedups below 1× are real
-              measurements, not errors. The README&apos;s historical 84.06× CUDA figure comes from a separate
-              1,000,000-point offline benchmark and is not comparable to these small grids.
+              measurements, not errors. The README&apos;s 84.06× CUDA figure comes from a separate
+              1,000,000-point offline benchmark against one CPU core (11.4× against 16 threads) and is not comparable to
+              these small grids.
             </p>
             <table className="w-full text-left text-xs">
               <thead>

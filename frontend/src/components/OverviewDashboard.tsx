@@ -7,7 +7,8 @@ import type {
   RecentRunSummary,
   SystemInfoResponse,
 } from "../types/api";
-import { executionModeLabel, formatIntEn } from "../utils/formatting";
+import { RECORDED_ACCURACY } from "../data/recordedAccuracy";
+import { executionModeLabel, formatIntEn, formatLargestError } from "../utils/formatting";
 import { formatUtcTimestamp, isRunInspectable } from "../utils/historyState";
 import { badgeStyleForTone, caseBadgeMeta, recentRunBadgeMeta } from "../utils/validationStyles";
 import { RunBlockedNotice } from "./RunBlockedNotice";
@@ -285,6 +286,7 @@ export function OverviewDashboard({
               const isSI = c.units.startsWith("SI");
               const lenU = isSI ? " m" : "";
               const timeU = isSI ? " s" : "";
+              const accuracy = RECORDED_ACCURACY[c.case_id];
               return (
                 <article
                   key={c.case_id}
@@ -372,6 +374,16 @@ export function OverviewDashboard({
                           {timeU}
                         </dd>
                       </div>
+                      {accuracy && (
+                        <div className="col-span-2">
+                          <dt className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                            Recorded PINN error
+                          </dt>
+                          <dd className="mono-num" style={{ color: "var(--text-primary)" }}>
+                            {(accuracy.relative_l2_delta_t * 100).toFixed(3)}% relative L2; largest {formatLargestError(c.case_id)}
+                          </dd>
+                        </div>
+                      )}
                     </dl>
                   </div>
 

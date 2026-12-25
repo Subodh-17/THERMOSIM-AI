@@ -82,3 +82,26 @@ def test_case_2b_mixed_bc_self_convergence_and_bounds() -> None:
     assert metrics.relative_l2_delta_t < 1.5e-3
     assert float(np.min(coarse.T)) >= 300.0 - 1e-6
     assert float(np.max(coarse.T)) <= 400.0 + 1e-6
+
+
+@pytest.mark.parametrize("face", ["left", "right"])
+def test_positive_neumann_value_heats_the_body(face: str) -> None:
+    """A positive Neumann value q'' is heat entering: +k dT/dn = q'' with n pointing out of the body."""
+    q, t_max = 10_000.0, 200.0
+    prob = ProblemSpec(
+        case_id=f"neumann-sign-{face}",
+        description="One heated face, one insulated face",
+        dimension=1,
+        Lx=0.1,
+        t_max=t_max,
+        material=CARBON_STEEL,
+        ic_fn=lambda x: np.full_like(np.asarray(x, dtype=float), 300.0),
+        bcs={f: BoundaryCondition(kind="neumann", value=q if f == face else 0.0) for f in ("left", "right")},
+    )
+    sol = solve_1d_crank_nicolson(prob, nx=401, nt=401)
+    final = sol.T[-1]
+    stored = CARBON_STEEL.rho * CARBON_STEEL.cp * np.trapezoid(final - 300.0, sol.x)
+    assert stored == pytest.approx(q * t_max, rel=1e-6)
+    inward = final if face == "right" else final[::-1]
+    dT_dn = (3 * inward[-1] - 4 * inward[-2] + inward[-3]) / (2 * (sol.x[1] - sol.x[0]))
+    assert CARBON_STEEL.k * dT_dn == pytest.approx(q, rel=0.02)

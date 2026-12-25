@@ -1,5 +1,5 @@
 import { RECORDED_BENCHMARKS } from "../data/recordedBenchmarks";
-import { formatIntEn } from "../utils/formatting";
+import { formatIntEn, formatLargestError } from "../utils/formatting";
 
 type ParallelRow = (typeof RECORDED_BENCHMARKS.parallel)[number];
 
@@ -122,7 +122,7 @@ export function RecordedBenchmarks() {
       <div className="mt-4 space-y-5">
         <ParallelTable
           title="Inference: parallel prediction of a trained PINN"
-          scope="The same checkpoint evaluated on a large grid by different backends; Rel. L2 shows the backends agree."
+          scope={`The same checkpoint evaluated on a large grid by different backends; Rel. L2 shows the backends agree. It is an average: Case-1A's largest recorded error is ${formatLargestError("Case-1A")}.`}
           rows={parallel.filter((r) => r.category === "prediction")}
         />
         <ParallelTable

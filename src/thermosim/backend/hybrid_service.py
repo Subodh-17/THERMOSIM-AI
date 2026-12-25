@@ -492,12 +492,26 @@ class HybridSimulationService:
             )
         res = self.problem_resolver.resolve(req)
         if on_server:
-            points = res.nx * (res.ny or 1) * res.nt
-            if points > self.settings.server_solver_max_points:
+            spatial_nodes = res.nx * (res.ny or 1)
+            if spatial_nodes > self.settings.server_solver_max_spatial_nodes:
                 raise BackendError(
                     422,
                     "server_grid_limit",
-                    f"This run has {points:,} grid points; the server solves up to {self.settings.server_solver_max_points:,}. "
+                    f"This run has {spatial_nodes:,} spatial grid nodes; the server solves up to "
+                    f"{self.settings.server_solver_max_spatial_nodes:,}. Choose a coarser spatial grid.",
+                )
+            effective_nt = 201 if (res.problem.case_id == "Case-2B" and res.nt == 101) else res.nt
+            points = spatial_nodes * effective_nt
+            if points > self.settings.server_solver_max_points:
+                detail = (
+                    f" (Case-2B solves nt={effective_nt} internally)"
+                    if effective_nt != res.nt
+                    else ""
+                )
+                raise BackendError(
+                    422,
+                    "server_grid_limit",
+                    f"This run has {points:,} grid points{detail}; the server solves up to {self.settings.server_solver_max_points:,}. "
                     "Choose a coarser grid or fewer time steps.",
                 )
             self.server_solver.ensure_registered()

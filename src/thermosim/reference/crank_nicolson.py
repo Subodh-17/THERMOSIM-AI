@@ -418,11 +418,12 @@ def solve_2d_crank_nicolson(
     lu_cn = splu(A_cn)
     B_cn = (I_mat + 0.5 * alpha * dt * L_mat).tocsc()
 
-    lu_be_half = (
-        splu((I_mat - alpha * (0.5 * dt) * L_mat).tocsc())
-        if problem.is_step_discontinuous and nt >= 3
-        else None
-    )
+    if problem.is_step_discontinuous and nt >= 3:
+        if check_abort is not None:
+            check_abort()
+        lu_be_half = splu((I_mat - alpha * (0.5 * dt) * L_mat).tocsc())
+    else:
+        lu_be_half = None
 
     T_hist = np.empty((nt, nx, ny), dtype=np.float64)
     T_curr = problem.eval_ic(X, Y).reshape(-1).astype(np.float64, copy=True)
@@ -439,6 +440,8 @@ def solve_2d_crank_nicolson(
         for step_idx in range(2):
             t_base = float(t[step_idx])
             for sub in (1, 2):
+                if check_abort is not None:
+                    check_abort()
                 t_sub = t_base + sub * h_dt
                 g_sub = _eval_2d_forcing(X, Y, x, y, t_sub, dx, dy, problem, dir_mask)
                 rhs = T_curr + h_dt * g_sub

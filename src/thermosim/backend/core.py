@@ -310,6 +310,8 @@ class BackendSettings:
     worker_lease_s: float = 30.0
     # The Cloud API's own CPU solver for reference runs (hybrid mode). 0 points turns it off.
     server_solver_max_points: int = 100_000
+    # Spatial unknowns cap (101 x 101) to bound 2D sparse LU (splu) memory on small hosts.
+    server_solver_max_spatial_nodes: int = 10_201
     server_solver_timeout_s: float = 60.0
     allow_unconfigured_hybrid_for_tests: bool = False
 
@@ -344,6 +346,8 @@ class BackendSettings:
             raise ValueError("max_user_active_jobs must be >= 1.")
         if self.server_solver_max_points < 0:
             raise ValueError("server_solver_max_points must be >= 0 (0 turns the server solver off).")
+        if self.server_solver_max_spatial_nodes < 1:
+            raise ValueError("server_solver_max_spatial_nodes must be >= 1.")
         if not math.isfinite(self.server_solver_timeout_s) or self.server_solver_timeout_s <= 0.0:
             raise ValueError("server_solver_timeout_s must be finite and > 0.")
         if self.max_storage_bytes < 1:
@@ -523,6 +527,7 @@ class BackendSettings:
             worker_offline_after_s=_parse_env_float("THERMOSIM_WORKER_OFFLINE_AFTER_S", 60.0, min_value=1.0, allow_equal=True),
             worker_lease_s=_parse_env_float("THERMOSIM_WORKER_LEASE_S", 30.0, min_value=5.0, allow_equal=True),
             server_solver_max_points=_parse_env_int("THERMOSIM_SERVER_SOLVER_MAX_POINTS", 100_000, min_value=0),
+            server_solver_max_spatial_nodes=_parse_env_int("THERMOSIM_SERVER_SOLVER_MAX_SPATIAL_NODES", 10_201, min_value=1),
             server_solver_timeout_s=_parse_env_float("THERMOSIM_SERVER_SOLVER_TIMEOUT_S", 60.0, min_value=0.0, allow_equal=False),
         )
 

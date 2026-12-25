@@ -29,7 +29,7 @@ def test_e2e_authenticated_cloud_to_local_worker_vertical_slice_and_cancel(tmp_p
     repo: SQLiteHybridRepository = h["repo"]
     art_store: LocalDirectoryArtifactStore = h["art_store"]
     wid, priv = enroll_active_worker(repo)
-    tok = h["oidc"].mint("demo-judge", role="runner")
+    tok = h["oidc"].mint("demo-reviewer", role="runner")
 
     kg_res = subprocess.run(
         [sys.executable, "-m", "thermosim.worker", "keygen", "--worker-id", "kg-test", "--key-out", str(tmp_path / "kg.pem")],
@@ -160,7 +160,7 @@ def test_e2e_authenticated_cloud_to_local_worker_vertical_slice_and_cancel(tmp_p
             assert cmp_body["limitations"] == []  # canonical PINN on its validated grid: nothing to disclose
 
             # 3. Corrupted R2 object fails closed (409)
-            row = repo.get_job_for_owner(sim_id, "demo-judge")
+            row = repo.get_job_for_owner(sim_id, "demo-reviewer")
             assert row is not None
             art_store.write_direct(row["result_object_key"], b"corrupted-bytes")
             assert tc.get(f"/api/simulations/{sim_id}/results", headers={"Authorization": f"Bearer {tok}"}).status_code == 409
@@ -168,7 +168,7 @@ def test_e2e_authenticated_cloud_to_local_worker_vertical_slice_and_cancel(tmp_p
             # 4. Pre-submit worker execution failure reports /fail cleanly instead of stranding lease (HIGH #5 fix)
             repo.enqueue_job(
                 simulation_id="bad-worker-req",
-                owner_sub="demo-judge",
+                owner_sub="demo-reviewer",
                 idempotency_key=None,
                 is_canonical=False,
                 request_json={"case_id": "UnknownCase", "execution_mode": "reference"},

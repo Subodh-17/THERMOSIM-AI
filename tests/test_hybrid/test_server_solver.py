@@ -124,6 +124,52 @@ def test_time_limit_stops_a_run(tmp_path: Path) -> None:
         assert (done["status"], done["error"]["code"]) == ("failed", "simulation_timeout")
 
 
+def test_spatial_node_limit_and_case_2b_effective_nt_budget(tmp_path: Path) -> None:
+    h = make_hybrid_harness(tmp_path)
+    # 181 x 181 x 3 = 98,283 total points (below 100,000), but 32,761 spatial unknowns (above 10,201).
+    wide_2d = {"case_id": "Case-2A", "execution_mode": "reference", "reference_solver": "crank_nicolson", "nx": 181, "ny": 181, "nt": 3}
+    # 25 x 25 x 101 = 63,125 requested points, but Case-2B doubles nt=101 to 201 => 125,625 points.
+    case_2b_over = {"case_id": "Case-2B", "execution_mode": "reference", "reference_solver": "crank_nicolson", "nx": 25, "ny": 25, "nt": 101}
+    # 11 x 11 x 201 = 24,321 effective points and 121 spatial nodes: still allowed on the server.
+    case_2b_ok = {"case_id": "Case-2B", "execution_mode": "reference", "reference_solver": "crank_nicolson", "nx": 11, "ny": 11, "nt": 101}
+    with TestClient(h["app"]) as tc:
+        for role in ("viewer", "runner"):
+            r = tc.post("/api/simulations/run", json=wide_2d, headers=_auth(h, f"{role}-2d", role))
+            assert (r.status_code, r.json()["error"]["code"]) == (422, "server_grid_limit")
+            msg = r.json()["error"]["message"]
+            assert "32,761" in msg and "10,201" in msg
+
+        r_2b = tc.post("/api/simulations/run", json=case_2b_over, headers=_auth(h, "v-2b"))
+        assert (r_2b.status_code, r_2b.json()["error"]["code"]) == (422, "server_grid_limit")
+        msg_2b = r_2b.json()["error"]["message"]
+        assert "125,625" in msg_2b and "nt=201" in msg_2b and "100,000" in msg_2b
+
+        r_ok = tc.post("/api/simulations/run", json=case_2b_ok, headers=_auth(h, "v-ok"))
+        assert (r_ok.status_code, r_ok.json()["executed_on"]) == (202, "server")
+        assert _wait(tc, r_ok.json()["simulation_id"], _auth(h, "v-ok"))["status"] == "completed"
+
+
+def test_2d_rannacher_checks_abort_before_second_splu(monkeypatch: pytest.MonkeyPatch) -> None:
+    import thermosim.reference.crank_nicolson as cn
+
+    splu_calls = 0
+    real_splu = cn.splu
+
+    def counting_splu(*args: Any, **kwargs: Any) -> Any:
+        nonlocal splu_calls
+        splu_calls += 1
+        return real_splu(*args, **kwargs)
+
+    monkeypatch.setattr(cn, "splu", counting_splu)
+
+    def stop_immediately() -> None:
+        raise TimeoutError("stop before second splu")
+
+    with pytest.raises(TimeoutError, match="second splu"):
+        solve_reference(get_canonical_case("Case-2B"), nx=11, ny=11, nt=11, check_abort=stop_immediately)
+    assert splu_calls == 1
+
+
 @pytest.mark.parametrize("case_id,ny", [("Case-1A", None), ("Case-2B", 21)])
 def test_the_solver_can_be_stopped_between_time_steps(case_id: str, ny: int | None) -> None:
     calls = 0

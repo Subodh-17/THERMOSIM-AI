@@ -6,7 +6,7 @@ THERMOSIM AI combines governing heat-transfer physics, material properties, ther
 
 The platform supports temperature prediction across space and time and comparison against analytical and numerical reference solutions.
 
-> **Status:** Live at [thermosim-ai.vercel.app](https://thermosim-ai.vercel.app). The frontend runs on Vercel, the API on Render, and PostgreSQL plus private result storage on Supabase, all on free tiers ($0/month). GPU runs execute on an owner-operated RTX 5070 laptop worker that polls the API outbound-only; while it is offline, new GPU runs are refused. Local mode runs the whole stack on one machine with no cloud account.
+> **Status:** Live at [thermosim-ai.vercel.app](https://thermosim-ai.vercel.app). The frontend runs on Vercel, the API on Render, and PostgreSQL plus private result storage on Supabase, all on free tiers ($0/month). GPU runs execute on an owner-operated RTX 5070 laptop worker that polls the API outbound-only; while it is offline, new GPU/PINN runs are refused, while small reference runs (up to `100,000` grid points and `10,201` spatial nodes) fall back to the API's CPU solver. Local mode runs the whole stack on one machine with no cloud account.
 >
 > **Scope:** accuracy figures cover the five audited canonical cases; custom inputs are bounded and labelled *unvalidated*. This is a personal engineering and research project, not a certified industrial simulator.
 

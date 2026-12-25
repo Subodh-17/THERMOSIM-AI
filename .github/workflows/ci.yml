@@ -23,7 +23,7 @@ jobs:
         run: PYTHONPATH=src:. python -m pytest -v tests/test_hybrid/test_hybrid_cloud_control_plane.py tests/test_hybrid/test_auth_verification.py tests/test_hybrid/test_storage_quota_and_deletion.py tests/test_hybrid/test_local_artifact_store_links.py tests/test_hybrid/test_server_solver.py
       # Core scientific claims (analytical + Crank-Nicolson references, First-Law energy, MMS convergence) need no torch.
       - name: Run torch-free scientific core and CSP tests
-        run: PYTHONPATH=src:. python -m pytest -v tests/test_analytical_and_crank_nicolson.py tests/test_energy_conservation.py tests/test_mms_and_convergence.py tests/test_frontend_csp.py tests/test_release_zip_verifier.py
+        run: PYTHONPATH=src:. python -m pytest -v tests/test_analytical_and_crank_nicolson.py tests/test_energy_conservation.py tests/test_mms_and_convergence.py tests/test_frontend_csp.py tests/test_release_zip_verifier.py tests/test_sample_fields_export.py tests/test_recorded_numbers.py tests/test_recorded_benchmarks_export.py
 
   frontend-build-and-test:
     runs-on: ubuntu-latest

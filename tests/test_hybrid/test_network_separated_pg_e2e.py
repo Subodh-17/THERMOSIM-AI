@@ -121,7 +121,7 @@ class _LocalOidcAndR2Server:
                         outer._codes[code] = {
                             "challenge": challenge,
                             "sub": "browser-rtx-user",
-                            "email": "rtx-demo@wce.edu",
+                            "email": "rtx-demo@example.com",
                             "role": "runner",
                         }
                     sep = "&" if "?" in redirect_uri else "?"
@@ -585,7 +585,7 @@ def test_network_separated_pg_cloud_api_outbound_rtx5070_worker_and_browser_e2e(
                 page.get_by_test_id("hybrid-auth-prompt").wait_for(state="visible", timeout=15000)
                 page.get_by_test_id("auth-signin-button").click()
                 page.get_by_test_id("auth-user-badge").wait_for(state="visible", timeout=15000)
-                assert "rtx-demo@wce.edu" in page.get_by_test_id("auth-user-badge").inner_text()
+                assert "rtx-demo@example.com" in page.get_by_test_id("auth-user-badge").inner_text()
 
                 # Navigate to Simulation Workspace & launch real RTX 5070 GPU execution
                 page.get_by_role("button", name="Simulation Workspace", exact=True).click()

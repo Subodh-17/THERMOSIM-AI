@@ -31,3 +31,8 @@ export function runBlockReason({
   }
   return null;
 }
+
+/** Same for a reference comparison: the API computes it itself, so the GPU worker does not matter. */
+export function compareBlockReason(input: Parameters<typeof runBlockReason>[0]): string | null {
+  return runBlockReason({ ...input, health: input.health && { ...input.health, worker_status: "online" } });
+}

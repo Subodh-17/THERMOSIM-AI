@@ -32,7 +32,7 @@ import {
   writeStoredActiveSimulationId,
   writeStoredActiveTab,
 } from "./utils/historyState";
-import { runBlockReason } from "./utils/runAccess";
+import { compareBlockReason, runBlockReason } from "./utils/runAccess";
 import { applyTheme, readInitialTheme } from "./utils/theme";
 
 // Bounded exponential backoff: 250ms..4s cap across 11 retries (~31.75s total), spanning >=20s backend restarts.
@@ -1013,12 +1013,13 @@ export default function App() {
     }
   };
 
-  const runBlocked = runBlockReason({
+  const access = {
     health,
     connectionFailed: connectionError !== null || healthUnreachable,
     session: authSession,
     authConfigured,
-  });
+  };
+  const runBlocked = runBlockReason(access);
 
   const activeRun = activeJob ? recentRuns.find((r) => r.simulation_id === activeJob.simulation_id) ?? null : null;
 
@@ -1296,6 +1297,7 @@ export default function App() {
                 isComparing={isComparing}
                 theme={theme}
                 onRunComparison={(solver) => void handleRunComparison(solver)}
+                compareBlocked={compareBlockReason(access)}
                 onLoadFullResolution={(sid) => void loadSimulationOutput(sid, { autoDownsample: false, dtype: "float64" })}
               />
             </Suspense>

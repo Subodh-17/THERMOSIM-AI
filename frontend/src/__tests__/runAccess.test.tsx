@@ -4,7 +4,7 @@ import App from "../App";
 import { apiClient, ApiClientError } from "../api/client";
 import { authManager, type AuthProviderConfig, type AuthSession } from "../auth/pkceAuth";
 import type { CaseDetailResponse, CaseSummaryResponse, HealthResponse, SystemInfoResponse } from "../types/api";
-import { runBlockReason } from "../utils/runAccess";
+import { compareBlockReason, runBlockReason } from "../utils/runAccess";
 
 const session = (role: string | null): AuthSession => ({
   accessToken: "token",
@@ -103,6 +103,18 @@ describe("runBlockReason", () => {
       expect(runBlockReason({ ...ok, health: hybrid("online"), session: session(role) })).toMatch(/can view .* but not run/i);
     }
     expect(runBlockReason({ ...ok, health: hybrid("offline"), session: session("runner") })).toMatch(/GPU worker is offline/i);
+  });
+});
+
+describe("compareBlockReason", () => {
+  const ok = { connectionFailed: false, authConfigured: true };
+
+  it("needs run access but not the GPU worker, as on the server", () => {
+    expect(compareBlockReason({ ...ok, health: hybrid("offline"), session: session("runner") })).toBeNull();
+    expect(compareBlockReason({ ...ok, health: health(), session: null })).toBeNull();
+    for (const role of ["viewer", null]) {
+      expect(compareBlockReason({ ...ok, health: hybrid("online"), session: session(role) })).toMatch(/can view .* but not run/i);
+    }
   });
 });
 

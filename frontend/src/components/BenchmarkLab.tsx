@@ -480,8 +480,14 @@ export function BenchmarkLab({
             color: "var(--text-muted)",
           }}
         >
-          Click <strong>Run Live Benchmark</strong> to measure actual execution time, compute speedup vs{" "}
-          <span className="mono-num">seq_cpu</span>, and full-grid numerical parity across available hardware backends.
+          {runBlocked ? (
+            "No live benchmark in this session. Recorded results are below."
+          ) : (
+            <>
+              Click <strong>Run Live Benchmark</strong> to measure actual execution time, compute speedup vs{" "}
+              <span className="mono-num">seq_cpu</span>, and full-grid numerical parity across available hardware backends.
+            </>
+          )}
         </div>
       ) : (
         <div className="space-y-4">

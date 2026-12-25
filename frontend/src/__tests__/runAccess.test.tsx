@@ -125,10 +125,10 @@ describe("run buttons follow role and worker state", () => {
     expect(run).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Benchmarks" }));
-    const benchBtn = await screen.findByRole("button", { name: "Run Live Benchmark" }, { timeout: 5000 });
+    const benchBtn = await screen.findByRole("button", { name: "Run Live Benchmark" }, { timeout: 15000 });
     expect(benchBtn).toBeDisabled();
     expect(benchBtn).toHaveAccessibleDescription(reason as RegExp);
-  }, 15000);
+  }, 30000); // first use loads the lazy Benchmarks chunk, slow on a busy machine
 
   it("a runner with the worker online can start", async () => {
     renderApp(hybrid("online"), session("runner"));

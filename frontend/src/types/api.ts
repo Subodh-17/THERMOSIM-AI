@@ -32,6 +32,8 @@ export interface HealthResponse {
   worker_status?: string;
   active_workers?: number;
   worker_cuda_available?: boolean | null;
+  /** Largest reference run the API solves itself, in grid points; 0 or missing when it does not. */
+  server_solver_max_points?: number;
 }
 
 export type ValidationAxisStatusCode =
@@ -274,6 +276,8 @@ export interface SimulationStatusResponse {
   scientifically_validated: boolean;
   validation_status: OverallValidationStatusCode;
   validation_label: string;
+  /** Hybrid mode only: where the run is or was solved. */
+  executed_on?: "server" | "workstation" | null;
 }
 
 export interface SimulationMetadataResponse {
@@ -302,6 +306,8 @@ export interface SimulationMetadataResponse {
     final_model_dtype: string | null;
   } | null;
   compute_device: string;
+  /** Hybrid mode only: where the run was solved. */
+  executed_on?: "server" | "workstation" | null;
   allow_tf32: boolean;
   reference_solver: string | null;
   reference_quality_kind?: string | null;

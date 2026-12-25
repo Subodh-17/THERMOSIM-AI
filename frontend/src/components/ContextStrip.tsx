@@ -12,6 +12,8 @@ interface ContextStripProps {
   resultsLoaded?: boolean;
   /** Hybrid mode only: fleet status of the outbound GPU worker ("online" | "stale" | "offline"), or "unknown" when the API stopped answering. */
   workerStatus?: string;
+  /** The API can solve reference runs itself, without the GPU worker. */
+  referenceOnServer?: boolean;
 }
 
 // Compact labels: the full validation label stays in the results header (single source of truth on screen).
@@ -42,6 +44,7 @@ export function ContextStrip({
   pollingState,
   resultsLoaded = true,
   workerStatus,
+  referenceOnServer = false,
 }: ContextStripProps) {
   const jobWaiting = activeJob !== null && (activeJob.status === "queued" || activeJob.status === "running");
   const workerNote =
@@ -52,8 +55,12 @@ export function ContextStrip({
         : workerStatus === "unknown"
           ? "GPU worker status unknown · the API has not answered recent checks"
           : jobWaiting
-          ? "GPU worker offline · this run continues when it reconnects"
-          : "GPU worker offline · new runs unavailable";
+          ? activeJob.executed_on === "server"
+            ? "Runs on the server, one at a time"
+            : "GPU worker offline · this run continues when it reconnects"
+          : referenceOnServer
+            ? "GPU worker offline · only the reference solver can run"
+            : "GPU worker offline · new runs unavailable";
   const unconfirmed =
     activeJob !== null &&
     (pollingState.phase === "reconnecting" || pollingState.phase === "unavailable") &&

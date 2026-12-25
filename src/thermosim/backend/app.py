@@ -187,6 +187,7 @@ def create_app(
                         try:
                             # Blocking DB + object-store I/O: keep it off the event loop (TASK 020 R1-ARCH-2).
                             await asyncio.to_thread(_reap_once)
+                            svc.server_solver.wake()  # runs left over from a restart
                         except Exception:
                             log.exception("hybrid_reaper_error")
 
@@ -204,6 +205,7 @@ def create_app(
             finally:
                 stop_reaper.set()
                 await reaper_task
+                await asyncio.to_thread(svc.server_solver.shutdown)
                 runtime.shutdown()
                 if hybrid_repo is None:
                     repo.close()

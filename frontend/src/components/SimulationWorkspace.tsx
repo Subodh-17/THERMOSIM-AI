@@ -40,7 +40,10 @@ interface SimulationWorkspaceProps {
   onCancelSimulation: (simId: string) => void;
   onResumePolling: (simId: string) => void;
   /** Why a new run cannot start, or null/undefined when it can. */
-  runBlocked?: string | null;
+  /** Why a PINN run cannot start, or null. */
+  pinnBlocked?: string | null;
+  /** The same for a reference run of this many grid points, which the server may solve without the GPU worker. */
+  referenceBlocked?: (points: number) => string | null;
   onViewSample?: () => void;
 }
 
@@ -98,7 +101,8 @@ export function SimulationWorkspace({
   onSubmitSimulation,
   onCancelSimulation,
   onResumePolling,
-  runBlocked = null,
+  pinnBlocked = null,
+  referenceBlocked,
   onViewSample,
 }: SimulationWorkspaceProps) {
   const [customMode, setCustomMode] = useState(false);
@@ -279,6 +283,8 @@ export function SimulationWorkspace({
   );
 
   const totalEvalPoints = computeDraftEvaluationPoints(draft);
+  const runBlocked = executionMode === "reference" && referenceBlocked ? referenceBlocked(totalEvalPoints) : pinnBlocked;
+  const canUseReference = executionMode !== "reference" && pinnBlocked !== null && referenceBlocked?.(0) === null;
   const { maxTotal } = computeAllowedGridBudget(draft, systemInfo);
   const validationErrors = useMemo(() => validateSimulationDraft(draft, systemInfo), [draft, systemInfo]);
 
@@ -495,7 +501,14 @@ export function SimulationWorkspace({
         </div>
       </div>
 
-      {runBlocked && <RunBlockedNotice id="workspace-run-blocked" reason={runBlocked} onViewSample={onViewSample} />}
+      {runBlocked && (
+        <RunBlockedNotice
+          id="workspace-run-blocked"
+          reason={runBlocked}
+          onViewSample={onViewSample}
+          onUseReference={canUseReference ? () => setExecutionMode("reference") : undefined}
+        />
+      )}
 
       {customMode ? (
         <div

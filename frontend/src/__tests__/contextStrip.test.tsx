@@ -84,6 +84,8 @@ describe("ContextStrip results note (TASK 020 R1-UI-8)", () => {
     const base = { selectedCaseId: "Case-2B", activeJobCaseId: null, activeJobMode: null } as const;
     const { rerender } = render(<ContextStrip {...base} activeJob={{ ...job, status: "queued", stage: "queued" }} pollingState={{ phase: "polling", simulationId: "sim_abc123" }} workerStatus="offline" />);
     expect(screen.getByTestId("context-strip-worker-note")).toHaveTextContent("GPU worker offline · this run continues when it reconnects");
+    rerender(<ContextStrip {...base} activeJob={{ ...job, status: "queued", stage: "queued", executed_on: "server" }} pollingState={{ phase: "polling", simulationId: "sim_abc123" }} workerStatus="offline" />);
+    expect(screen.getByTestId("context-strip-worker-note")).toHaveTextContent("Runs on the server, one at a time");
     rerender(<ContextStrip {...base} activeJob={null} pollingState={{ phase: "idle" }} workerStatus="offline" />);
     expect(screen.getByTestId("context-strip-worker-note")).toHaveTextContent("new runs unavailable");
     rerender(<ContextStrip {...base} activeJob={null} pollingState={{ phase: "idle" }} workerStatus="stale" />);

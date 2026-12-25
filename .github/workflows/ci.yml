@@ -20,7 +20,7 @@ jobs:
           pip install -r infra/requirements-cloud.txt pytest pytest-asyncio
           PYTHONPATH=src python -c "import sys; sys.modules['torch'] = None; from thermosim.backend import core, schemas, auth, artifacts, hybrid_repo, hybrid_service, hybrid_api, problem_resolver; print('TORCH_FREE_CLOUD_IMPORT_OK')"
       - name: Run strictly torch-free Cloud API control-plane & auth tests
-        run: PYTHONPATH=src:. python -m pytest -v tests/test_hybrid/test_hybrid_cloud_control_plane.py tests/test_hybrid/test_auth_verification.py tests/test_hybrid/test_storage_quota_and_deletion.py tests/test_hybrid/test_local_artifact_store_links.py
+        run: PYTHONPATH=src:. python -m pytest -v tests/test_hybrid/test_hybrid_cloud_control_plane.py tests/test_hybrid/test_auth_verification.py tests/test_hybrid/test_storage_quota_and_deletion.py tests/test_hybrid/test_local_artifact_store_links.py tests/test_hybrid/test_server_solver.py
       # Core scientific claims (analytical + Crank-Nicolson references, First-Law energy, MMS convergence) need no torch.
       - name: Run torch-free scientific core and CSP tests
         run: PYTHONPATH=src:. python -m pytest -v tests/test_analytical_and_crank_nicolson.py tests/test_energy_conservation.py tests/test_mms_and_convergence.py tests/test_frontend_csp.py tests/test_release_zip_verifier.py

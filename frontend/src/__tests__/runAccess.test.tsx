@@ -106,6 +106,43 @@ describe("runBlockReason", () => {
   });
 });
 
+describe("the server's own reference solver", () => {
+  const ok = { connectionFailed: false, authConfigured: true };
+  const withSolver = (worker: string) => ({ ...hybrid(worker), server_solver_max_points: 100_000 });
+
+  it("lets viewers, and runners without a worker, run references up to the size limit", () => {
+    for (const [role, worker] of [["viewer", "offline"], [null, "online"], ["runner", "offline"]] as const) {
+      const input = { ...ok, health: withSolver(worker), session: session(role) };
+      expect(runBlockReason({ ...input, referencePoints: 100_000 })).toBeNull();
+      expect(runBlockReason({ ...input, referencePoints: 100_001 })).toMatch(/up to 100,000 grid points.*100,001/i);
+      expect(runBlockReason(input)).toMatch(/reference solver/i); // PINN runs stay blocked, and say what works instead
+    }
+    // With the workstation online a runner keeps its larger grids.
+    expect(runBlockReason({ ...ok, health: withSolver("online"), session: session("runner"), referencePoints: 500_000 })).toBeNull();
+  });
+
+  it("changes nothing when the server does not offer it, and still asks for sign-in when it does", () => {
+    expect(runBlockReason({ ...ok, health: hybrid("offline"), session: session("viewer"), referencePoints: 9 })).toMatch(/can view .* but not run/i);
+    expect(runBlockReason({ ...ok, health: withSolver("offline"), session: null, referencePoints: 9 })).toMatch(/sign in to run the reference solver/i);
+    expect(compareBlockReason({ ...ok, health: withSolver("offline"), session: session("viewer") })).toMatch(/cannot run comparisons/i);
+  });
+
+  it("a viewer with the worker offline switches to the reference solver and runs it", async () => {
+    const run = vi.spyOn(apiClient, "runSimulation").mockRejectedValue(new ApiClientError(429, "user_quota_exceeded", "One at a time"));
+    renderApp(withSolver("offline"), session("viewer"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "New Simulation" })).toBeEnabled());
+    expect(screen.getByTestId("context-strip-worker-note")).toHaveTextContent("only the reference solver can run");
+    fireEvent.click(screen.getByRole("button", { name: "New Simulation" }));
+
+    const runBtn = screen.getByRole("button", { name: "Run Simulation" });
+    expect(runBtn).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Use the reference solver" }));
+    expect(runBtn).toBeEnabled();
+    fireEvent.click(runBtn);
+    await waitFor(() => expect(run).toHaveBeenCalledWith(expect.objectContaining({ execution_mode: "reference" })));
+  });
+});
+
 describe("compareBlockReason", () => {
   const ok = { connectionFailed: false, authConfigured: true };
 

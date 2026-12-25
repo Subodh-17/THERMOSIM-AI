@@ -153,6 +153,21 @@ class _SimulationJob:
     provenance_payload: PredictionProvenancePayload | None = None
 
 
+def completion_snapshot_json(job: _SimulationJob) -> dict[str, Any]:
+    """The snapshot a finished job hands to the Cloud API, from the GPU worker or the API's own solver."""
+    return {
+        "energy_payload": job.energy_payload.model_dump(mode="json") if job.energy_payload else {},
+        "timing_payload": job.timing_payload.model_dump(mode="json") if job.timing_payload else {},
+        "provenance_payload": job.provenance_payload.model_dump(mode="json") if job.provenance_payload else {},
+        "delta_u_final_J": job.delta_u_final_J,
+        "e_scale_J": job.e_scale_J,
+        "live_ic_l_inf": job.live_ic_l_inf,
+        "live_pde_residual": job.live_pde_residual,
+        "live_bc_residual": job.live_bc_residual,
+        "exec_mode_resolved": job.exec_mode_resolved,
+    }
+
+
 class SimulationManager:
     """Thread-safe scientific simulation lifecycle manager and case registry."""
 
@@ -1076,10 +1091,12 @@ class SimulationManager:
             else:
                 return evaluate_analytical(prob, x, t, y=y), f"Closed-form analytical ({prob.case_id})"
 
+        job = getattr(self._worker_local, "job", None)
+        check_abort = (lambda: self._check_abort(job)) if job is not None else None
         if prob.case_id == "Case-2B" and nt == 101:
-            sol = solve_reference(prob, nx=nx, ny=ny, nt=201)
+            sol = solve_reference(prob, nx=nx, ny=ny, nt=201, check_abort=check_abort)
             return sol.T[::2], str(sol.metadata["solver"])
-        sol = solve_reference(prob, nx=nx, ny=ny, nt=nt)
+        sol = solve_reference(prob, nx=nx, ny=ny, nt=nt, check_abort=check_abort)
         return sol.T, str(sol.metadata["solver"])
 
     def _get_job_or_none(self, simulation_id: str) -> _SimulationJob | None:

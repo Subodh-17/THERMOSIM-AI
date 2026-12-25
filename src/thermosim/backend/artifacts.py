@@ -70,6 +70,9 @@ class ArtifactStore(Protocol):
     ) -> PresignedPutTarget:
         """Issue single-use bounded presigned PUT URL."""
 
+    def put_object(self, object_key: str, raw: bytes, *, sha256_hex: str) -> None:
+        """Store bytes the API produced itself."""
+
     def head_object_length(self, object_key: str) -> int:
         """Return stored object byte size via metadata call without downloading body."""
 
@@ -250,6 +253,9 @@ class LocalDirectoryArtifactStore:
             object_key=object_key,
             expires_in_s=int(expires_in_s),
         )
+
+    def put_object(self, object_key: str, raw: bytes, *, sha256_hex: str) -> None:
+        self.write_direct(object_key, raw)
 
     def write_direct(self, object_key: str, raw: bytes) -> None:
         target = self._safe_path(object_key)
@@ -465,6 +471,15 @@ class R2ArtifactStore:
             object_key=object_key,
             expires_in_s=int(expires_in_s),
         )
+
+    def put_object(self, object_key: str, raw: bytes, *, sha256_hex: str) -> None:
+        put = self.create_presigned_put(object_key, content_length=len(raw), sha256_hex=sha256_hex)
+        try:
+            resp = (self._http_client or httpx).put(put.url, content=raw, headers=put.headers, timeout=self.timeout_s)
+        except httpx.RequestError as exc:
+            raise BackendError(502, "artifact_upload_failed", f"Object storage did not accept the result ({type(exc).__name__}).") from None
+        if resp.status_code >= 300:
+            raise map_storage_http_error("PUT", int(resp.status_code), object_key=object_key, body_text=resp.text)
 
     def _sign_request_headers(self, method: str, uri: str) -> dict[str, str]:
         now = dt.datetime.now(dt.timezone.utc)

@@ -226,6 +226,35 @@ def test_r2_upload_download_checksum_private_key_and_errors() -> None:
     assert exc_del.value.status_code == 404
 
 
+def test_r2_put_object_sends_the_signed_checksum_and_maps_errors() -> None:
+    raw = b"result bytes"
+    sha = hashlib.sha256(raw).hexdigest()
+    seen: list[httpx.Request] = []
+    replies = iter([httpx.Response(200), httpx.Response(403, text="denied")])
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(req)
+        return next(replies)
+
+    store = _make_store(handler)
+    key = build_attempt_object_key("user-1", "sim-1", 1)
+    store.put_object(key, raw, sha256_hex=sha)
+    assert (seen[0].method, seen[0].content) == ("PUT", raw)
+    assert seen[0].headers["x-amz-checksum-sha256"] == hex_sha256_to_base64(sha)
+    assert seen[0].headers.get_list("content-length") == [str(len(raw))]
+    with pytest.raises(BackendError) as denied:
+        store.put_object(key, raw, sha256_hex=sha)
+    assert denied.value.code == "artifact_store_auth_error"
+
+    def offline(req: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("down", request=req)
+
+    with pytest.raises(BackendError) as down:
+        _make_store(offline).put_object(key, raw, sha256_hex=sha)
+    assert down.value.code == "artifact_upload_failed"
+    _assert_no_secrets(str(denied.value) + str(down.value))
+
+
 def test_r2_object_ops_classify_auth_and_network_errors() -> None:
     def auth_err(_req: httpx.Request) -> httpx.Response:
         return httpx.Response(403, text=_FAKE_SK)

@@ -839,7 +839,7 @@ export default function App() {
         }
         if (err.status === 507 || err.code === "storage_quota_exceeded") {
           setBannerError(
-            "storage_quota_exceeded: Storage cap reached (850 MiB). Existing completed results are preserved and never auto-deleted. Delete old simulations you no longer need to free space.",
+            `${err.code}: ${err.message} Existing completed results are preserved and never auto-deleted. Delete old simulations you no longer need to free space.`,
           );
         } else {
           setBannerError(`${err.code}: ${err.message}`);
@@ -1020,6 +1020,7 @@ export default function App() {
     authConfigured,
   };
   const runBlocked = runBlockReason(access);
+  const referenceBlocked = (points: number) => runBlockReason({ ...access, referencePoints: points });
 
   const activeRun = activeJob ? recentRuns.find((r) => r.simulation_id === activeJob.simulation_id) ?? null : null;
 
@@ -1048,6 +1049,7 @@ export default function App() {
         pollingState={pollingState}
         resultsLoaded={results !== null}
         workerStatus={health?.deployment_mode === "hybrid_api" ? (healthUnreachable ? "unknown" : health.worker_status) : undefined}
+        referenceOnServer={(health?.server_solver_max_points ?? 0) > 0}
       />
 
       <main className="mx-auto max-w-[1480px] px-4 py-6 sm:px-6">
@@ -1254,7 +1256,7 @@ export default function App() {
               onGoToWorkspace={() => setActiveTab("workspace")}
               onGoToBenchmarks={() => setActiveTab("benchmarks")}
               onViewSample={() => setActiveTab("sample")}
-              runBlocked={runBlocked}
+              runBlocked={runBlocked && referenceBlocked(0)}
             />
           </PanelErrorBoundary>
         )}
@@ -1282,7 +1284,8 @@ export default function App() {
               onSubmitSimulation={(req) => void handleSubmitSimulation(req)}
               onCancelSimulation={(sid) => void handleCancelSimulation(sid)}
               onResumePolling={(sid) => pollJobStatus(sid)}
-              runBlocked={runBlocked}
+              pinnBlocked={runBlocked}
+              referenceBlocked={referenceBlocked}
               onViewSample={() => setActiveTab("sample")}
             />
           </PanelErrorBoundary>

@@ -6,6 +6,12 @@ export function formatIntEn(value: number): string {
   return INT_FORMATTER.format(Math.round(value));
 }
 
+/** "cpu (THERMOSIM server)": the device and, in hybrid mode, the machine that solved the run. */
+export function deviceLabel(meta: { compute_device: string; executed_on?: "server" | "workstation" | null }): string {
+  if (!meta.executed_on) return meta.compute_device;
+  return `${meta.compute_device} (${meta.executed_on === "server" ? "THERMOSIM server" : "GPU workstation"})`;
+}
+
 export function formatScientific(value: number, sigFigs = 4): string {
   if (!Number.isFinite(value)) return "—";
   if (value === 0) return "0";

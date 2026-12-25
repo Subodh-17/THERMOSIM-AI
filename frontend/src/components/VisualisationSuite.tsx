@@ -19,6 +19,7 @@ import {
   computeFrameEvolution,
   THERMAL_COLORSCALES,
 } from "../utils/fieldAnalytics";
+import { deviceLabel } from "../utils/formatting";
 import { getPlotlyPalette } from "../utils/theme";
 import { badgeStyleForTone, overallTone } from "../utils/validationStyles";
 import { ComparisonPanel } from "./ComparisonPanel";
@@ -303,7 +304,7 @@ export function VisualisationSuite({
               </span>{" "}
               &bull; Device:{" "}
               <span className="mono-num" style={{ color: "var(--text-primary)" }}>
-                {metadata.compute_device}
+                {deviceLabel(metadata)}
               </span>{" "}
               &bull; Elapsed:{" "}
               <span className="mono-num" style={{ color: "var(--text-primary)" }}>

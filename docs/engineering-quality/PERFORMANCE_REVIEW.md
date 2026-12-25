@@ -9,7 +9,7 @@ Measured on this laptop (RTX 5070) in 64-bit precision, on 101 grid points per d
 
 In 32-bit precision the README records 0.15 s on the GPU and 0.74 s on the CPU for Case-2B, against 0.36 s for the solver. Training that network took 252 s.
 
-So the GPU clearly helps the network, but for one single problem the classical solver is the better tool. The cloud API answered in 0.9 s.
+So the GPU clearly helps the network. Once trained, a network can be quicker than the solver (Case-1A, and Case-2B in 32-bit on the GPU), but the solver is more accurate and needs no training, so for one single problem it is the better tool. The cloud API answered in 0.9 s.
 
 ## Findings
 

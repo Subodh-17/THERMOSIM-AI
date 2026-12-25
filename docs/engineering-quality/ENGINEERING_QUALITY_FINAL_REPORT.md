@@ -9,7 +9,7 @@
 | Reliability and fault tolerance | 15 | 12 | 12 | Jobs survive restarts and lost workers. New runs on the public site depend on one laptop being on. |
 | Architecture and maintainability | 15 | 10 | 10 | Sound science code, but the cloud part is larger than the need and some files are very long. Not changed. |
 | Test quality and verification | 15 | 11.5 | 13 | 331 tests, 23 browser and worker tests and 11 GPU tests pass. CI now covers the networks and the PostgreSQL queue, but that new job has not run on GitHub yet. |
-| Performance and resources | 10 | 7.5 | 7.5 | Measured on the RTX 5070. For a single problem the classical solver is faster and more accurate than a network. |
+| Performance and resources | 10 | 7.5 | 7.5 | Measured on the RTX 5070. The classical solver is more accurate. Which one is faster depends on the case, the precision and the GPU. |
 | Simplicity (little AI slop) | 5 | 2.5 | 2.5 | Unused imports removed. 253 process files remain because tests refer to them. |
 | Documentation and operation | 5 | 2.5 | 3.5 | Wrong statements and self-awarded marks removed, and the hackathon origin stated. No licence. |
 | **Total** | **100** | **73.5** | **77** | |

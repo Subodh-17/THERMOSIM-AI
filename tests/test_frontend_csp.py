@@ -12,7 +12,9 @@ FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
 
 
 def _expected_inline_hashes(html: str) -> set[str]:
-    inline = re.findall(r"<script>(.*?)</script>", html, flags=re.S)
+    # HTML parsers normalize CRLF/CR to LF before CSP hashing (matches the git LF index and Linux deployment).
+    normalized = html.replace("\r\n", "\n").replace("\r", "\n")
+    inline = re.findall(r"<script>(.*?)</script>", normalized, flags=re.S)
     return {"'sha256-" + base64.b64encode(hashlib.sha256(s.encode("utf-8")).digest()).decode() + "'" for s in inline}
 
 

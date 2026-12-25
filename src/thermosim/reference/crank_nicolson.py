@@ -415,6 +415,8 @@ def solve_2d_crank_nicolson(
 
     # Note: Dirichlet rows already have zero rows in L_mat, so (I - c * L_mat) has exact 1.0 on Dirichlet diagonal!
     A_cn = (I_mat - 0.5 * alpha * dt * L_mat).tocsc()
+    if check_abort is not None:
+        check_abort()
     lu_cn = splu(A_cn)
     B_cn = (I_mat + 0.5 * alpha * dt * L_mat).tocsc()
 

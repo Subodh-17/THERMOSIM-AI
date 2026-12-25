@@ -149,7 +149,7 @@ def test_spatial_node_limit_and_case_2b_effective_nt_budget(tmp_path: Path) -> N
         assert _wait(tc, r_ok.json()["simulation_id"], _auth(h, "v-ok"))["status"] == "completed"
 
 
-def test_2d_rannacher_checks_abort_before_second_splu(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_2d_rannacher_checks_abort_before_each_splu(monkeypatch: pytest.MonkeyPatch) -> None:
     import thermosim.reference.crank_nicolson as cn
 
     splu_calls = 0
@@ -163,10 +163,22 @@ def test_2d_rannacher_checks_abort_before_second_splu(monkeypatch: pytest.Monkey
     monkeypatch.setattr(cn, "splu", counting_splu)
 
     def stop_immediately() -> None:
-        raise TimeoutError("stop before second splu")
+        raise TimeoutError("stop before first splu")
+
+    with pytest.raises(TimeoutError, match="first splu"):
+        solve_reference(get_canonical_case("Case-2B"), nx=11, ny=11, nt=11, check_abort=stop_immediately)
+    assert splu_calls == 0
+
+    abort_calls = 0
+
+    def stop_on_second() -> None:
+        nonlocal abort_calls
+        abort_calls += 1
+        if abort_calls == 2:
+            raise TimeoutError("stop before second splu")
 
     with pytest.raises(TimeoutError, match="second splu"):
-        solve_reference(get_canonical_case("Case-2B"), nx=11, ny=11, nt=11, check_abort=stop_immediately)
+        solve_reference(get_canonical_case("Case-2B"), nx=11, ny=11, nt=11, check_abort=stop_on_second)
     assert splu_calls == 1
 
 

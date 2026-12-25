@@ -591,7 +591,7 @@ export function SimulationWorkspace({
               </label>
               <ParamHelpButton
                 topic="Execution Mode"
-                text="Canonical pretrained PINN uses validated checkpoints; Reference runs closed-form analytical or Crank-Nicolson; On-Demand PINN trains a fresh model within resource limits."
+                text="Canonical pretrained PINN uses validated checkpoints; Reference runs closed-form analytical or Crank-Nicolson; On-Demand PINN trains a fresh model within resource limits. For a single problem the Reference solver is the more accurate choice and needs no training; the Benchmarks page shows the comparison."
               />
             </div>
             <select

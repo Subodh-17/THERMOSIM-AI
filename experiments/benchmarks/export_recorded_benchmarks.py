@@ -15,6 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 BENCH = ROOT / "experiments" / "benchmarks" / "outputs" / "benchmark_results.json"
+SOLVERS = ROOT / "experiments" / "benchmarks" / "outputs" / "solver_comparison.json"
 XPINN = ROOT / "reports" / "production" / "xpinn_cpinn_case0_validation.json"
 OUT = ROOT / "frontend" / "src" / "data" / "recordedBenchmarks.ts"
 
@@ -43,10 +44,16 @@ def build() -> dict:
             "speedup_ci95": [r["speedup_ci95_low"], r["speedup_ci95_high"]],
             "speedup_e2e": r["speedup_e2e_vs_seq"],
             "relative_l2_delta_t": r["relative_l2_delta_t"],
+            # null means the run did not record it; the page says "not recorded"
+            "cpu_util_pct_mean": r["cpu_util_pct_mean"],
+            "gpu_util_pct_mean": r["gpu_util_pct_mean"],
+            "peak_ram_rss_mb": r["peak_ram_rss_mb"],
+            "peak_vram_allocated_mb": r["peak_vram_allocated_mb"],
             "notes": r["notes"],
         }
         for r in rows
     ]
+    solvers = json.loads(SOLVERS.read_text(encoding="utf-8"))
     x = json.loads(XPINN.read_text(encoding="utf-8"))
 
     def summ(key: str, run_key: str) -> dict:
@@ -61,6 +68,7 @@ def build() -> dict:
     return {
         "sources": {
             "parallel": {"path": BENCH.relative_to(ROOT).as_posix(), "sha256": _sha(BENCH)},
+            "solver_comparison": {"path": SOLVERS.relative_to(ROOT).as_posix(), "sha256": _sha(SOLVERS)},
             "domain_decomposition": {"path": XPINN.relative_to(ROOT).as_posix(), "sha256": _sha(XPINN)},
         },
         "environment": {
@@ -72,6 +80,25 @@ def build() -> dict:
             "dtype": rows[0]["dtype"],
         },
         "parallel": parallel,
+        "solver_comparison": {
+            "started_utc": solvers["started_utc"],
+            "warm_rounds": solvers["warm_rounds"],
+            "environment": {
+                k: solvers["environment"][k] for k in ("cpu_name", "gpu_name", "torch_cpu_threads", "torch", "scipy", "on_ac_power")
+            },
+            "cases": [
+                {
+                    "case_id": c["case_id"],
+                    "grid": c["grid"],
+                    "training_s": c["training"]["elapsed_s"],
+                    "methods": {
+                        name: {k: m[k] for k in ("median_s", "min_s", "max_s", "relative_l2_delta_t", "l_inf")}
+                        for name, m in c["methods"].items()
+                    },
+                }
+                for c in solvers["cases"]
+            ],
+        },
         "domain_decomposition": {
             "case_id": x["case_id"],
             "protocol": x["protocol"],

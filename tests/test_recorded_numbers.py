@@ -51,3 +51,13 @@ def test_readme_speedup_names_its_baseline_and_the_multithread_figure() -> None:
     line = next(line for line in README.splitlines() if f"{speedup['cuda_gpu']:.2f}×" in line)
     assert "one CPU core" in line
     assert f"{against_threads:.1f}× against 16 CPU threads" in line
+
+
+def test_readme_solver_advice_matches_the_recorded_run() -> None:
+    run = json.loads((ROOT / "experiments/benchmarks/outputs/solver_comparison.json").read_text(encoding="utf-8"))
+    cases = {c["case_id"]: c["methods"] for c in run["cases"]}
+    assert all(m["direct_cpu"]["relative_l2_delta_t"] < m["pinn_gpu"]["relative_l2_delta_t"] for m in cases.values())
+    line = next(line for line in README.splitlines() if "Once trained, a network can be quicker" in line)
+    for method in ("direct_cpu", "pinn_gpu", "pinn_cpu"):
+        assert f"{cases['Case-2B'][method]['median_s']:.2f} s" in line, method
+    assert run["environment"]["cpu_name"].split()[-1] in line and "RTX 5070" in line

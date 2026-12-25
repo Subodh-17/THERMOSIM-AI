@@ -1,3 +1,4 @@
+import { RECORDED_ACCURACY } from "../data/recordedAccuracy";
 import { RECORDED_BENCHMARKS } from "../data/recordedBenchmarks";
 import { formatIntEn, formatLargestError } from "../utils/formatting";
 
@@ -19,6 +20,101 @@ const MODE_LABELS: Record<string, { label: string; kind: string }> = {
 const fmtS = (s: number): string => (s < 0.1 ? `${(s * 1000).toFixed(1)} ms` : `${s.toFixed(s < 10 ? 3 : 2)} s`);
 const fmtX = (x: number): string => `${x.toFixed(2)}×`;
 const fmtPct = (v: number, digits = 3): string => `${(v * 100).toFixed(digits)}%`;
+const fmtRecorded = (v: number | null, unit: string): string => (v === null ? "not recorded" : `${formatIntEn(v)}${unit}`);
+
+const SOLVER_LABELS = {
+  direct_cpu: "Direct solver (Crank–Nicolson)",
+  pinn_gpu: "Trained network on GPU",
+  pinn_cpu: "Trained network on CPU",
+} as const;
+
+function SolverChoice() {
+  const { cases, environment: env, started_utc, warm_rounds } = RECORDED_BENCHMARKS.solver_comparison;
+  const training = cases.map((c) => c.training_s);
+  return (
+    <section aria-labelledby="solver-choice-heading">
+      <h3 id="solver-choice-heading" className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+        Which solver should I use?
+      </h3>
+      <p className="mt-1 max-w-4xl text-xs leading-relaxed" style={{ color: "var(--text-primary)" }}>
+        <strong>Use the direct solver.</strong> It needs no training and had the lower error in all five cases below. Each
+        network answers one fixed problem: a new material, size or boundary value means training again, which took{" "}
+        {Math.min(...training).toFixed(0)} to {Math.max(...training).toFixed(0)} s for these five.
+      </p>
+      <p className="mt-1 max-w-4xl text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+        After that training, a trained network on the GPU was quicker at filling the same grid; on the CPU it was slower than the
+        direct solver in the 2D cases. The GPU speed helps only if you read the same solved problem many times and accept the
+        larger error.
+      </p>
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Solver comparison table (scrolls horizontally)">
+        <table className="mt-2 w-full min-w-[900px] text-left text-xs">
+          <thead>
+            <tr className="border-b text-[11px] uppercase" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
+              <th scope="col" className="py-1.5 pr-3">Case · grid</th>
+              <th scope="col" className="py-1.5 pr-3">Method</th>
+              <th scope="col" className="py-1.5 pr-3 text-right">Time, median [range]</th>
+              <th scope="col" className="py-1.5 pr-3 text-right">Rel. L2 (ΔT)</th>
+              <th scope="col" className="py-1.5 pr-3 text-right">Largest error</th>
+              <th scope="col" className="py-1.5 pr-3">Ran on</th>
+              <th scope="col" className="py-1.5 text-right">Training first</th>
+            </tr>
+          </thead>
+          <tbody className="mono-num">
+            {cases.flatMap((c) =>
+              (["direct_cpu", "pinn_gpu", "pinn_cpu"] as const).map((method, i) => {
+                const m = c.methods[method];
+                const { nx, ny, nt } = c.grid;
+                return (
+                  <tr
+                    key={c.case_id + method}
+                    className={i === 0 ? "border-t" : ""}
+                    style={{ borderColor: "var(--border-subtle)", color: "var(--text-secondary)" }}
+                  >
+                    <td className="py-1.5 pr-3">
+                      {i === 0 && (
+                        <>
+                          <span className="font-semibold" style={{ color: "var(--text-primary)" }}>
+                            {c.case_id}
+                          </span>{" "}
+                          <span style={{ color: "var(--text-muted)" }}>
+                            {nx}
+                            {ny === null ? "" : ` × ${ny}`} points, {nt} times
+                          </span>
+                        </>
+                      )}
+                    </td>
+                    <td className="py-1.5 pr-3" style={{ color: "var(--text-primary)" }}>{SOLVER_LABELS[method]}</td>
+                    <td className="py-1.5 pr-3 text-right">
+                      {fmtS(m.median_s)}{" "}
+                      <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                        [{fmtS(m.min_s)}–{fmtS(m.max_s)}]
+                      </span>
+                    </td>
+                    <td className="py-1.5 pr-3 text-right">{fmtPct(m.relative_l2_delta_t, 4)}</td>
+                    <td className="py-1.5 pr-3 text-right">
+                      {m.l_inf.toPrecision(3)}
+                      {RECORDED_ACCURACY[c.case_id]?.units === "K" ? " K" : ""}
+                    </td>
+                    <td className="py-1.5 pr-3">{method === "pinn_gpu" ? env.gpu_name : env.cpu_name}</td>
+                    <td className="py-1.5 text-right">{method === "direct_cpu" ? "none" : `${c.training_s.toFixed(0)} s`}</td>
+                  </tr>
+                );
+              }),
+            )}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-1.5 max-w-4xl text-[11px] leading-relaxed" style={{ color: "var(--text-muted)" }}>
+        Times and errors come from one run on one laptop on {started_utc.slice(0, 10)}: {warm_rounds} rounds after a warm-up,
+        methods taking turns, PyTorch {env.torch} with {env.torch_cpu_threads} CPU threads, SciPy {env.scipy}
+        {env.on_ac_power ? ", on AC power" : ""}. Time runs from the loaded problem or network to the full temperature field in
+        memory; it excludes loading and training. Training times are from the earlier run that made each network. Errors are
+        against the closed-form solution; Case-2B has none, so both methods are compared with the direct solver on a grid twice
+        as fine. This grid has more time steps than the one behind the case cards, so average errors can differ from theirs.
+      </p>
+    </section>
+  );
+}
 
 function ParallelTable({ title, scope, rows }: { title: string; scope: string; rows: ParallelRow[] }) {
   const cases = [...new Set(rows.map((r) => r.case_id))];
@@ -30,7 +126,7 @@ function ParallelTable({ title, scope, rows }: { title: string; scope: string; r
       <p className="mt-0.5 text-[11px] leading-relaxed" style={{ color: "var(--text-muted)" }}>
         {scope}
       </p>
-      <table className="mt-2 w-full min-w-[640px] text-left text-xs">
+      <table className="mt-2 w-full min-w-[1000px] text-left text-xs">
         <thead>
           <tr className="border-b text-[11px] uppercase" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
             <th scope="col" className="py-1.5 pr-3">Case · workload</th>
@@ -38,7 +134,11 @@ function ParallelTable({ title, scope, rows }: { title: string; scope: string; r
             <th scope="col" className="py-1.5 pr-3 text-right">Compute (median)</th>
             <th scope="col" className="py-1.5 pr-3 text-right">Speedup [95% CI]</th>
             <th scope="col" className="py-1.5 pr-3 text-right">End-to-end speedup</th>
-            <th scope="col" className="py-1.5 text-right">Rel. L2 (ΔT)</th>
+            <th scope="col" className="py-1.5 pr-3 text-right">Rel. L2 (ΔT)</th>
+            <th scope="col" className="py-1.5 pr-3 text-right">CPU (mean)</th>
+            <th scope="col" className="py-1.5 pr-3 text-right">GPU (mean)</th>
+            <th scope="col" className="py-1.5 pr-3 text-right">Peak RAM</th>
+            <th scope="col" className="py-1.5 text-right">Peak GPU memory</th>
           </tr>
         </thead>
         <tbody className="mono-num">
@@ -83,7 +183,11 @@ function ParallelTable({ title, scope, rows }: { title: string; scope: string; r
                       </span>
                     </td>
                     <td className="py-1.5 pr-3 text-right">{fmtX(r.speedup_e2e)}</td>
-                    <td className="py-1.5 text-right">{fmtPct(r.relative_l2_delta_t)}</td>
+                    <td className="py-1.5 pr-3 text-right">{fmtPct(r.relative_l2_delta_t)}</td>
+                    <td className="py-1.5 pr-3 text-right">{fmtRecorded(r.cpu_util_pct_mean, "%")}</td>
+                    <td className="py-1.5 pr-3 text-right">{fmtRecorded(r.gpu_util_pct_mean, "%")}</td>
+                    <td className="py-1.5 pr-3 text-right">{fmtRecorded(r.peak_ram_rss_mb, " MB")}</td>
+                    <td className="py-1.5 text-right">{fmtRecorded(r.peak_vram_allocated_mb, " MB")}</td>
                   </tr>
                 );
               }),
@@ -116,10 +220,12 @@ export function RecordedBenchmarks() {
         Controlled offline runs, not re-measured in your browser. Hardware: {env.gpu_name}, {env.physical_cores} physical /{" "}
         {env.logical_cores} logical CPU cores, PyTorch {env.torch}, {env.dtype}, TF32 off{env.on_ac_power ? ", on AC power" : ""}. Each row is the median
         of 5 warm samples; speedup is against the sequential CPU row of the same case. <em>Compute</em> excludes process start-up
-        and model load; <em>end-to-end</em> includes them.
+        and model load; <em>end-to-end</em> includes them. CPU use counts 100% per logical core, and a run of a few
+        milliseconds can read 0%. &quot;Not recorded&quot; means the run did not measure that value.
       </p>
 
       <div className="mt-4 space-y-5">
+        <SolverChoice />
         <ParallelTable
           title="Inference: parallel prediction of a trained PINN"
           scope={`The same checkpoint evaluated on a large grid by different backends; Rel. L2 shows the backends agree. It is an average: Case-1A's largest recorded error is ${formatLargestError("Case-1A")}.`}
@@ -172,6 +278,7 @@ export function RecordedBenchmarks() {
 
       <p className="mt-4 break-all text-[11px]" style={{ color: "var(--text-muted)" }}>
         Sources: <span className="mono-id">{sources.parallel.path}</span> (SHA-256 {sources.parallel.sha256.slice(0, 12)}…),{" "}
+        <span className="mono-id">{sources.solver_comparison.path}</span> (SHA-256 {sources.solver_comparison.sha256.slice(0, 12)}…),{" "}
         <span className="mono-id">{sources.domain_decomposition.path}</span> (SHA-256 {sources.domain_decomposition.sha256.slice(0, 12)}…)
       </p>
     </section>

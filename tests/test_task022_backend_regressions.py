@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
 from fastapi.testclient import TestClient
 
 from thermosim.backend.app import create_app
@@ -47,6 +48,7 @@ def test_case0_with_material_override_enforces_si_kelvin_validation(tmp_path: Pa
         assert resp_bad_ic.json()["error"]["code"] == "invalid_physical_input"
 
 
+@pytest.mark.hardware
 def test_reference_solver_reports_cpu_compute_device_and_rejects_cuda_gpu_backend(tmp_path: Path) -> None:
     """Reference solvers run strictly on CPU; never report compute_device='cuda' or allow cuda_gpu backend."""
     app = create_app(BackendSettings(runs_dir=tmp_path / "runs"))

@@ -103,9 +103,9 @@ export function ProvenancePanel({ results, comparison, safeFrame }: ProvenancePa
               </dd>
             </div>
             <div className="flex justify-between gap-4 border-b pb-1.5" style={rowBorder}>
-              <dt style={{ color: "var(--text-muted)" }}>Compute Device / TF32</dt>
+              <dt style={{ color: "var(--text-muted)" }}>Compute device</dt>
               <dd style={{ color: "var(--text-primary)" }}>
-                {deviceLabel(metadata)} / allow_tf32={String(metadata.allow_tf32)}
+                {deviceLabel(metadata)}{metadata.allow_tf32 ? ", reduced precision (TF32)" : ", full precision"}
               </dd>
             </div>
             <div className="flex justify-between gap-4 pb-1.5">

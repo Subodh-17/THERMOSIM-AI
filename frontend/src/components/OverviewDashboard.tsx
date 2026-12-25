@@ -145,11 +145,6 @@ export function OverviewDashboard({
           >
             <div className="flex items-center justify-between text-xs font-medium" style={{ color: "var(--text-muted)" }}>
               <span>System &amp; Compute Details</span>
-              {systemInfo && (
-                <span className="mono-num" style={{ color: "var(--text-secondary)" }}>
-                  TF32: {systemInfo.allow_tf32 ? "ON" : "OFF"}
-                </span>
-              )}
             </div>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <div

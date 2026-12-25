@@ -6,6 +6,8 @@ import importlib.util
 import json
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 
@@ -61,3 +63,27 @@ def test_readme_solver_advice_matches_the_recorded_run() -> None:
     for method in ("direct_cpu", "pinn_gpu", "pinn_cpu"):
         assert f"{cases['Case-2B'][method]['median_s']:.2f} s" in line, method
     assert run["environment"]["cpu_name"].split()[-1] in line and "RTX 5070" in line
+
+
+def test_case_2b_reference_error_is_measured_and_quoted() -> None:
+    """The recorded Case-2B error is mostly the reference's own. The figures in the README and in the app must match a fresh solve."""
+    from thermosim.backend.validation import build_compare_limitations
+
+    script = ROOT / "experiments" / "pinn" / "case2b_reference_error.py"
+    rec = json.loads(script.with_suffix(".json").read_text(encoding="utf-8"))
+    spec = importlib.util.spec_from_file_location("case2b_reference_error", script)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    now = mod.errors(mod.solve(101, 201), mod.solve(401, 1601))
+    ref, net = rec["recorded_reference_101x101x201"], rec["network"]
+    assert now == pytest.approx(ref, abs=0.011)
+    assert net["max_K"] < ref["max_K"] / 4 and rec["fine_grid_own_uncertainty_K"] < net["max_K"] / 3
+
+    common = dict(is_canonical=True, is_step_discontinuous=True, ref_cfg={}, nx=101, ny=101, nt=201, dt=5.0, du_rel_diff=0.0)
+    note = " ".join(build_compare_limitations(ref_quality_kind="validated_benchmark_exact", primary_is_prediction=True, **common))
+    for text in (README, note):
+        for value in (f"{ref['max_K']:.1f} K", f"{ref['max_from_10s_K']:.1f} K", f"{ref['max_from_50s_K']:.2f} K"):
+            assert value in text, value
+    assert f"{net['max_K']:.2f} K" in README and f"{net['max_K']:.1f} K" in note
+    for kind, prediction in (("validated_benchmark_exact", False), ("analytical_exact", True)):
+        assert "finer solution" not in " ".join(build_compare_limitations(ref_quality_kind=kind, primary_is_prediction=prediction, **common))

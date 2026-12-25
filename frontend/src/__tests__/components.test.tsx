@@ -170,6 +170,7 @@ describe("Package 4 core React components", () => {
         onInspectSimulation={vi.fn()}
         onGoToWorkspace={vi.fn()}
         onGoToBenchmarks={vi.fn()}
+        onViewSample={vi.fn()}
       />,
     );
 

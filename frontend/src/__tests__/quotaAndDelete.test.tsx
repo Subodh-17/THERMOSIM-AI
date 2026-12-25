@@ -94,6 +94,7 @@ describe("Phase G storage quota & explicit owner deletion", () => {
         onDeleteSimulation={onDelete}
         onGoToWorkspace={vi.fn()}
         onGoToBenchmarks={vi.fn()}
+        onViewSample={vi.fn()}
       />,
     );
 
@@ -127,6 +128,7 @@ describe("Phase G storage quota & explicit owner deletion", () => {
         onDeleteSimulation={onDelete}
         onGoToWorkspace={vi.fn()}
         onGoToBenchmarks={vi.fn()}
+        onViewSample={vi.fn()}
       />,
     );
 

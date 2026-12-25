@@ -45,11 +45,12 @@ const HYBRID_IDLE_HEALTH_INTERVAL_MS = 30_000;
 // After this many idle checks in a row go unanswered (90 s), the last worker status is shown as unknown, not as current.
 const HYBRID_HEALTH_UNKNOWN_AFTER_FAILURES = 3;
 const HISTORY_PAGE_SIZE = 25;
-const ALLOWED_TABS: readonly ActiveTab[] = ["overview", "workspace", "results", "benchmarks"];
+const ALLOWED_TABS: readonly ActiveTab[] = ["overview", "workspace", "results", "benchmarks", "sample"];
 
 const LazyVisualisationSuite = lazy(() => import("./components/VisualisationSuite"));
 import type { BenchmarkJobContext } from "./components/BenchmarkLab";
 const LazyBenchmarkLab = lazy(() => import("./components/BenchmarkLab"));
+const LazySampleResult = lazy(() => import("./components/SampleResult"));
 
 function upsertRecentRunFromStatus(
   prev: RecentRunSummary[],
@@ -1249,7 +1250,16 @@ export default function App() {
               }
               onGoToWorkspace={() => setActiveTab("workspace")}
               onGoToBenchmarks={() => setActiveTab("benchmarks")}
+              onViewSample={() => setActiveTab("sample")}
             />
+          </PanelErrorBoundary>
+        )}
+
+        {activeTab === "sample" && (
+          <PanelErrorBoundary title="Sample result" resetKey={`${activeTab}-${theme}`}>
+            <Suspense fallback={<PanelLoadingFallback label="sample result" />}>
+              <LazySampleResult theme={theme} />
+            </Suspense>
           </PanelErrorBoundary>
         )}
 

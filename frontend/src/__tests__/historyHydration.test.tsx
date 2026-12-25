@@ -290,6 +290,7 @@ describe("Package 5 history helpers & UI hydration", () => {
         onInspectSimulation={onInspectSimulation}
         onGoToWorkspace={vi.fn()}
         onGoToBenchmarks={vi.fn()}
+        onViewSample={vi.fn()}
       />,
     );
     expect(screen.getByText(/Loading persistent simulation history/i)).toBeInTheDocument();
@@ -312,6 +313,7 @@ describe("Package 5 history helpers & UI hydration", () => {
         onInspectSimulation={onInspectSimulation}
         onGoToWorkspace={vi.fn()}
         onGoToBenchmarks={vi.fn()}
+        onViewSample={vi.fn()}
       />,
     );
 

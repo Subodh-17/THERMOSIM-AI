@@ -29,6 +29,7 @@ interface OverviewDashboardProps {
   onDeleteSimulation?: (simId: string) => void;
   onGoToWorkspace: () => void;
   onGoToBenchmarks: () => void;
+  onViewSample: () => void;
 }
 
 export function OverviewDashboard({
@@ -49,6 +50,7 @@ export function OverviewDashboard({
   onDeleteSimulation,
   onGoToWorkspace,
   onGoToBenchmarks,
+  onViewSample,
 }: OverviewDashboardProps) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const maxDefaultGrid = systemInfo?.resource_limits.max_total_grid_points ?? 250000;
@@ -92,10 +94,22 @@ export function OverviewDashboard({
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
                 type="button"
-                onClick={onGoToWorkspace}
+                onClick={onViewSample}
                 className="btn-primary inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium"
               >
                 <PlayCircle className="h-4 w-4" aria-hidden="true" />
+                <span>View sample result</span>
+              </button>
+              <button
+                type="button"
+                onClick={onGoToWorkspace}
+                className="inline-flex items-center gap-2 rounded-md border px-3.5 py-2 text-xs font-medium transition-colors"
+                style={{
+                  backgroundColor: "var(--bg-subtle)",
+                  borderColor: "var(--border-subtle)",
+                  color: "var(--text-secondary)",
+                }}
+              >
                 <span>New Simulation</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>

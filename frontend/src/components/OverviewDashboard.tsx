@@ -7,9 +7,11 @@ import type {
   RecentRunSummary,
   SystemInfoResponse,
 } from "../types/api";
-import { executionModeLabel, formatIntEn } from "../utils/formatting";
+import { RECORDED_ACCURACY } from "../data/recordedAccuracy";
+import { executionModeLabel, formatIntEn, formatLargestError } from "../utils/formatting";
 import { formatUtcTimestamp, isRunInspectable } from "../utils/historyState";
 import { badgeStyleForTone, caseBadgeMeta, recentRunBadgeMeta } from "../utils/validationStyles";
+import { RunBlockedNotice } from "./RunBlockedNotice";
 
 interface OverviewDashboardProps {
   health: HealthResponse | null;
@@ -29,6 +31,9 @@ interface OverviewDashboardProps {
   onDeleteSimulation?: (simId: string) => void;
   onGoToWorkspace: () => void;
   onGoToBenchmarks: () => void;
+  onViewSample: () => void;
+  /** Why a new run cannot start, or null/undefined when it can. */
+  runBlocked?: string | null;
 }
 
 export function OverviewDashboard({
@@ -49,6 +54,8 @@ export function OverviewDashboard({
   onDeleteSimulation,
   onGoToWorkspace,
   onGoToBenchmarks,
+  onViewSample,
+  runBlocked = null,
 }: OverviewDashboardProps) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const maxDefaultGrid = systemInfo?.resource_limits.max_total_grid_points ?? 250000;
@@ -92,10 +99,24 @@ export function OverviewDashboard({
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
                 type="button"
-                onClick={onGoToWorkspace}
+                onClick={onViewSample}
                 className="btn-primary inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium"
               >
                 <PlayCircle className="h-4 w-4" aria-hidden="true" />
+                <span>View sample result</span>
+              </button>
+              <button
+                type="button"
+                onClick={onGoToWorkspace}
+                disabled={runBlocked !== null}
+                aria-describedby={runBlocked ? "overview-run-blocked" : undefined}
+                className="inline-flex items-center gap-2 rounded-md border px-3.5 py-2 text-xs font-medium transition-colors disabled:opacity-60"
+                style={{
+                  backgroundColor: "var(--bg-subtle)",
+                  borderColor: "var(--border-subtle)",
+                  color: "var(--text-secondary)",
+                }}
+              >
                 <span>New Simulation</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -113,6 +134,7 @@ export function OverviewDashboard({
                 <span>Performance Benchmarks</span>
               </button>
             </div>
+            {runBlocked && <RunBlockedNotice id="overview-run-blocked" reason={runBlocked} />}
           </div>
 
           {/* Right Compact System & Compute Details Panel */}
@@ -123,11 +145,6 @@ export function OverviewDashboard({
           >
             <div className="flex items-center justify-between text-xs font-medium" style={{ color: "var(--text-muted)" }}>
               <span>System &amp; Compute Details</span>
-              {systemInfo && (
-                <span className="mono-num" style={{ color: "var(--text-secondary)" }}>
-                  TF32: {systemInfo.allow_tf32 ? "ON" : "OFF"}
-                </span>
-              )}
             </div>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <div
@@ -264,6 +281,7 @@ export function OverviewDashboard({
               const isSI = c.units.startsWith("SI");
               const lenU = isSI ? " m" : "";
               const timeU = isSI ? " s" : "";
+              const accuracy = RECORDED_ACCURACY[c.case_id];
               return (
                 <article
                   key={c.case_id}
@@ -351,6 +369,16 @@ export function OverviewDashboard({
                           {timeU}
                         </dd>
                       </div>
+                      {accuracy && (
+                        <div className="col-span-2">
+                          <dt className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                            Recorded PINN error
+                          </dt>
+                          <dd className="mono-num" style={{ color: "var(--text-primary)" }}>
+                            {(accuracy.relative_l2_delta_t * 100).toFixed(3)}% relative L2; largest {formatLargestError(c.case_id)}
+                          </dd>
+                        </div>
+                      )}
                     </dl>
                   </div>
 
@@ -467,7 +495,9 @@ export function OverviewDashboard({
               color: "var(--text-muted)",
             }}
           >
-            {historyState && historyState.phase !== "ready"
+            {historyState?.phase === "sign_in_required"
+              ? "Sign in to see your simulation history. Runs are private to each account."
+              : historyState && historyState.phase !== "ready"
               ? "No cached simulation runs loaded yet. Retry once backend connectivity is restored."
               : "No simulations executed yet. Select a canonical preset above or open the Simulation Workspace to run a PINN or reference simulation."}
           </div>

@@ -9,11 +9,16 @@ from pathlib import Path
 import sqlite3
 import threading
 from typing import Any, Callable, Iterator, Protocol
-import uuid
 
 from .core import BackendError
 
 ACTIVE_JOB_STATUSES = ("queued", "claimed", "running", "uploading")
+
+# The Cloud API's own CPU solver. Its jobs carry this id in claimed_by_worker_id from the moment they are queued,
+# so no workstation can claim them and the solver claims nothing else.
+SERVER_WORKER_ID = "server-cpu"
+_SERVER_LOST_MESSAGE = "The server restarted or stopped twice while solving this run. Start it again."
+_WORKER_LOST_MESSAGE = "GPU worker lease expired (workstation offline or slept)."
 
 
 def _utc_now() -> datetime:
@@ -93,6 +98,7 @@ class HybridJobRepository(Protocol):
         max_attempts: int = 2,
         max_storage_bytes: int | None = None,
         max_user_storage_bytes: int | None = None,
+        assigned_worker_id: str | None = None,
     ) -> tuple[dict[str, Any], bool]: ...
     def claim_next_job(self, worker_id: str, *, lease_s: float = 30.0) -> dict[str, Any] | None: ...
     def get_job_for_worker(self, simulation_id: str, worker_id: str) -> dict[str, Any] | None: ...
@@ -460,6 +466,7 @@ class PostgresHybridRepository:
         max_attempts: int = 2,
         max_storage_bytes: int | None = None,
         max_user_storage_bytes: int | None = None,
+        assigned_worker_id: str | None = None,
     ) -> tuple[dict[str, Any], bool]:
         now = self._now()
         with self._tx() as cur:
@@ -507,12 +514,12 @@ class PostgresHybridRepository:
                 INSERT INTO jobs (
                     simulation_id, owner_sub, idempotency_key, status, stage, attempt, max_attempts,
                     created_at_utc, validation_status, validation_label, scientifically_validated,
-                    is_canonical, request_json
+                    is_canonical, request_json, claimed_by_worker_id
                 )
-                VALUES (%s, %s, %s, 'queued', 'queued', 0, %s, %s, 'pending', 'Pending Execution Completion', FALSE, %s, %s::jsonb)
+                VALUES (%s, %s, %s, 'queued', 'queued', 0, %s, %s, 'pending', 'Pending Execution Completion', FALSE, %s, %s::jsonb, %s)
                 RETURNING *
                 """,
-                (simulation_id, owner_sub, idempotency_key, int(max_attempts), now, bool(is_canonical), json.dumps(request_json)),
+                (simulation_id, owner_sub, idempotency_key, int(max_attempts), now, bool(is_canonical), json.dumps(request_json), assigned_worker_id),
             )
             row = dict(cur.fetchone())
             self._audit(cur, "user", owner_sub, "job_enqueued", simulation_id, "queued", {"is_canonical": is_canonical})
@@ -526,6 +533,16 @@ class PostgresHybridRepository:
             w = cur.fetchone()
             if w is None or w["status"] != "active":
                 raise BackendError(403, "worker_not_active", f"Worker '{worker_id}' is not active.")
+            is_server = worker_id == SERVER_WORKER_ID
+            if is_server:
+                # One server run at a time, also while two API processes overlap during a deploy.
+                cur.execute("SELECT pg_advisory_xact_lock(hashtext('thermosim_server_solver'))")
+                cur.execute(
+                    "SELECT 1 FROM jobs WHERE claimed_by_worker_id = %s AND status IN ('claimed', 'running', 'uploading') LIMIT 1",
+                    (worker_id,),
+                )
+                if cur.fetchone() is not None:
+                    return None
             cur.execute(
                 """
                 WITH next_job AS (
@@ -533,6 +550,7 @@ class PostgresHybridRepository:
                     FROM jobs j
                     JOIN workers w ON w.worker_id = %s AND w.status = 'active'
                     WHERE j.status = 'queued'
+                      AND j.claimed_by_worker_id IS NOT DISTINCT FROM %s
                       AND j.cancel_requested_at IS NULL
                       AND j.attempt < j.max_attempts
                       AND (
@@ -555,7 +573,7 @@ class PostgresHybridRepository:
                 WHERE j.simulation_id = next_job.simulation_id
                 RETURNING j.*
                 """,
-                (worker_id, worker_id, lease_until, now, now),
+                (worker_id, worker_id if is_server else None, worker_id, lease_until, now, now),
             )
             row = cur.fetchone()
             if row is not None:
@@ -996,17 +1014,17 @@ class PostgresHybridRepository:
                     cur.execute(
                         """
                         UPDATE jobs
-                        SET status = 'queued', stage = 'queued', claimed_by_worker_id = NULL,
+                        SET status = 'queued', stage = 'queued', claimed_by_worker_id = %s,
                             lease_expires_at = NULL, heartbeat_at = NULL, result_object_key = NULL,
                             reserved_upload_bytes = 0
                         WHERE simulation_id = %s
                         """,
-                        (sid,),
+                        (wid if wid == SERVER_WORKER_ID else None, sid),
                     )
                     requeued += 1
                     self._audit(cur, "system", "reaper", "lease_requeued", sid, "queued", {"attempt": row["attempt"]})
                 else:
-                    err_json = json.dumps({"code": "worker_lost", "message": "GPU worker lease expired (workstation offline or slept)."})
+                    err_json = json.dumps({"code": "worker_lost", "message": _SERVER_LOST_MESSAGE if wid == SERVER_WORKER_ID else _WORKER_LOST_MESSAGE})
                     cur.execute(
                         """
                         UPDATE jobs
@@ -1054,6 +1072,8 @@ def _summarize_fleet(
     vram_total_mb: int | None = None
 
     for row in rows:
+        if row.get("worker_id") == SERVER_WORKER_ID:
+            continue  # the API's own solver must never make the GPU worker look online
         hb = row.get("last_heartbeat_at")
         if isinstance(hb, str):
             hb = _parse_iso(hb)
@@ -1447,6 +1467,7 @@ class SQLiteHybridRepository:
         max_attempts: int = 2,
         max_storage_bytes: int | None = None,
         max_user_storage_bytes: int | None = None,
+        assigned_worker_id: str | None = None,
     ) -> tuple[dict[str, Any], bool]:
         now_s = _iso_utc(self._now())
         with self._lock:
@@ -1489,11 +1510,11 @@ class SQLiteHybridRepository:
                     INSERT INTO jobs (
                         simulation_id, owner_sub, idempotency_key, status, stage, attempt, max_attempts,
                         created_at_utc, validation_status, validation_label, scientifically_validated,
-                        is_canonical, request_json
+                        is_canonical, request_json, claimed_by_worker_id
                     )
-                    VALUES (?, ?, ?, 'queued', 'queued', 0, ?, ?, 'pending', 'Pending Execution Completion', 0, ?, ?)
+                    VALUES (?, ?, ?, 'queued', 'queued', 0, ?, ?, 'pending', 'Pending Execution Completion', 0, ?, ?, ?)
                     """,
-                    (simulation_id, owner_sub, idempotency_key, int(max_attempts), now_s, int(bool(is_canonical)), json.dumps(request_json)),
+                    (simulation_id, owner_sub, idempotency_key, int(max_attempts), now_s, int(bool(is_canonical)), json.dumps(request_json), assigned_worker_id),
                 )
                 self._audit("user", owner_sub, "job_enqueued", simulation_id, "queued", {"is_canonical": is_canonical})
                 row = self._decode_job(self._conn.execute("SELECT * FROM jobs WHERE simulation_id = ?", (simulation_id,)).fetchone())
@@ -1510,8 +1531,15 @@ class SQLiteHybridRepository:
                 if w is None or w["status"] != "active":
                     raise BackendError(403, "worker_not_active", f"Worker '{worker_id}' is not active.")
                 ckpt_ok = bool(w["checkpoints_valid"])
+                is_server = worker_id == SERVER_WORKER_ID
+                if is_server and self._conn.execute(
+                    "SELECT 1 FROM jobs WHERE claimed_by_worker_id = ? AND status IN ('claimed', 'running', 'uploading') LIMIT 1", (worker_id,)
+                ).fetchone():
+                    return None
                 candidates = self._conn.execute(
-                    "SELECT * FROM jobs WHERE status = 'queued' AND cancel_requested_at IS NULL AND attempt < max_attempts ORDER BY seq ASC"
+                    "SELECT * FROM jobs WHERE status = 'queued' AND claimed_by_worker_id IS ? AND cancel_requested_at IS NULL "
+                    "AND attempt < max_attempts ORDER BY seq ASC",
+                    (worker_id if is_server else None,),
                 ).fetchall()
                 chosen: sqlite3.Row | None = None
                 for cand in candidates:
@@ -1956,17 +1984,17 @@ class SQLiteHybridRepository:
                         self._conn.execute(
                             """
                             UPDATE jobs
-                            SET status = 'queued', stage = 'queued', claimed_by_worker_id = NULL,
+                            SET status = 'queued', stage = 'queued', claimed_by_worker_id = ?,
                                 lease_expires_at = NULL, heartbeat_at = NULL, result_object_key = NULL,
                                 reserved_upload_bytes = 0
                             WHERE simulation_id = ?
                             """,
-                            (sid,),
+                            (wid if wid == SERVER_WORKER_ID else None, sid),
                         )
                         requeued += 1
                         self._audit("system", "reaper", "lease_requeued", sid, "queued", {"attempt": row["attempt"]})
                     else:
-                        err_json = json.dumps({"code": "worker_lost", "message": "GPU worker lease expired (workstation offline or slept)."})
+                        err_json = json.dumps({"code": "worker_lost", "message": _SERVER_LOST_MESSAGE if wid == SERVER_WORKER_ID else _WORKER_LOST_MESSAGE})
                         self._conn.execute(
                             """
                             UPDATE jobs

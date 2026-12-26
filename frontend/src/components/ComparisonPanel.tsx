@@ -13,6 +13,7 @@ import { getPlotlyPalette } from "../utils/theme";
 import { axisTone, badgeStyleForTone } from "../utils/validationStyles";
 import { PanelErrorBoundary } from "./PanelErrorBoundary";
 import { PlotlyChart } from "./PlotlyChart";
+import { RunBlockedNotice } from "./RunBlockedNotice";
 
 interface ComparisonPanelProps {
   results: SimulationResultsResponse;
@@ -23,6 +24,8 @@ interface ComparisonPanelProps {
   colormap: ThermalColormap;
   theme: ThemeMode;
   onRunComparison: (solver: ReferenceSolverChoice) => void;
+  /** Why a comparison cannot run, or null/undefined when it can. */
+  compareBlocked?: string | null;
 }
 
 export function ComparisonPanel({
@@ -34,6 +37,7 @@ export function ComparisonPanel({
   colormap,
   theme,
   onRunComparison,
+  compareBlocked = null,
 }: ComparisonPanelProps) {
   const [compareSolver, setCompareSolver] = useState<ReferenceSolverChoice>("auto");
   useEffect(() => {
@@ -207,7 +211,8 @@ export function ComparisonPanel({
           </select>
           <button
             type="button"
-            disabled={isComparing}
+            disabled={isComparing || compareBlocked !== null}
+            aria-describedby={compareBlocked ? "compare-run-blocked" : undefined}
             onClick={() => onRunComparison(compareSolver)}
             className="btn-primary inline-flex items-center gap-2 rounded px-3 py-1.5 text-xs font-medium disabled:opacity-50"
           >
@@ -217,7 +222,9 @@ export function ComparisonPanel({
         </div>
       </div>
 
-      {!activeComparison ? (
+      {!activeComparison && compareBlocked ? (
+        <RunBlockedNotice id="compare-run-blocked" reason={compareBlocked} />
+      ) : !activeComparison ? (
         <div
           className="rounded-lg border border-dashed px-4 py-10 text-center text-xs"
           style={{

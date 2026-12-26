@@ -20,10 +20,37 @@ jobs:
           pip install -r infra/requirements-cloud.txt pytest pytest-asyncio
           PYTHONPATH=src python -c "import sys; sys.modules['torch'] = None; from thermosim.backend import core, schemas, auth, artifacts, hybrid_repo, hybrid_service, hybrid_api, problem_resolver; print('TORCH_FREE_CLOUD_IMPORT_OK')"
       - name: Run strictly torch-free Cloud API control-plane & auth tests
-        run: PYTHONPATH=src:. python -m pytest -v tests/test_hybrid/test_hybrid_cloud_control_plane.py tests/test_hybrid/test_auth_verification.py tests/test_hybrid/test_storage_quota_and_deletion.py tests/test_hybrid/test_local_artifact_store_links.py
+        run: PYTHONPATH=src:. python -m pytest -v tests/test_hybrid/test_hybrid_cloud_control_plane.py tests/test_hybrid/test_auth_verification.py tests/test_hybrid/test_storage_quota_and_deletion.py tests/test_hybrid/test_local_artifact_store_links.py tests/test_hybrid/test_server_solver.py
       # Core scientific claims (analytical + Crank-Nicolson references, First-Law energy, MMS convergence) need no torch.
       - name: Run torch-free scientific core and CSP tests
-        run: PYTHONPATH=src:. python -m pytest -v tests/test_analytical_and_crank_nicolson.py tests/test_energy_conservation.py tests/test_mms_and_convergence.py tests/test_frontend_csp.py tests/test_release_zip_verifier.py
+        run: PYTHONPATH=src:. python -m pytest -v tests/test_analytical_and_crank_nicolson.py tests/test_energy_conservation.py tests/test_mms_and_convergence.py tests/test_frontend_csp.py tests/test_release_zip_verifier.py tests/test_sample_fields_export.py tests/test_recorded_numbers.py tests/test_recorded_benchmarks_export.py
+
+  networks-and-backend:
+    # Everything that needs PyTorch but no graphics card: the five trained networks, the local API, and the job queue on a real PostgreSQL.
+    # Left out: browser tests, tests/test_parallel and tests marked `hardware` (they need this project's GPU laptop), and the lock-file test
+    # (the lock names the CUDA build of PyTorch).
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install torch==2.14.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -r infra/requirements-cloud.txt matplotlib pytest pytest-asyncio hypothesis
+      - run: >
+          PYTHONPATH=src:. python -m pytest -q -m "not hardware" tests
+          --ignore=tests/test_parallel --ignore=tests/test_dependencies_lock.py --ignore=tests/test_environment_and_specs.py
+          --ignore-glob="*e2e*" --ignore-glob="*_frontend*"
+        env:
+          THERMOSIM_TEST_POSTGRES_DSN: postgresql://postgres:ci-only@127.0.0.1:5432/postgres
 
   frontend-build-and-test:
     runs-on: ubuntu-latest

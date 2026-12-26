@@ -38,6 +38,8 @@ class HealthResponse(BaseModel):
     worker_status: str = "local"
     active_workers: int = 0
     worker_cuda_available: bool | None = None
+    # Largest reference run the API solves itself, in grid points; 0 when it does not.
+    server_solver_max_points: int = 0
 
 
 class HybridReadinessResponse(BaseModel):
@@ -411,6 +413,8 @@ class SimulationMetadataResponse(BaseModel):
     metric_definitions: dict[str, str] = Field(default_factory=dict)
     numerical_tolerances: dict[str, Any] = Field(default_factory=dict)
     validation_assessment: ValidationAssessment | None = None
+    # Hybrid mode: where the run was solved, set by the API from its own job record.
+    executed_on: Literal["server", "workstation"] | None = None
 
 
 class SimulationStatusResponse(BaseModel):
@@ -426,6 +430,7 @@ class SimulationStatusResponse(BaseModel):
     scientifically_validated: bool = False
     validation_status: Literal["pending", "pass", "pass_with_limitations", "fail", "insufficient_evidence", "reference_only", "unvalidated"] = "pending"
     validation_label: str = "Pending Execution Completion"
+    executed_on: Literal["server", "workstation"] | None = None
 
 
 class SimulationDeleteResponse(BaseModel):

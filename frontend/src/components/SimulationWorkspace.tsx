@@ -24,6 +24,7 @@ import {
   validateSimulationDraft,
 } from "../utils/simulationRequest";
 import { DomainSchematic } from "./DomainSchematic";
+import { RunBlockedNotice } from "./RunBlockedNotice";
 
 interface SimulationWorkspaceProps {
   cases: CaseSummaryResponse[];
@@ -38,6 +39,12 @@ interface SimulationWorkspaceProps {
   onSubmitSimulation: (req: SimulationRunRequest) => void;
   onCancelSimulation: (simId: string) => void;
   onResumePolling: (simId: string) => void;
+  /** Why a new run cannot start, or null/undefined when it can. */
+  /** Why a PINN run cannot start, or null. */
+  pinnBlocked?: string | null;
+  /** The same for a reference run of this many grid points, which the server may solve without the GPU worker. */
+  referenceBlocked?: (points: number) => string | null;
+  onViewSample?: () => void;
 }
 
 function makeDefaultBcDraft(kind: BoundaryKind = "neumann", value = 0, h = 0, t_inf = 300): BcDraft {
@@ -94,6 +101,9 @@ export function SimulationWorkspace({
   onSubmitSimulation,
   onCancelSimulation,
   onResumePolling,
+  pinnBlocked = null,
+  referenceBlocked,
+  onViewSample,
 }: SimulationWorkspaceProps) {
   const [customMode, setCustomMode] = useState(false);
   const [executionMode, setExecutionMode] = useState<ExecutionMode>("pinn_pretrained");
@@ -273,12 +283,14 @@ export function SimulationWorkspace({
   );
 
   const totalEvalPoints = computeDraftEvaluationPoints(draft);
+  const runBlocked = executionMode === "reference" && referenceBlocked ? referenceBlocked(totalEvalPoints) : pinnBlocked;
+  const canUseReference = executionMode !== "reference" && pinnBlocked !== null && referenceBlocked?.(0) === null;
   const { maxTotal } = computeAllowedGridBudget(draft, systemInfo);
   const validationErrors = useMemo(() => validateSimulationDraft(draft, systemInfo), [draft, systemInfo]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (validationErrors.length > 0) return;
+    if (validationErrors.length > 0 || runBlocked) return;
     onSubmitSimulation(buildSimulationRequest(draft));
   };
 
@@ -479,7 +491,8 @@ export function SimulationWorkspace({
           )}
           <button
             type="submit"
-            disabled={validationErrors.length > 0 || isSubmitting || isLoadingCaseDetail || Boolean(isRunning)}
+            disabled={validationErrors.length > 0 || isSubmitting || isLoadingCaseDetail || Boolean(isRunning) || Boolean(runBlocked)}
+            aria-describedby={runBlocked ? "workspace-run-blocked" : undefined}
             className="btn-primary inline-flex items-center gap-2 rounded px-4 py-2 text-sm font-medium disabled:cursor-not-allowed"
           >
             <Play className="h-4 w-4" aria-hidden="true" />
@@ -487,6 +500,15 @@ export function SimulationWorkspace({
           </button>
         </div>
       </div>
+
+      {runBlocked && (
+        <RunBlockedNotice
+          id="workspace-run-blocked"
+          reason={runBlocked}
+          onViewSample={onViewSample}
+          onUseReference={canUseReference ? () => setExecutionMode("reference") : undefined}
+        />
+      )}
 
       {customMode ? (
         <div
@@ -569,7 +591,7 @@ export function SimulationWorkspace({
               </label>
               <ParamHelpButton
                 topic="Execution Mode"
-                text="Canonical pretrained PINN uses validated checkpoints; Reference runs closed-form analytical or Crank-Nicolson; On-Demand PINN trains a fresh model within resource limits."
+                text="Canonical pretrained PINN uses validated checkpoints; Reference runs closed-form analytical or Crank-Nicolson; On-Demand PINN trains a fresh model within resource limits. For a single problem the Reference solver is the more accurate choice and needs no training; the Benchmarks page shows the comparison."
               />
             </div>
             <select
@@ -1112,7 +1134,7 @@ export function SimulationWorkspace({
             </h2>
             <ParamHelpButton
               topic="Boundary conditions"
-              text="Dirichlet prescribes T; Neumann prescribes inward flux q'' (-k ∂T/∂n = q'', 0 = adiabatic); Robin models convection -k ∂T/∂n = h(T - T∞)."
+              text="Dirichlet prescribes T; Neumann prescribes heat flux into the body (+k ∂T/∂n = q'', 0 = adiabatic); Robin models convection -k ∂T/∂n = h(T - T∞). n points out of the body."
             />
           </div>
 

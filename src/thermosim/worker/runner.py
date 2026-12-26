@@ -13,7 +13,7 @@ from typing import Any, Callable
 from thermosim.backend.artifacts import MAX_ARTIFACT_BYTES, serialize_npz_uncompressed_bytes
 from thermosim.backend.core import CANONICAL_CHECKPOINT_CASES, BackendRuntime, BackendSettings
 from thermosim.backend.schemas import SimulationRunRequest
-from thermosim.backend.services import SimulationManager
+from thermosim.backend.services import SimulationManager, completion_snapshot_json
 
 from .client import WorkerAPIClient, WorkerAPIError
 
@@ -279,17 +279,7 @@ class WorkerRunner:
 
             meta_json = ljob.metadata.model_dump(mode="json")
             meta_json["simulation_id"] = remote_id
-            snap_json = {
-                "energy_payload": ljob.energy_payload.model_dump(mode="json") if ljob.energy_payload else {},
-                "timing_payload": ljob.timing_payload.model_dump(mode="json") if ljob.timing_payload else {},
-                "provenance_payload": ljob.provenance_payload.model_dump(mode="json") if ljob.provenance_payload else {},
-                "delta_u_final_J": ljob.delta_u_final_J,
-                "e_scale_J": ljob.e_scale_J,
-                "live_ic_l_inf": ljob.live_ic_l_inf,
-                "live_pde_residual": ljob.live_pde_residual,
-                "live_bc_residual": ljob.live_bc_residual,
-                "exec_mode_resolved": ljob.exec_mode_resolved,
-            }
+            snap_json = completion_snapshot_json(ljob)
 
             upload_with_fresh_urls(
                 self.client,

@@ -12,7 +12,6 @@ import tempfile
 import time
 from typing import Any
 
-import numpy as np
 import torch
 import torch.distributed as dist
 import torch.nn as nn
@@ -332,7 +331,9 @@ def _ddp_cpu_worker(
                 out_q.put(
                     {
                         "ok": True,
-                        "state_dict": {k: v.detach().cpu() for k, v in base_model.state_dict().items()},
+                        # NumPy copies the values into the message. A tensor would be shared memory, which on Linux
+                        # is gone if this process exits before the parent has read it.
+                        "state_dict": {k: v.detach().cpu().numpy() for k, v in base_model.state_dict().items()},
                         "init_sha": init_sha,
                         "train_elapsed_s": t1 - t0,
                         "history": history,
@@ -455,7 +456,7 @@ def train_ddp_cpu(
         raise RuntimeError(f"Initial weights diverged across DDP ranks: {shas}")
 
     model = build_pinn_model(problem.dimension, cfg, problem=problem, step_params=step_params)
-    model.load_state_dict(rank0["state_dict"], strict=True)
+    model.load_state_dict({k: torch.from_numpy(v) for k, v in rank0["state_dict"].items()}, strict=True)
     train_s = float(rank0["train_elapsed_s"])
     total_s = t_total1 - t_total0
     return ParallelTrainingResult(

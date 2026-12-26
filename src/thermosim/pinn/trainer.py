@@ -17,7 +17,7 @@ from thermosim.physics.problem import ProblemSpec
 from .config import PINNConfig, enforce_tf32_off, resolve_device, set_seed
 from .losses import compute_pinn_losses
 from .model import PINNModel, StepLiftedHeatPINN, build_pinn_model
-from .sampling import CollocationBatch, sample_collocation_batch
+from .sampling import sample_collocation_batch
 
 
 @dataclass

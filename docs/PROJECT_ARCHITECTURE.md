@@ -25,7 +25,8 @@ flowchart LR
   U[Browser<br/>Vercel static site] -- "HTTPS + Supabase JWT" --> API[Cloud API<br/>FastAPI on Render<br/>torch-free]
   U -- "OAuth PKCE" --> AUTH[Supabase Auth]
   API --> DB[(Supabase PostgreSQL<br/>jobs, workers, audit log)]
-  API -- "presigned GET" --> U
+  ST -- "result file" --> API
+  API -- "results" --> U
   W[Local GPU worker<br/>RTX 5070] -- "outbound HTTPS,<br/>Ed25519-signed poll" --> API
   W --> G[GPU computation<br/>PyTorch CUDA]
   W -- "presigned PUT (.npz)" --> ST[(Supabase Storage<br/>private bucket, S3 API)]
@@ -37,7 +38,7 @@ Job flow:
 1. The signed-in user submits a run; the API validates it, checks quota and inserts a queued job in PostgreSQL.
 2. The worker polls (outbound only), claims the job with a lease (`FOR UPDATE ... SKIP LOCKED`) and sends heartbeats while it computes on the GPU.
 3. The worker asks the API for a short-lived presigned upload URL, uploads the result `.npz` with its SHA-256, and reports completion.
-4. The browser fetches status and then the result through a presigned download URL. Deletion removes the stored object before the database row and records an audit entry.
+4. The browser asks the API for the status and then for the result. The API reads the file from storage, checks it and returns the numbers; the browser never gets a storage link. Deletion removes the stored object before the database row and records an audit entry.
 
 Security boundaries: the API never imports PyTorch; the worker never opens a listening port; every table has row-level security and the public Supabase roles have no access; the frontend sends a strict Content-Security-Policy.
 

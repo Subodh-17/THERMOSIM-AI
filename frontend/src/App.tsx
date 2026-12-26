@@ -32,6 +32,7 @@ import {
   writeStoredActiveSimulationId,
   writeStoredActiveTab,
 } from "./utils/historyState";
+import { compareBlockReason, runBlockReason } from "./utils/runAccess";
 import { applyTheme, readInitialTheme } from "./utils/theme";
 
 // Bounded exponential backoff: 250ms..4s cap across 11 retries (~31.75s total), spanning >=20s backend restarts.
@@ -45,11 +46,12 @@ const HYBRID_IDLE_HEALTH_INTERVAL_MS = 30_000;
 // After this many idle checks in a row go unanswered (90 s), the last worker status is shown as unknown, not as current.
 const HYBRID_HEALTH_UNKNOWN_AFTER_FAILURES = 3;
 const HISTORY_PAGE_SIZE = 25;
-const ALLOWED_TABS: readonly ActiveTab[] = ["overview", "workspace", "results", "benchmarks"];
+const ALLOWED_TABS: readonly ActiveTab[] = ["overview", "workspace", "results", "benchmarks", "sample"];
 
 const LazyVisualisationSuite = lazy(() => import("./components/VisualisationSuite"));
 import type { BenchmarkJobContext } from "./components/BenchmarkLab";
 const LazyBenchmarkLab = lazy(() => import("./components/BenchmarkLab"));
+const LazySampleResult = lazy(() => import("./components/SampleResult"));
 
 function upsertRecentRunFromStatus(
   prev: RecentRunSummary[],
@@ -338,10 +340,7 @@ export default function App() {
         const msg = err instanceof Error ? err.message : "Failed to load simulation history.";
         if (err instanceof ApiClientError && err.status === 401) {
           authManager.clearSession();
-          setHistoryState({
-            phase: "unavailable",
-            message: "Sign in via OAuth to view your private simulation history and execute jobs.",
-          });
+          setHistoryState({ phase: "sign_in_required" });
         } else if (err instanceof ApiClientError && err.code === "network_unreachable") {
           setHistoryState({ phase: "reconnecting", message: msg });
         } else if (err instanceof ApiClientError && err.status >= 500) {
@@ -558,10 +557,7 @@ export default function App() {
     if (activeTabRef.current === "results") {
       setActiveTab("overview");
     }
-    setHistoryState({
-      phase: "unavailable",
-      message: "Signed out. Sign in again to access private simulation history and GPU compute.",
-    });
+    setHistoryState({ phase: "sign_in_required" });
   }, [stopPolling, invalidateComparison]);
 
   useEffect(() => {
@@ -843,7 +839,7 @@ export default function App() {
         }
         if (err.status === 507 || err.code === "storage_quota_exceeded") {
           setBannerError(
-            "storage_quota_exceeded: Storage cap reached (850 MiB). Existing completed results are preserved and never auto-deleted. Delete old simulations you no longer need to free space.",
+            `${err.code}: ${err.message} Existing completed results are preserved and never auto-deleted. Delete old simulations you no longer need to free space.`,
           );
         } else {
           setBannerError(`${err.code}: ${err.message}`);
@@ -1017,6 +1013,15 @@ export default function App() {
     }
   };
 
+  const access = {
+    health,
+    connectionFailed: connectionError !== null || healthUnreachable,
+    session: authSession,
+    authConfigured,
+  };
+  const runBlocked = runBlockReason(access);
+  const referenceBlocked = (points: number) => runBlockReason({ ...access, referencePoints: points });
+
   const activeRun = activeJob ? recentRuns.find((r) => r.simulation_id === activeJob.simulation_id) ?? null : null;
 
   return (
@@ -1044,6 +1049,7 @@ export default function App() {
         pollingState={pollingState}
         resultsLoaded={results !== null}
         workerStatus={health?.deployment_mode === "hybrid_api" ? (healthUnreachable ? "unknown" : health.worker_status) : undefined}
+        referenceOnServer={(health?.server_solver_max_points ?? 0) > 0}
       />
 
       <main className="mx-auto max-w-[1480px] px-4 py-6 sm:px-6">
@@ -1165,7 +1171,7 @@ export default function App() {
               <div style={{ color: "var(--text-secondary)" }}>
                 Canonical problem definitions are publicly inspectable below.{" "}
                 {authConfigured
-                  ? "Sign in with OAuth2 PKCE to submit RTX 5070 simulations, view your private job history, and run reference comparisons."
+                  ? "Sign in to see your own simulation history. Starting a simulation also needs run access; new accounts can only view."
                   : "Configure VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY (or VITE_OIDC_* PKCE settings) to enable browser sign-in."}
               </div>
             </div>
@@ -1249,7 +1255,17 @@ export default function App() {
               }
               onGoToWorkspace={() => setActiveTab("workspace")}
               onGoToBenchmarks={() => setActiveTab("benchmarks")}
+              onViewSample={() => setActiveTab("sample")}
+              runBlocked={runBlocked && referenceBlocked(0)}
             />
+          </PanelErrorBoundary>
+        )}
+
+        {activeTab === "sample" && (
+          <PanelErrorBoundary title="Sample result" resetKey={`${activeTab}-${theme}`}>
+            <Suspense fallback={<PanelLoadingFallback label="sample result" />}>
+              <LazySampleResult theme={theme} />
+            </Suspense>
           </PanelErrorBoundary>
         )}
 
@@ -1268,6 +1284,9 @@ export default function App() {
               onSubmitSimulation={(req) => void handleSubmitSimulation(req)}
               onCancelSimulation={(sid) => void handleCancelSimulation(sid)}
               onResumePolling={(sid) => pollJobStatus(sid)}
+              pinnBlocked={runBlocked}
+              referenceBlocked={referenceBlocked}
+              onViewSample={() => setActiveTab("sample")}
             />
           </PanelErrorBoundary>
         )}
@@ -1281,6 +1300,7 @@ export default function App() {
                 isComparing={isComparing}
                 theme={theme}
                 onRunComparison={(solver) => void handleRunComparison(solver)}
+                compareBlocked={compareBlockReason(access)}
                 onLoadFullResolution={(sid) => void loadSimulationOutput(sid, { autoDownsample: false, dtype: "float64" })}
               />
             </Suspense>
@@ -1296,6 +1316,7 @@ export default function App() {
                 systemInfo={systemInfo}
                 recentRuns={recentRuns}
                 theme={theme}
+                runBlocked={runBlocked}
                 onBenchmarkStart={() => {
                   stopPolling();
                   invalidateComparison();

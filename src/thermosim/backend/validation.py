@@ -1180,6 +1180,12 @@ def build_compare_limitations(
         limitations.append(
             f"Validated 101x101x201 Crank-Nicolson reference was mapped onto request grid {nx}x{ny}x{nt} via {ref_cfg['interpolation_method']}; see coarse_reference_comparison for on-grid CN sensitivity."
         )
+    if ref_quality_kind.startswith("validated_benchmark") and primary_is_prediction:
+        # Only Case-2B has these kinds. Figures: experiments/pinn/case2b_reference_error.json (checked by tests/test_recorded_numbers.py).
+        limitations.append(
+            "Case-2B has no exact solution, and the reference is itself off by up to 3.1 K at the first time step and 1.7 K at 10 s near the heated wall (0.08 K from 50 s on). "
+            "The largest error shown is therefore mostly the reference's: against a finer solution the network's largest error is 0.7 K."
+        )
     if ref_quality_kind == "coarse_on_grid_cn":
         limitations.append(
             f"Coarse/on-grid Crank-Nicolson reference ({grid}, dt={dt:.2f}s) includes discretization error and is NOT the validated canonical benchmark."

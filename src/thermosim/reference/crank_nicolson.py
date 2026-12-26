@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Callable
 
 import numpy as np
 from scipy.linalg import solve_banded
@@ -136,6 +136,7 @@ def solve_1d_crank_nicolson(
     problem: ProblemSpec,
     nx: int = 201,
     nt: int = 201,
+    check_abort: Callable[[], None] | None = None,
 ) -> ReferenceSolution:
     """Solve 1D transient heat conduction using 2nd-order Crank-Nicolson (with Rannacher start-up if discontinuous)."""
     if problem.dimension != 1:
@@ -191,6 +192,8 @@ def solve_1d_crank_nicolson(
 
     for n in range(start_step, nt - 1):
         t_next = float(t[n + 1])
+        if check_abort is not None:
+            check_abort()
         g_next = _eval_1d_forcing(x, t_next, dx, problem)
         rhs = T_curr + 0.5 * alpha * dt * _apply_1d_operator(lower, main, upper, T_curr) + 0.5 * dt * (
             g_prev + g_next
@@ -388,6 +391,7 @@ def solve_2d_crank_nicolson(
     nx: int = 101,
     ny: int = 101,
     nt: int = 201,
+    check_abort: Callable[[], None] | None = None,
 ) -> ReferenceSolution:
     """Solve 2D transient heat conduction using sparse Crank-Nicolson (splu) with Rannacher option."""
     if problem.dimension != 2 or problem.Ly is None:
@@ -411,14 +415,17 @@ def solve_2d_crank_nicolson(
 
     # Note: Dirichlet rows already have zero rows in L_mat, so (I - c * L_mat) has exact 1.0 on Dirichlet diagonal!
     A_cn = (I_mat - 0.5 * alpha * dt * L_mat).tocsc()
+    if check_abort is not None:
+        check_abort()
     lu_cn = splu(A_cn)
     B_cn = (I_mat + 0.5 * alpha * dt * L_mat).tocsc()
 
-    lu_be_half = (
-        splu((I_mat - alpha * (0.5 * dt) * L_mat).tocsc())
-        if problem.is_step_discontinuous and nt >= 3
-        else None
-    )
+    if problem.is_step_discontinuous and nt >= 3:
+        if check_abort is not None:
+            check_abort()
+        lu_be_half = splu((I_mat - alpha * (0.5 * dt) * L_mat).tocsc())
+    else:
+        lu_be_half = None
 
     T_hist = np.empty((nt, nx, ny), dtype=np.float64)
     T_curr = problem.eval_ic(X, Y).reshape(-1).astype(np.float64, copy=True)
@@ -435,6 +442,8 @@ def solve_2d_crank_nicolson(
         for step_idx in range(2):
             t_base = float(t[step_idx])
             for sub in (1, 2):
+                if check_abort is not None:
+                    check_abort()
                 t_sub = t_base + sub * h_dt
                 g_sub = _eval_2d_forcing(X, Y, x, y, t_sub, dx, dy, problem, dir_mask)
                 rhs = T_curr + h_dt * g_sub
@@ -446,6 +455,8 @@ def solve_2d_crank_nicolson(
 
     for n in range(start_step, nt - 1):
         t_next = float(t[n + 1])
+        if check_abort is not None:
+            check_abort()
         g_next = _eval_2d_forcing(X, Y, x, y, t_next, dx, dy, problem, dir_mask)
         rhs = B_cn @ T_curr + 0.5 * dt * (g_prev + g_next)
         apply_dirichlet_rhs(rhs, t_next)
@@ -476,8 +487,12 @@ def solve_reference(
     nx: int | None = None,
     ny: int | None = None,
     nt: int = 201,
+    check_abort: Callable[[], None] | None = None,
 ) -> ReferenceSolution:
-    """Unified dispatcher for 1D and 2D Crank-Nicolson reference solutions."""
+    """Unified dispatcher for 1D and 2D Crank-Nicolson reference solutions.
+
+    ``check_abort`` is called before each time step and stops the solve by raising.
+    """
     if problem.dimension == 1:
-        return solve_1d_crank_nicolson(problem, nx=nx or 201, nt=nt)
-    return solve_2d_crank_nicolson(problem, nx=nx or 101, ny=ny or 101, nt=nt)
+        return solve_1d_crank_nicolson(problem, nx=nx or 201, nt=nt, check_abort=check_abort)
+    return solve_2d_crank_nicolson(problem, nx=nx or 101, ny=ny or 101, nt=nt, check_abort=check_abort)

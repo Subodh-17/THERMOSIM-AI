@@ -1,7 +1,15 @@
+import { RECORDED_ACCURACY } from "../data/recordedAccuracy";
+
 const INT_FORMATTER = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
 export function formatIntEn(value: number): string {
   return INT_FORMATTER.format(Math.round(value));
+}
+
+/** "cpu (THERMOSIM server)": the device and, in hybrid mode, the machine that solved the run. */
+export function deviceLabel(meta: { compute_device: string; executed_on?: "server" | "workstation" | null }): string {
+  if (!meta.executed_on) return meta.compute_device;
+  return `${meta.compute_device} (${meta.executed_on === "server" ? "THERMOSIM server" : "GPU workstation"})`;
 }
 
 export function formatScientific(value: number, sigFigs = 4): string {
@@ -83,4 +91,13 @@ export function executionModeLabel(mode: string): string {
 
 export function evidenceScopeLabel(scope: string): string {
   return EVIDENCE_SCOPE_LABELS[scope] ?? scope;
+}
+
+/** Largest recorded PINN error of a canonical case and when it happens, e.g. "8.47 K at time zero". */
+export function formatLargestError(caseId: string): string {
+  const a = RECORDED_ACCURACY[caseId];
+  if (!a) return "not recorded";
+  const unit = a.units === "dimensionless" ? "" : ` ${a.units}`;
+  const when = a.l_inf_time === 0 ? "time zero" : `t = ${a.l_inf_time}${unit ? " s" : ""}`;
+  return `${a.l_inf >= 1 ? a.l_inf.toFixed(2) : a.l_inf.toPrecision(2)}${unit} at ${when}`;
 }

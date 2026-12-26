@@ -19,6 +19,7 @@ import {
   computeFrameEvolution,
   THERMAL_COLORSCALES,
 } from "../utils/fieldAnalytics";
+import { deviceLabel } from "../utils/formatting";
 import { getPlotlyPalette } from "../utils/theme";
 import { badgeStyleForTone, overallTone } from "../utils/validationStyles";
 import { ComparisonPanel } from "./ComparisonPanel";
@@ -34,6 +35,8 @@ interface VisualisationSuiteProps {
   isComparing: boolean;
   theme: ThemeMode;
   onRunComparison: (solver: ReferenceSolverChoice) => void;
+  /** Why a comparison cannot run, or null/undefined when it can. */
+  compareBlocked?: string | null;
   onLoadFullResolution?: (simId: string) => void;
 }
 
@@ -45,6 +48,7 @@ export function VisualisationSuite({
   isComparing,
   theme,
   onRunComparison,
+  compareBlocked,
   onLoadFullResolution,
 }: VisualisationSuiteProps) {
   const [subTab, setSubTab] = useState<VizSubTab>("field");
@@ -300,7 +304,7 @@ export function VisualisationSuite({
               </span>{" "}
               &bull; Device:{" "}
               <span className="mono-num" style={{ color: "var(--text-primary)" }}>
-                {metadata.compute_device}
+                {deviceLabel(metadata)}
               </span>{" "}
               &bull; Elapsed:{" "}
               <span className="mono-num" style={{ color: "var(--text-primary)" }}>
@@ -701,6 +705,7 @@ export function VisualisationSuite({
           colormap={colormap}
           theme={theme}
           onRunComparison={onRunComparison}
+          compareBlocked={compareBlocked}
         />
       )}
 

@@ -150,6 +150,26 @@ describe("VisualisationSuite Scientific Charts boundary-flux vs ε_E(t) fallback
     return reactSpy;
   }
 
+  it("disables the reference comparison and says why when the account cannot run it", () => {
+    vi.spyOn(Plotly, "react").mockResolvedValue({} as never);
+    vi.spyOn(Plotly, "purge").mockImplementation(() => undefined);
+    render(
+      <VisualisationSuite
+        results={makeSampleResults({ caseId: "Case-0", isDimless: true, is2D: false, isPrediction: true, fluxMismatch: {} })}
+        comparison={null}
+        isComparing={false}
+        theme="dark"
+        onRunComparison={vi.fn()}
+        compareBlocked="This account can view results."
+      />,
+    );
+    fireEvent.click(screen.getByRole("tab", { name: "PINN vs Reference" }));
+    const button = screen.getByRole("button", { name: "Run Reference Comparison" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription("This account can view results.");
+    expect(screen.queryByText(/above to compute pointwise errors/)).not.toBeInTheDocument();
+  });
+
   it("falls back cleanly to ε_E(t) chart for Case-0 (1D Dirichlet with empty {} flux map)", () => {
     const spy = openScientificCharts(
       makeSampleResults({ caseId: "Case-0", isDimless: true, is2D: false, isPrediction: true, fluxMismatch: {} }),

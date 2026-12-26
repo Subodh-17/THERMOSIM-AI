@@ -135,6 +135,8 @@ def make_hybrid_harness(
     *,
     outputs_dir: Path | None = None,
     max_concurrent_compares: int = 1,
+    reaper_interval_s: float = 3600.0,
+    **settings_overrides: Any,
 ) -> dict[str, Any]:
     clock = MutableClock()
     oidc_fx = OIDCIssuerFixture()
@@ -154,6 +156,7 @@ def make_hybrid_harness(
         worker_stale_after_s=20.0,
         worker_offline_after_s=60.0,
         allow_unconfigured_hybrid_for_tests=True,
+        **settings_overrides,
     )
     worker_verifier = WorkerSignatureVerifier(
         get_worker=repo.get_worker,
@@ -166,10 +169,11 @@ def make_hybrid_harness(
         artifact_store=art_store,
         oidc_verifier=oidc_fx.make_verifier(),
         worker_verifier=worker_verifier,
-        reaper_interval_s=3600.0,
+        reaper_interval_s=reaper_interval_s,
     )
     return {
         "app": app,
+        "settings": settings,
         "repo": repo,
         "art_store": art_store,
         "oidc": oidc_fx,

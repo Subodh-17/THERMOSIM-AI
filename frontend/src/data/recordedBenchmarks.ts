@@ -5,6 +5,10 @@ export const RECORDED_BENCHMARKS = {
       "path": "experiments/benchmarks/outputs/benchmark_results.json",
       "sha256": "386e982454d8021e5f98773a33a5385a7acf4f47cd873c521dc8a48f281d1c86"
     },
+    "solver_comparison": {
+      "path": "experiments/benchmarks/outputs/solver_comparison.json",
+      "sha256": "7780779efcc1f9e04e8f8a745ff82d2d2d9b23e77ba56b2185e8d5e2901d7407"
+    },
     "domain_decomposition": {
       "path": "reports/production/xpinn_cpinn_case0_validation.json",
       "sha256": "d00f6b898fca5ce133a410f31d7b76401acc6b9f78dde2d667dd469fee239d81"
@@ -40,6 +44,10 @@ export const RECORDED_BENCHMARKS = {
       ],
       "speedup_e2e": 1.0,
       "relative_l2_delta_t": 0.001998476749342302,
+      "cpu_util_pct_mean": 96.0389933678943,
+      "gpu_util_pct_mean": null,
+      "peak_ram_rss_mb": 612.328125,
+      "peak_vram_allocated_mb": null,
       "notes": "Single-process P-core pinned baseline affinity=[2]"
     },
     {
@@ -63,6 +71,10 @@ export const RECORDED_BENCHMARKS = {
       ],
       "speedup_e2e": 4.912248112805808,
       "relative_l2_delta_t": 0.001998476749342302,
+      "cpu_util_pct_mean": 417.8306500491956,
+      "gpu_util_pct_mean": null,
+      "peak_ram_rss_mb": 675.65234375,
+      "peak_vram_allocated_mb": null,
       "notes": "P-core affinity=[0, 2, 4, 6, 8, 10, 12, 14]"
     },
     {
@@ -86,6 +98,10 @@ export const RECORDED_BENCHMARKS = {
       ],
       "speedup_e2e": 4.747934304354568,
       "relative_l2_delta_t": 0.001998476749342302,
+      "cpu_util_pct_mean": 587.1060411637114,
+      "gpu_util_pct_mean": null,
+      "peak_ram_rss_mb": 631.76171875,
+      "peak_vram_allocated_mb": null,
       "notes": "Unpinned workers=16"
     },
     {
@@ -109,6 +125,10 @@ export const RECORDED_BENCHMARKS = {
       ],
       "speedup_e2e": 3.366842685645928,
       "relative_l2_delta_t": 0.001998476749342302,
+      "cpu_util_pct_mean": 222.590766586547,
+      "gpu_util_pct_mean": null,
+      "peak_ram_rss_mb": 2949.484375,
+      "peak_vram_allocated_mb": null,
       "notes": "Unpinned workers=4"
     },
     {
@@ -132,6 +152,10 @@ export const RECORDED_BENCHMARKS = {
       ],
       "speedup_e2e": 4.576719413591953,
       "relative_l2_delta_t": 0.001998476749342302,
+      "cpu_util_pct_mean": 438.55725192672793,
+      "gpu_util_pct_mean": null,
+      "peak_ram_rss_mb": 5211.80859375,
+      "peak_vram_allocated_mb": null,
       "notes": "Unpinned workers=8"
     },
     {
@@ -155,6 +179,10 @@ export const RECORDED_BENCHMARKS = {
       ],
       "speedup_e2e": 43.63928585902417,
       "relative_l2_delta_t": 0.001998476749342302,
+      "cpu_util_pct_mean": 0.0,
+      "gpu_util_pct_mean": null,
+      "peak_ram_rss_mb": 870.62109375,
+      "peak_vram_allocated_mb": 131.99560546875,
       "notes": "RTX 5070 batched inference (batch=524288, transfer_s=0.0013)"
     },
     {
@@ -179,6 +207,10 @@ export const RECORDED_BENCHMARKS = {
       ],
       "speedup_e2e": 1.0,
       "relative_l2_delta_t": 0.0030524467755104487,
+      "cpu_util_pct_mean": 97.73468951768201,
+      "gpu_util_pct_mean": null,
+      "peak_ram_rss_mb": 700.140625,
+      "peak_vram_allocated_mb": null,
       "notes": "Single-process P-core pinned baseline affinity=[2]"
     },
     {
@@ -203,6 +235,10 @@ export const RECORDED_BENCHMARKS = {
       ],
       "speedup_e2e": 6.093200143004555,
       "relative_l2_delta_t": 0.0030524467755104487,
+      "cpu_util_pct_mean": 528.9495605797655,
+      "gpu_util_pct_mean": null,
+      "peak_ram_rss_mb": 1462.9921875,
+      "peak_vram_allocated_mb": null,
       "notes": "P-core affinity=[0, 2, 4, 6, 8, 10, 12, 14]"
     },
     {
@@ -227,6 +263,10 @@ export const RECORDED_BENCHMARKS = {
       ],
       "speedup_e2e": 7.375141264563207,
       "relative_l2_delta_t": 0.0030524467755104487,
+      "cpu_util_pct_mean": 1193.2680453930288,
+      "gpu_util_pct_mean": null,
+      "peak_ram_rss_mb": 1902.12890625,
+      "peak_vram_allocated_mb": null,
       "notes": "Unpinned workers=16"
     },
     {
@@ -251,6 +291,10 @@ export const RECORDED_BENCHMARKS = {
       ],
       "speedup_e2e": 3.6232150380653385,
       "relative_l2_delta_t": 0.0030524467755104487,
+      "cpu_util_pct_mean": 382.85539797744053,
+      "gpu_util_pct_mean": null,
+      "peak_ram_rss_mb": 3313.734375,
+      "peak_vram_allocated_mb": null,
       "notes": "Unpinned workers=4"
     },
     {
@@ -275,6 +319,10 @@ export const RECORDED_BENCHMARKS = {
       ],
       "speedup_e2e": 5.488029925439399,
       "relative_l2_delta_t": 0.0030524467755104487,
+      "cpu_util_pct_mean": 740.8134719035104,
+      "gpu_util_pct_mean": null,
+      "peak_ram_rss_mb": 5811.98828125,
+      "peak_vram_allocated_mb": null,
       "notes": "Unpinned workers=8"
     },
     {
@@ -299,6 +347,10 @@ export const RECORDED_BENCHMARKS = {
       ],
       "speedup_e2e": 72.82576593699854,
       "relative_l2_delta_t": 0.0030524467755104487,
+      "cpu_util_pct_mean": 60.710615326788535,
+      "gpu_util_pct_mean": null,
+      "peak_ram_rss_mb": 1061.21484375,
+      "peak_vram_allocated_mb": 568.00927734375,
       "notes": "RTX 5070 batched inference (batch=524288, transfer_s=0.0043)"
     },
     {
@@ -323,6 +375,10 @@ export const RECORDED_BENCHMARKS = {
       ],
       "speedup_e2e": 1.0,
       "relative_l2_delta_t": 0.011094635078363262,
+      "cpu_util_pct_mean": 97.18197532415302,
+      "gpu_util_pct_mean": null,
+      "peak_ram_rss_mb": 811.90234375,
+      "peak_vram_allocated_mb": null,
       "notes": "P-core pinned Adam cosine decay (float32, TF32 off); L-BFGS excluded for DDP parity. | 5 interleaved rounds x 1 warm run(s)"
     },
     {
@@ -347,6 +403,10 @@ export const RECORDED_BENCHMARKS = {
       ],
       "speedup_e2e": 1.2570354466267,
       "relative_l2_delta_t": 0.0112894899785536,
+      "cpu_util_pct_mean": 329.0000148564612,
+      "gpu_util_pct_mean": null,
+      "peak_ram_rss_mb": 3721.68359375,
+      "peak_vram_allocated_mb": null,
       "notes": "PyTorch DDP (Gloo backend) with sample-count loss weighting (world_size * N_local / N_global); L-BFGS excluded cleanly. | 5 interleaved rounds x 1 warm run(s)"
     },
     {
@@ -371,6 +431,10 @@ export const RECORDED_BENCHMARKS = {
       ],
       "speedup_e2e": 1.0453832189122023,
       "relative_l2_delta_t": 0.012007940713583687,
+      "cpu_util_pct_mean": 530.2396008652981,
+      "gpu_util_pct_mean": null,
+      "peak_ram_rss_mb": 6805.48828125,
+      "peak_vram_allocated_mb": null,
       "notes": "PyTorch DDP (Gloo backend) with sample-count loss weighting (world_size * N_local / N_global); L-BFGS excluded cleanly. | 5 interleaved rounds x 1 warm run(s)"
     },
     {
@@ -395,6 +459,10 @@ export const RECORDED_BENCHMARKS = {
       ],
       "speedup_e2e": 2.387650910288602,
       "relative_l2_delta_t": 0.011250839002160815,
+      "cpu_util_pct_mean": 97.91858532374094,
+      "gpu_util_pct_mean": 11.912621359223301,
+      "peak_ram_rss_mb": 1561.21484375,
+      "peak_vram_allocated_mb": 103.47900390625,
       "notes": "Single-GPU CUDA SIMT kernel parallelism (Adam float32, TF32 off); periodic finiteness check at log_interval. | 5 interleaved rounds x 1 warm run(s)"
     },
     {
@@ -419,6 +487,10 @@ export const RECORDED_BENCHMARKS = {
       ],
       "speedup_e2e": 1.0,
       "relative_l2_delta_t": 0.21053835686731254,
+      "cpu_util_pct_mean": 96.26462875973282,
+      "gpu_util_pct_mean": null,
+      "peak_ram_rss_mb": 1293.07421875,
+      "peak_vram_allocated_mb": null,
       "notes": "P-core pinned Adam cosine decay (float32, TF32 off); L-BFGS excluded for DDP parity. | 5 interleaved rounds x 1 warm run(s)"
     },
     {
@@ -443,6 +515,10 @@ export const RECORDED_BENCHMARKS = {
       ],
       "speedup_e2e": 2.145950332309045,
       "relative_l2_delta_t": 0.2105383547483761,
+      "cpu_util_pct_mean": 344.6863090575678,
+      "gpu_util_pct_mean": null,
+      "peak_ram_rss_mb": 4200.12890625,
+      "peak_vram_allocated_mb": null,
       "notes": "PyTorch DDP (Gloo backend) with sample-count loss weighting (world_size * N_local / N_global); L-BFGS excluded cleanly. | 5 interleaved rounds x 1 warm run(s)"
     },
     {
@@ -467,6 +543,10 @@ export const RECORDED_BENCHMARKS = {
       ],
       "speedup_e2e": 2.442550953601493,
       "relative_l2_delta_t": 0.21053835913307248,
+      "cpu_util_pct_mean": 588.4916675554012,
+      "gpu_util_pct_mean": null,
+      "peak_ram_rss_mb": 7274.0390625,
+      "peak_vram_allocated_mb": null,
       "notes": "PyTorch DDP (Gloo backend) with sample-count loss weighting (world_size * N_local / N_global); L-BFGS excluded cleanly. | 5 interleaved rounds x 1 warm run(s)"
     },
     {
@@ -491,9 +571,187 @@ export const RECORDED_BENCHMARKS = {
       ],
       "speedup_e2e": 19.552420269520802,
       "relative_l2_delta_t": 0.21053839232632923,
+      "cpu_util_pct_mean": 95.9987949984048,
+      "gpu_util_pct_mean": 32.88461538461539,
+      "peak_ram_rss_mb": 1597.66796875,
+      "peak_vram_allocated_mb": 566.00634765625,
       "notes": "Single-GPU CUDA SIMT kernel parallelism (Adam float32, TF32 off); periodic finiteness check at log_interval. | 5 interleaved rounds x 1 warm run(s)"
     }
   ],
+  "solver_comparison": {
+    "started_utc": "2026-12-25T13:02:33+00:00",
+    "warm_rounds": 9,
+    "environment": {
+      "cpu_name": "Intel(R) Core(TM) i9-14900HX",
+      "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "torch_cpu_threads": 24,
+      "torch": "2.14.0+cu130",
+      "scipy": "1.17.1",
+      "on_ac_power": true
+    },
+    "cases": [
+      {
+        "case_id": "Case-0",
+        "grid": {
+          "nx": 201,
+          "ny": null,
+          "nt": 201
+        },
+        "training_s": 119.229,
+        "methods": {
+          "direct_cpu": {
+            "median_s": 0.01890799999819137,
+            "min_s": 0.00803979999909643,
+            "max_s": 0.019548000000213506,
+            "relative_l2_delta_t": 8.277801033575947e-06,
+            "l_inf": 4.3806155640147004e-06
+          },
+          "pinn_cpu": {
+            "median_s": 0.004242799997882685,
+            "min_s": 0.004066999998030951,
+            "max_s": 0.0047174000028462615,
+            "relative_l2_delta_t": 0.0004718201561166371,
+            "l_inf": 0.0004830397665500641
+          },
+          "pinn_gpu": {
+            "median_s": 0.001377399999910267,
+            "min_s": 0.000994999998511048,
+            "max_s": 0.0017335999982606154,
+            "relative_l2_delta_t": 0.00047181584670372763,
+            "l_inf": 0.0004829205572605133
+          }
+        }
+      },
+      {
+        "case_id": "Case-1A",
+        "grid": {
+          "nx": 201,
+          "ny": null,
+          "nt": 201
+        },
+        "training_s": 135.1416,
+        "methods": {
+          "direct_cpu": {
+            "median_s": 0.01940429999740445,
+            "min_s": 0.010257499998260755,
+            "max_s": 0.020334900000307243,
+            "relative_l2_delta_t": 0.00013931583705726298,
+            "l_inf": 0.5654416982458201
+          },
+          "pinn_cpu": {
+            "median_s": 0.0047077999988687225,
+            "min_s": 0.004486000001634238,
+            "max_s": 0.004893799999990733,
+            "relative_l2_delta_t": 0.0016167107579716279,
+            "l_inf": 8.470451831817627
+          },
+          "pinn_gpu": {
+            "median_s": 0.0020359999980428256,
+            "min_s": 0.001788900000974536,
+            "max_s": 0.0022769000024709385,
+            "relative_l2_delta_t": 0.0016167148974411405,
+            "l_inf": 8.470457792282104
+          }
+        }
+      },
+      {
+        "case_id": "Case-1B",
+        "grid": {
+          "nx": 201,
+          "ny": null,
+          "nt": 201
+        },
+        "training_s": 69.3137,
+        "methods": {
+          "direct_cpu": {
+            "median_s": 0.009993299998313887,
+            "min_s": 0.007867000000260305,
+            "max_s": 0.01965080000081798,
+            "relative_l2_delta_t": 3.4103688814091284e-06,
+            "l_inf": 0.0003324098802863773
+          },
+          "pinn_cpu": {
+            "median_s": 0.004445200000191107,
+            "min_s": 0.004199200000584824,
+            "max_s": 0.004928900001686998,
+            "relative_l2_delta_t": 0.00029223300850761934,
+            "l_inf": 0.09521619960651151
+          },
+          "pinn_gpu": {
+            "median_s": 0.0015039999998407438,
+            "min_s": 0.001178099999378901,
+            "max_s": 0.002148999999917578,
+            "relative_l2_delta_t": 0.00029223647587869455,
+            "l_inf": 0.09522216007098905
+          }
+        }
+      },
+      {
+        "case_id": "Case-2A",
+        "grid": {
+          "nx": 101,
+          "ny": 101,
+          "nt": 201
+        },
+        "training_s": 365.3315,
+        "methods": {
+          "direct_cpu": {
+            "median_s": 0.32835350000095787,
+            "min_s": 0.316232699999091,
+            "max_s": 0.33620520000113174,
+            "relative_l2_delta_t": 4.598882908486806e-05,
+            "l_inf": 0.002594336383879181
+          },
+          "pinn_cpu": {
+            "median_s": 0.7336529000021983,
+            "min_s": 0.7237818999965384,
+            "max_s": 0.7691554999983055,
+            "relative_l2_delta_t": 0.0008534396594883125,
+            "l_inf": 0.2343307714909315
+          },
+          "pinn_gpu": {
+            "median_s": 0.14275009999983013,
+            "min_s": 0.12610589999894728,
+            "max_s": 0.15458530000250903,
+            "relative_l2_delta_t": 0.0008534441191929399,
+            "l_inf": 0.23428904823958874
+          }
+        }
+      },
+      {
+        "case_id": "Case-2B",
+        "grid": {
+          "nx": 101,
+          "ny": 101,
+          "nt": 201
+        },
+        "training_s": 252.2328,
+        "methods": {
+          "direct_cpu": {
+            "median_s": 0.35504690000016126,
+            "min_s": 0.3413825999996334,
+            "max_s": 0.361938399997598,
+            "relative_l2_delta_t": 0.001031909674221002,
+            "l_inf": 1.4939651514953312
+          },
+          "pinn_cpu": {
+            "median_s": 0.7416546000022208,
+            "min_s": 0.736512200001016,
+            "max_s": 0.7463805000006687,
+            "relative_l2_delta_t": 0.0027806892707888326,
+            "l_inf": 2.0936501237983975
+          },
+          "pinn_gpu": {
+            "median_s": 0.15260729999863543,
+            "min_s": 0.14550139999846579,
+            "max_s": 0.16025269999954617,
+            "relative_l2_delta_t": 0.00278068914703299,
+            "l_inf": 2.09364416333392
+          }
+        }
+      }
+    ]
+  },
   "domain_decomposition": {
     "case_id": "Case-0",
     "protocol": {

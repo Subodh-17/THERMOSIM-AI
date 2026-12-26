@@ -42,7 +42,7 @@ from .core import (
     BackendSettings,
     WorkerCapabilityProvider,
 )
-from .hybrid_repo import HybridJobRepository, project_public_status
+from .hybrid_repo import SERVER_WORKER_ID, HybridJobRepository, project_public_status
 from .problem_resolver import ProblemResolver
 from .schemas import (
     CanonicalValidationBaseline,
@@ -77,6 +77,7 @@ from .schemas import (
     WorkerUploadUrlRequest,
     WorkerUploadUrlResponse,
 )
+from .server_solver import ServerSolver
 from .validation import build_compare_limitations, build_validation_assessment, compute_auto_strides
 
 log = logging.getLogger("thermosim.backend.hybrid")
@@ -86,6 +87,8 @@ _ALLOWED_VALIDATION_STATUSES = frozenset(
 )
 _MAX_COMPLETION_JSON_BYTES = 1_048_576
 _SHA256_HEX_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+# Anyone may sign up as a viewer, so together viewers may fill only half of the shared storage, and each only this much.
+_VIEWER_STORAGE_BYTES = 20 * 1024 * 1024
 
 
 def _validate_and_normalize_completion(
@@ -221,6 +224,11 @@ def _derive_read_validation(row: dict[str, Any], public_status: str) -> tuple[bo
     return bool(row.get("scientifically_validated", False)), vs, str(row.get("validation_label") or "Unvalidated")
 
 
+def _executed_on(row: dict[str, Any]) -> str | None:
+    worker_id = row.get("claimed_by_worker_id")
+    return None if worker_id is None else ("server" if worker_id == SERVER_WORKER_ID else "workstation")
+
+
 def _iso_or_none(val: Any) -> str | None:
     if val is None:
         return None
@@ -304,6 +312,7 @@ class HybridSimulationService:
         self.capability = WorkerCapabilityProvider(self.get_fleet_status)
         self.problem_resolver = ProblemResolver(self.settings, capability=self.capability)
         self._canonical_hashes = self._load_expected_checkpoint_hashes()
+        self.server_solver = ServerSolver(self)
         self._rate_lock = threading.Lock()
         self._rate_buckets: dict[tuple[str, str], deque[float]] = defaultdict(deque)
         self._rate_limit_per_min = max(1, int(os.environ.get("THERMOSIM_RATE_LIMIT_PER_MIN", "60")))
@@ -367,6 +376,7 @@ class HybridSimulationService:
             worker_status=str(fleet.get("worker_status", "offline")),
             active_workers=int(fleet.get("active_workers", 0)),
             worker_cuda_available=bool(fleet.get("worker_cuda_available", False)),
+            server_solver_max_points=self.settings.server_solver_max_points,
         )
 
     def readiness(self) -> tuple[int, HybridReadinessResponse]:
@@ -450,6 +460,7 @@ class HybridSimulationService:
             scientifically_validated=sci_val,
             validation_status=val_status,  # type: ignore[arg-type]
             validation_label=val_label,
+            executed_on=_executed_on(row),  # type: ignore[arg-type]
         )
 
     def submit_simulation(
@@ -459,7 +470,10 @@ class HybridSimulationService:
         *,
         idempotency_key: str | None = None,
     ) -> SimulationStatusResponse:
-        require_role(user, ("runner", "admin"))
+        is_viewer = user.role == "viewer"
+        server_can_solve = req.execution_mode == "reference" and self.settings.server_solver_max_points > 0
+        if not (is_viewer and server_can_solve):
+            require_role(user, ("runner", "admin"))
         self._check_rate_limit(user.sub, "submit")
         if req.wait_for_completion:
             raise BackendError(
@@ -468,13 +482,39 @@ class HybridSimulationService:
                 "Blocking wait_for_completion=true is unsupported in hybrid Cloud API mode; poll GET /status.",
             )
         fleet = self.get_fleet_status()
-        if fleet["worker_status"] == "offline":
+        worker_offline = fleet["worker_status"] == "offline"
+        on_server = server_can_solve and (is_viewer or worker_offline)
+        if worker_offline and not on_server:
             raise BackendError(
                 503,
                 "worker_unavailable",
                 "Local GPU workstation worker is offline; cannot execute simulation.",
             )
         res = self.problem_resolver.resolve(req)
+        if on_server:
+            spatial_nodes = res.nx * (res.ny or 1)
+            if spatial_nodes > self.settings.server_solver_max_spatial_nodes:
+                raise BackendError(
+                    422,
+                    "server_grid_limit",
+                    f"This run has {spatial_nodes:,} spatial grid nodes; the server solves up to "
+                    f"{self.settings.server_solver_max_spatial_nodes:,}. Choose a coarser spatial grid.",
+                )
+            effective_nt = 201 if (res.problem.case_id == "Case-2B" and res.nt == 101) else res.nt
+            points = spatial_nodes * effective_nt
+            if points > self.settings.server_solver_max_points:
+                detail = (
+                    f" (Case-2B solves nt={effective_nt} internally)"
+                    if effective_nt != res.nt
+                    else ""
+                )
+                raise BackendError(
+                    422,
+                    "server_grid_limit",
+                    f"This run has {points:,} grid points{detail}; the server solves up to {self.settings.server_solver_max_points:,}. "
+                    "Choose a coarser grid or fewer time steps.",
+                )
+            self.server_solver.ensure_registered()
         # Preserve original req.case_id (None or canonical preset ID) so worker & /compare never look up "custom-*"
         req_dict = req.model_dump(mode="json")
         req_dict["execution_mode"] = res.exec_mode
@@ -485,11 +525,18 @@ class HybridSimulationService:
             idempotency_key=idempotency_key,
             is_canonical=res.is_canonical,
             request_json=req_dict,
-            max_user_active=self.settings.max_user_active_jobs,
+            max_user_active=1 if is_viewer else self.settings.max_user_active_jobs,
             max_global_active=self.settings.max_queued_jobs,
-            max_storage_bytes=self.settings.max_storage_bytes,
-            max_user_storage_bytes=self.settings.max_user_storage_bytes,
+            max_storage_bytes=self.settings.max_storage_bytes // 2 if is_viewer else self.settings.max_storage_bytes,
+            max_user_storage_bytes=(
+                min(_VIEWER_STORAGE_BYTES, self.settings.max_user_storage_bytes or _VIEWER_STORAGE_BYTES)
+                if is_viewer
+                else self.settings.max_user_storage_bytes
+            ),
+            assigned_worker_id=SERVER_WORKER_ID if on_server else None,
         )
+        if on_server:
+            self.server_solver.wake()
         return self._row_to_status(row)
 
     def list_simulations(self, user: AuthenticatedUser, *, limit: int = 25, offset: int = 0) -> SimulationListResponse:
@@ -562,13 +609,21 @@ class HybridSimulationService:
         require_role(user, ("viewer", "runner", "admin"))
         return self._row_to_status(self._require_owner_job(simulation_id, user))
 
-    def cancel_simulation(self, simulation_id: str, user: AuthenticatedUser) -> SimulationStatusResponse:
+    def _require_run_control(self, simulation_id: str, user: AuthenticatedUser) -> None:
+        """Runners and admins control their runs; a viewer only those of their own that the server solves."""
+        if user.role == "viewer":
+            row = self.repo.get_job_for_owner(simulation_id, user.sub)
+            if row is not None and _executed_on(row) == "server":
+                return
         require_role(user, ("runner", "admin"))
+
+    def cancel_simulation(self, simulation_id: str, user: AuthenticatedUser) -> SimulationStatusResponse:
+        self._require_run_control(simulation_id, user)
         row = self.repo.request_cancel(simulation_id, user.sub)
         return self._row_to_status(row)
 
     def delete_simulation(self, simulation_id: str, user: AuthenticatedUser) -> SimulationDeleteResponse:
-        require_role(user, ("runner", "admin"))
+        self._require_run_control(simulation_id, user)
         self._check_rate_limit(user.sub, "delete")
         prep = self.repo.begin_delete_job(simulation_id, user.sub)
         if prep.get("already_deleted"):
@@ -623,7 +678,11 @@ class HybridSimulationService:
             raise BackendError(409, "deletion_in_progress", f"Simulation '{simulation_id}' is being deleted.")
         if row["status"] != "completed" or not row.get("metadata_json"):
             raise BackendError(409, "simulation_not_completed", f"Simulation '{simulation_id}' has not completed yet.")
-        return SimulationMetadataResponse.model_validate(row["metadata_json"])
+        return self._metadata(row)
+
+    @staticmethod
+    def _metadata(row: dict[str, Any]) -> SimulationMetadataResponse:
+        return SimulationMetadataResponse.model_validate({**row["metadata_json"], "executed_on": _executed_on(row)})
 
     def _load_completed_arrays(self, row: dict[str, Any]) -> tuple[np.ndarray, np.ndarray | None, np.ndarray, np.ndarray]:
         sim_id = str(row["simulation_id"])
@@ -658,7 +717,7 @@ class HybridSimulationService:
         include_list_data: bool,
     ) -> tuple[SimulationResultsResponse, np.ndarray]:
         x, y, t, T_field = self._load_completed_arrays(row)
-        meta = SimulationMetadataResponse.model_validate(row["metadata_json"])
+        meta = self._metadata(row)
         snap = row.get("snapshot_json") or {}
         if auto_downsample and t_stride == 1 and spatial_stride == 1 and T_field.size > max_points:
             t_stride, spatial_stride = compute_auto_strides(

@@ -54,7 +54,7 @@ describe("Phase 2 OAuth2 PKCE Browser Auth Lifecycle", () => {
     expect(challenge).toBeTruthy();
 
     const expFuture = Math.floor(Date.now() / 1000) + 3600;
-    const jwt = makeFakeJwt({ sub: "user-123", email: "user@wce.edu", role: "authenticated", exp: expFuture });
+    const jwt = makeFakeJwt({ sub: "user-123", email: "user@example.com", role: "authenticated", exp: expFuture });
     const replaceSpy = vi.spyOn(window.history, "replaceState");
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
@@ -74,7 +74,7 @@ describe("Phase 2 OAuth2 PKCE Browser Auth Lifecycle", () => {
 
     const session = mgr.getSession();
     expect(session?.subject).toBe("user-123");
-    expect(session?.email).toBe("user@wce.edu");
+    expect(session?.email).toBe("user@example.com");
     // Supabase's generic "authenticated" claim is not a THERMOSIM role; the server assigns it (R1-SEC-3).
     expect(session?.role).toBeNull();
     expect(await mgr.getValidAccessToken()).toBe(jwt);

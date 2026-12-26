@@ -3,7 +3,7 @@ import type { AuthSession } from "../auth/pkceAuth";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { HealthResponse, SystemInfoResponse, ThemeMode } from "../types/api";
 
-export type ActiveTab = "overview" | "workspace" | "results" | "benchmarks";
+export type ActiveTab = "overview" | "workspace" | "results" | "benchmarks" | "sample";
 
 interface NavbarProps {
   activeTab: ActiveTab;

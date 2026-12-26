@@ -11,6 +11,7 @@ interface NavbarProps {
   health: HealthResponse | null;
   systemInfo: SystemInfoResponse | null;
   backendError: string | null;
+  connectionState?: "connecting" | "waking" | "ready" | "reconnecting" | "unavailable";
   onRefreshHealth: () => void;
   hasResults: boolean;
   theme: ThemeMode;
@@ -27,6 +28,7 @@ export function Navbar({
   health,
   systemInfo,
   backendError,
+  connectionState,
   onRefreshHealth,
   hasResults,
   theme,
@@ -309,32 +311,41 @@ export function Navbar({
             )}
           </button>
 
-          <button
-            type="button"
-            onClick={onRefreshHealth}
-            title="Refresh backend connectivity status"
-            className="inline-flex h-11 items-center gap-2 rounded border px-2.5 text-xs font-medium transition-colors sm:h-8"
-            style={
-              isConnected
-                ? {
-                    backgroundColor: "var(--pass-bg)",
-                    borderColor: "var(--pass-border)",
-                    color: "var(--pass-fg)",
-                  }
-                : {
-                    backgroundColor: "var(--fail-bg)",
-                    borderColor: "var(--fail-border)",
-                    color: "var(--fail-fg)",
-                  }
-            }
-          >
-            <span
-              className="h-2 w-2 rounded-full"
-              style={{ backgroundColor: isConnected ? "var(--pass-fg)" : "var(--fail-fg)" }}
-              aria-hidden="true"
-            />
-            <span>{isConnected && health ? `API v${health.app_version}` : "Backend Offline"}</span>
-          </button>
+          {(() => {
+            const isTransitional = !isConnected && (connectionState === "connecting" || connectionState === "waking" || connectionState === "reconnecting");
+            const badgeLabel =
+              isConnected && health
+                ? `API v${health.app_version}`
+                : connectionState === "waking"
+                  ? "Waking server…"
+                  : connectionState === "connecting"
+                    ? "Connecting…"
+                    : connectionState === "reconnecting"
+                      ? "Reconnecting…"
+                      : "Backend Offline";
+            const badgeStyle = isConnected
+              ? { backgroundColor: "var(--pass-bg)", borderColor: "var(--pass-border)", color: "var(--pass-fg)" }
+              : isTransitional
+                ? { backgroundColor: "var(--warn-bg)", borderColor: "var(--warn-border)", color: "var(--warn-fg)" }
+                : { backgroundColor: "var(--fail-bg)", borderColor: "var(--fail-border)", color: "var(--fail-fg)" };
+            const dotColor = isConnected ? "var(--pass-fg)" : isTransitional ? "var(--warn-fg)" : "var(--fail-fg)";
+            return (
+              <button
+                type="button"
+                onClick={onRefreshHealth}
+                title="Refresh backend connectivity status"
+                className="inline-flex h-11 items-center gap-2 rounded border px-2.5 text-xs font-medium transition-colors sm:h-8"
+                style={badgeStyle}
+              >
+                <span
+                  className={`h-2 w-2 rounded-full${isTransitional ? " animate-pulse" : ""}`}
+                  style={{ backgroundColor: dotColor }}
+                  aria-hidden="true"
+                />
+                <span>{badgeLabel}</span>
+              </button>
+            );
+          })()}
         </div>
       </div>
       <div className="thermal-rule" aria-hidden="true" />

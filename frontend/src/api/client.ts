@@ -19,6 +19,8 @@ import { decodeBinaryCompare, decodeBinaryResults } from "../utils/binaryTranspo
 
 const RAW_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 export const API_BASE_URL = RAW_BASE.replace(/\/+$/, "");
+/** Bounded per-request timeout so hung cold-start or dead sockets never spin indefinitely. */
+export const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 
 export type AuthTokenProvider = () => Promise<string | null> | string | null;
 export type AuthUnauthorizedHandler = () => Promise<string | null> | string | null;
@@ -54,23 +56,71 @@ async function requestPayload<T>(
   path: string,
   init?: RequestInit,
   decodeBinary?: (buffer: ArrayBuffer) => T,
+  timeoutMs: number = DEFAULT_REQUEST_TIMEOUT_MS,
 ): Promise<T> {
   const url = `${API_BASE_URL}${path}`;
   let response: Response;
-  try {
-    const execFetch = async (overrideToken?: string | null): Promise<Response> => {
-      const authToken = overrideToken !== undefined ? overrideToken : _authTokenProvider ? await _authTokenProvider() : null;
-      const authHeaders: Record<string, string> = authToken ? { Authorization: `Bearer ${authToken}` } : {};
-      return fetch(url, {
+  const callerSignal = init?.signal ?? null;
+  const hasBody = init?.body !== undefined && init?.body !== null;
+
+  const execFetch = async (overrideToken?: string | null): Promise<Response> => {
+    const authToken = overrideToken !== undefined ? overrideToken : _authTokenProvider ? await _authTokenProvider() : null;
+    const headers: Record<string, string> = {};
+    // Only send JSON Content-Type when sending a body so simple CORS GETs skip redundant OPTIONS preflights.
+    if (hasBody) {
+      headers["Content-Type"] = "application/json";
+    }
+    if (authToken) {
+      headers.Authorization = `Bearer ${authToken}`;
+    }
+    const timeoutController = new AbortController();
+    let timedOut = false;
+    const onCallerAbort = () => timeoutController.abort(callerSignal?.reason);
+    if (callerSignal) {
+      if (callerSignal.aborted) {
+        timeoutController.abort(callerSignal.reason);
+      } else {
+        callerSignal.addEventListener("abort", onCallerAbort, { once: true });
+      }
+    }
+    const timer =
+      timeoutMs > 0
+        ? globalThis.setTimeout(() => {
+            timedOut = true;
+            timeoutController.abort();
+          }, timeoutMs)
+        : null;
+    try {
+      return await fetch(url, {
         ...init,
+        signal: timeoutController.signal,
         headers: {
-          "Content-Type": "application/json",
-          ...authHeaders,
+          ...headers,
           ...(init?.headers ?? {}),
         },
       });
-    };
+    } catch (fetchErr) {
+      if (timedOut) {
+        throw new ApiClientError(
+          0,
+          "request_timeout",
+          API_BASE_URL
+            ? `Backend at ${API_BASE_URL} did not respond within ${Math.round(timeoutMs / 1000)}s.`
+            : `Backend did not respond within ${Math.round(timeoutMs / 1000)}s.`,
+        );
+      }
+      throw fetchErr;
+    } finally {
+      if (timer !== null) {
+        globalThis.clearTimeout(timer);
+      }
+      if (callerSignal) {
+        callerSignal.removeEventListener("abort", onCallerAbort);
+      }
+    }
+  };
 
+  try {
     response = await execFetch();
     if (response.status === 401 && _authUnauthorizedHandler) {
       const refreshedToken = await _authUnauthorizedHandler();
@@ -139,16 +189,31 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const apiClient = {
-  getHealth(): Promise<HealthResponse> {
-    return requestJson<HealthResponse>("/api/health");
+  getHealth(opts?: { signal?: AbortSignal; timeoutMs?: number }): Promise<HealthResponse> {
+    return requestPayload<HealthResponse>(
+      "/api/health",
+      opts?.signal ? { signal: opts.signal } : undefined,
+      undefined,
+      opts?.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS,
+    );
   },
 
-  getSystemInfo(): Promise<SystemInfoResponse> {
-    return requestJson<SystemInfoResponse>("/api/system/info");
+  getSystemInfo(opts?: { signal?: AbortSignal; timeoutMs?: number }): Promise<SystemInfoResponse> {
+    return requestPayload<SystemInfoResponse>(
+      "/api/system/info",
+      opts?.signal ? { signal: opts.signal } : undefined,
+      undefined,
+      opts?.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS,
+    );
   },
 
-  listCases(): Promise<CaseSummaryResponse[]> {
-    return requestJson<CaseSummaryResponse[]>("/api/simulations/cases");
+  listCases(opts?: { signal?: AbortSignal; timeoutMs?: number }): Promise<CaseSummaryResponse[]> {
+    return requestPayload<CaseSummaryResponse[]>(
+      "/api/simulations/cases",
+      opts?.signal ? { signal: opts.signal } : undefined,
+      undefined,
+      opts?.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS,
+    );
   },
 
   getCaseDetail(caseId: string): Promise<CaseDetailResponse> {

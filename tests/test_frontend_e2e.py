@@ -140,7 +140,8 @@ def test_frontend_real_backend_e2e_and_visual_qa() -> None:
             for cid in ("Case-0", "Case-1A", "Case-1B", "Case-1C", "Case-2A", "Case-2B"):
                 page.get_by_role("heading", name=cid, exact=True).wait_for(timeout=5000)
             page.get_by_text("StepLiftedHeatPINN (Caveats)", exact=True).wait_for(timeout=5000)
-            page.get_by_text("HeatPINN (Caveats)", exact=True).wait_for(timeout=5000)
+            case1a_card = page.locator("article", has=page.get_by_role("heading", name="Case-1A", exact=True))
+            case1a_card.get_by_text("StepLiftedHeatPINN", exact=True).wait_for(timeout=5000)
             page.screenshot(path=str(shot_dir / "01_overview_desktop.png"), full_page=True)
 
             # 2. Accessibility / Keyboard focus check on main nav tabs

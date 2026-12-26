@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 import torch
 
-from thermosim.physics import get_canonical_case
+from thermosim.physics import energy_refinement_levels, get_canonical_case
 from thermosim.pinn import (
     PINNConfig,
     PINNModel,
@@ -103,8 +103,8 @@ def test_canonical_checkpoints_scientific_and_conservation_gates(
 
     assert np.isfinite(eval_res.T_pinn).all()
     assert eval_res.error_metrics.relative_l2_delta_t <= max_rel_l2
-    # Conservation gate on the converged evaluation (ADR-020), not on the coarse Nt=101 grid
-    conv = audit_pinn_energy_convergence(model, prob, nt_levels=(201, 401))
+    # Conservation gate on the converged evaluation (ADR-020, ADR-038), not on the coarse Nt=101 grid
+    conv = audit_pinn_energy_convergence(model, prob, nt_levels=energy_refinement_levels(case_id))
     assert conv["converged"], f"Energy imbalance not converged in Nt: {conv}"
     assert conv["gated_value"] <= max_eps_e, f"Converged energy imbalance above gate: {conv}"
     assert eval_res.full_interval_max_energy_imbalance is not None

@@ -617,6 +617,7 @@ class CheckpointCache:
                     "step_coord_tilde": float(state["step_coord_tilde"].item()),
                     "dist_sign": float(state["dist_sign"].item()),
                     "step_axis": int(state["step_axis"].item()),
+                    "step_biot": float(state["step_biot"].item()) if "step_biot" in state else None,
                 }
                 if problem is not None:
                     expected = resolve_step_lift_params(problem)
@@ -641,6 +642,10 @@ class CheckpointCache:
                     if not math.isclose(sp_from_state["dist_sign"], expected.dist_sign, rel_tol=1e-6, abs_tol=1e-6):
                         raise ValueError(
                             f"Checkpoint dist_sign={sp_from_state['dist_sign']} disagrees with problem sign={expected.dist_sign}."
+                        )
+                    if not math.isclose(sp_from_state["step_biot"] or 0.0, expected.step_biot or 0.0, rel_tol=1e-6, abs_tol=1e-12):
+                        raise ValueError(
+                            f"Checkpoint step_biot={sp_from_state['step_biot']} disagrees with problem Biot={expected.step_biot}."
                         )
                 sp_arg = sp_from_state
 

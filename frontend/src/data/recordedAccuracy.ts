@@ -10,9 +10,9 @@ export const RECORDED_ACCURACY: Record<
     "units": "dimensionless"
   },
   "Case-1A": {
-    "relative_l2_delta_t": 0.001998480680804317,
-    "l_inf": 8.470457792282104,
-    "l_inf_time": 0.0,
+    "relative_l2_delta_t": 0.00012964725433930348,
+    "l_inf": 0.030348002036760136,
+    "l_inf_time": 890.0,
     "units": "K"
   },
   "Case-1B": {

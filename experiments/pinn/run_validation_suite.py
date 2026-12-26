@@ -11,7 +11,7 @@ from typing import Any
 
 import torch
 
-from thermosim.physics import get_canonical_case
+from thermosim.physics import energy_refinement_levels, get_canonical_case
 from thermosim.pinn import (
     PINNConfig,
     audit_pinn_energy_convergence,
@@ -70,8 +70,9 @@ def run_case(
         eval_res, prob, case_dir / "fields.npz", checkpoint_path=case_dir / "model.pt"
     )
     plot_pinn_diagnostics(eval_res, history, case_dir)
-    # Gated conservation value: finest Nt, accepted only if Nt=201 vs 401 agree within 10% (ADR-020)
-    energy_conv = audit_pinn_energy_convergence(model, prob, nt_levels=(101, 201, 401))
+    # Gated conservation value: finest Nt, accepted only if the last two levels agree (ADR-020, ADR-038)
+    nt_levels = tuple(sorted({101, 201, *energy_refinement_levels(case_id)}))
+    energy_conv = audit_pinn_energy_convergence(model, prob, nt_levels=nt_levels)
 
     em = eval_res.error_metrics
     eb = eval_res.energy_balance

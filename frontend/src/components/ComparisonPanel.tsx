@@ -378,7 +378,7 @@ export function ComparisonPanel({
                 activeComparison.canonical_validation_baseline.relative_l2_delta_t !== undefined
                   ? `${(activeComparison.canonical_validation_baseline.relative_l2_delta_t * 100).toFixed(4)}%`
                   : "N/A"}
-                , L_inf={activeComparison.canonical_validation_baseline.l_inf?.toFixed(3) ?? "N/A"} {tempU}, Nt=401
+                , L_inf={activeComparison.canonical_validation_baseline.l_inf?.toFixed(3) ?? "N/A"} {tempU}, converged
                 eps_E=
                 {activeComparison.canonical_validation_baseline.converged_eps_e_nt401 !== null &&
                 activeComparison.canonical_validation_baseline.converged_eps_e_nt401 !== undefined

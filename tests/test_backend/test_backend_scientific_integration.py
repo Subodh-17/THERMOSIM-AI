@@ -16,8 +16,8 @@ def client() -> TestClient:
         yield tc
 
 
-def test_canonical_case1a_heatpinn_cpu_results_and_analytical_compare(client: TestClient) -> None:
-    """(6, 8, 9, 10, 13, 14) Case-1A HeatPINN inference on CPU compares cleanly vs analytical solver."""
+def test_canonical_case1a_pinn_cpu_results_and_analytical_compare(client: TestClient) -> None:
+    """(6, 8, 9, 10, 13, 14) Case-1A PINN inference on CPU compares cleanly vs analytical solver."""
     run = client.post(
         "/api/simulations/run",
         json={
@@ -36,7 +36,7 @@ def test_canonical_case1a_heatpinn_cpu_results_and_analytical_compare(client: Te
     assert run.json()["scientifically_validated"] is True
 
     meta = client.get(f"/api/simulations/{sim_id}/metadata").json()
-    assert meta["model_type"] == "mlp"
+    assert meta["model_type"] == "step_lifted"
     assert meta["compute_device"] == "cpu"
     assert meta["allow_tf32"] is False
     assert meta["material"]["units"]["k"] == "W/(m*K)"

@@ -1,0 +1,134 @@
+{
+  "case": {
+    "case_id": "Case-1A",
+    "description": "1D Carbon Steel slab with insulated left boundary and Bi=2.0 Robin convective cooling on right boundary",
+    "governing_equation": "rho * cp * dT/dt = div(k * grad(T)) + q'''",
+    "dimension": 1,
+    "geometry": {
+      "Lx": 0.2,
+      "Ly": null,
+      "units": "m"
+    },
+    "t_max": 1000.0,
+    "coordinate_units": "m",
+    "time_units": "s",
+    "temperature_units": "K",
+    "material": {
+      "name": "Carbon Steel",
+      "k": 50.0,
+      "rho": 7850.0,
+      "cp": 460.0,
+      "source_citation": "Nominal carbon steel engineering properties (Rev 2 Math Spec Sec. 4.2)",
+      "units": {
+        "k": "W/(m*K)",
+        "rho": "kg/m^3",
+        "cp": "J/(kg*K)",
+        "alpha": "m^2/s"
+      }
+    },
+    "alpha": 1.3846579894765993e-05,
+    "initial_temperature": {
+      "description": "Uniform 400 K",
+      "units": "K",
+      "is_uniform": true,
+      "min": 400.0,
+      "max": 400.0,
+      "mean": 400.0,
+      "sample_probes": {
+        "x=0": 400.0,
+        "x=Lx/2": 400.0,
+        "x=Lx": 400.0
+      }
+    },
+    "boundary_conditions": {
+      "left": {
+        "kind": "neumann",
+        "value": 0.0,
+        "h": 0.0,
+        "t_inf": null,
+        "has_callable": false,
+        "units": {
+          "value": "W/m^2"
+        }
+      },
+      "right": {
+        "kind": "robin",
+        "value": null,
+        "h": 500.0,
+        "t_inf": 300.0,
+        "has_callable": false,
+        "units": {
+          "h": "W/(m^2*K)",
+          "t_inf": "K"
+        }
+      }
+    },
+    "has_source": false,
+    "source_terms": {
+      "active": false,
+      "units": "W/m^3",
+      "max_abs_probe": 0.0
+    },
+    "units": "SI (m, s, K, W, kg, J)",
+    "scaling": {
+      "L_ref": 0.2,
+      "T_ref": 300.0,
+      "Delta_T_ref": 100.0,
+      "T_base": 300.0,
+      "Fo_max": 0.3461644973691498
+    },
+    "is_step_discontinuous": true,
+    "source_method": "Analytical Robin eigenvalue series + 1D Crank-Nicolson"
+  },
+  "pinn_config": {
+    "hidden_layers": [
+      64,
+      64,
+      64,
+      64
+    ],
+    "activation": "tanh",
+    "n_interior": 4096,
+    "n_ic": 256,
+    "n_bc_per_face": 256,
+    "w_pde": 1.0,
+    "w_ic": 5.0,
+    "w_bc": 5.0,
+    "adam_steps": 5000,
+    "lr": 0.001,
+    "eta_min": 1e-05,
+    "grad_clip_norm": 5.0,
+    "lbfgs_mode": "never",
+    "lbfgs_residual_threshold": 0.015,
+    "lbfgs_max_iter": 500,
+    "seed": 42,
+    "device": "cuda",
+    "dtype": "float32",
+    "log_interval": 500
+  },
+  "init_weights_sha256": "25227a2348742c37891314c5e112e2847e4b5c7f0b13eaf3c6b481aec552e968",
+  "used_lbfgs": false,
+  "final_model_dtype": "torch.float32",
+  "device": "cuda",
+  "gpu_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+  "allow_tf32": false,
+  "cudnn_allow_tf32": false,
+  "fp32_matmul_precision": "highest",
+  "python_version": "3.11.0",
+  "torch_version": "2.14.0+cu130",
+  "numpy_version": "2.4.6",
+  "adam_elapsed_s": 135.1416167999996,
+  "lbfgs_elapsed_s": 0.0,
+  "total_elapsed_s": 135.1416167999996,
+  "peak_cuda_memory_mb": 103.41748046875,
+  "final_losses": {
+    "total": 0.0014955325750634074,
+    "pde": 0.00022624772100243717,
+    "ic": 0.0002012503973674029,
+    "bc": 5.260657781036571e-05,
+    "bc_dir": 0.0,
+    "bc_neu": 1.945595158758806e-06,
+    "bc_rob": 5.066098310635425e-05,
+    "pde_rms": 0.015041532926261425
+  }
+}

@@ -185,19 +185,26 @@ def test_5_and_6_resource_limits_and_memory_estimation_rejections() -> None:
             assert r_vram.json()["error"]["code"] == "memory_budget_exceeded"
 
 
-def test_7_8_and_9_validation_statuses_case1a_limitations_nullable_and_negative_gates(client: TestClient) -> None:
-    """(7, 8, 9) Case-1A never gets blanket green pass; 8 axes exposed; Case-1B null; negative gate failure."""
-    # Case-1A must carry pass_with_limitations & surface 8.47 K IC corner & 5.9% Delta U caveats
+def test_7_8_and_9_validation_statuses_limitations_nullable_and_negative_gates(client: TestClient) -> None:
+    """(7, 8, 9) Case-1A passes without an allowance; Case-2B discloses its Delta U caveat; 8 axes exposed; Case-1B null; negative gate failure."""
     d1a = client.get("/api/simulations/cases/Case-1A").json()
     a1a = d1a["validation_assessment"]
-    assert a1a["overall_status"] == "pass_with_limitations"
-    assert a1a["overall_status"] != "pass"
-    assert a1a["initial_condition_compliance"]["status"] == "warning"
-    assert a1a["initial_condition_compliance"]["measured_value"] > 8.0
-    assert a1a["energy_conservation_compliance"]["status"] == "pass_with_limitations"
-    assert any("stored-energy discrepancy" in lim for lim in a1a["disclosed_limitations"])
+    assert a1a["overall_status"] == "pass" and a1a["disclosed_limitations"] == []
+    assert "Nt=801" in a1a["energy_conservation_compliance"]["summary"]
 
-    # Verify all 8 statuses + historical vs live note on completed Case-1A run AND /compare preserves early Delta U caveat
+    # Case-2B must carry pass_with_limitations and its Delta U caveat, before a run and after /compare
+    a2b = client.get("/api/simulations/cases/Case-2B").json()["validation_assessment"]
+    r2b = client.post(
+        "/api/simulations/run",
+        json={"case_id": "Case-2B", "execution_mode": "pinn_pretrained", "device": "cpu", "nx": 101, "ny": 101, "nt": 101, "wait_for_completion": True},
+    )
+    c2b = client.post(f"/api/simulations/{r2b.json()['simulation_id']}/compare", json={"reference_solver": "auto", "include_fields": False}).json()
+    for assessment in (a2b, c2b["validation_assessment"]):
+        assert assessment["overall_status"] == "pass_with_limitations"
+        assert assessment["energy_conservation_compliance"]["status"] == "pass_with_limitations"
+        assert any("stored-energy discrepancy" in lim for lim in assessment["disclosed_limitations"])
+
+    # Verify all 8 statuses on a completed Case-1A run, measured live at time zero against the common 2 K limit
     r1a = client.post(
         "/api/simulations/run",
         json={"case_id": "Case-1A", "execution_mode": "pinn_pretrained", "device": "cpu", "nx": 101, "nt": 201, "wait_for_completion": True},
@@ -205,7 +212,9 @@ def test_7_8_and_9_validation_statuses_case1a_limitations_nullable_and_negative_
     sid_1a = r1a.json()["simulation_id"]
     meta1a = client.get(f"/api/simulations/{sid_1a}/metadata").json()
     va1a = meta1a["validation_assessment"]
-    assert va1a["overall_status"] == "pass_with_limitations"
+    assert va1a["overall_status"] == "pass"
+    assert va1a["initial_condition_compliance"]["measured_value"] < 0.1
+    assert va1a["initial_condition_compliance"]["threshold"] == 2.0
     for field in (
         "model_validation",
         "initial_condition_compliance",
@@ -218,8 +227,7 @@ def test_7_8_and_9_validation_statuses_case1a_limitations_nullable_and_negative_
     ):
         assert field in va1a
     c1a = client.post(f"/api/simulations/{sid_1a}/compare", json={"reference_solver": "analytical", "include_fields": False}).json()
-    assert c1a["validation_assessment"]["energy_conservation_compliance"]["status"] == "pass_with_limitations"
-    assert any("stored-energy discrepancy" in lim for lim in c1a["validation_assessment"]["disclosed_limitations"])
+    assert c1a["validation_assessment"]["overall_status"] == "pass"
 
     # Negative test: failing energy or L2 or PDE gate MUST force overall_status="fail" & scientifically_validated=False
     bad_assess, bad_ok = build_validation_assessment(

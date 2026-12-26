@@ -73,7 +73,7 @@ def test_ammod_manager_delegation_preserves_api_and_internal_hooks(tmp_path: Pat
 
         # Preserved internal delegator methods on SimulationManager
         has_ckpt, mtype, sha, cfg = mgr._case_checkpoint_info("Case-1A")
-        assert has_ckpt is True and mtype == "mlp" and isinstance(sha, str) and cfg is not None
+        assert has_ckpt is True and mtype == "step_lifted" and isinstance(sha, str) and cfg is not None
         metrics, ev_err = mgr._read_canonical_evidence("Case-1A", expected_ckpt_sha=sha)
         assert ev_err is None and isinstance(metrics, dict)
         assert mgr._read_canonical_metrics("Case-1A") == metrics

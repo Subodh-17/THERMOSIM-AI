@@ -32,8 +32,6 @@ def test_readme_accuracy_table_matches_committed_results() -> None:
         assert (f"{a['l_inf']:.2f}" if a["l_inf"] >= 1 else f"{a['l_inf']:.2g}") in row, case_id
         training = json.loads((ROOT / "experiments/pinn/outputs" / case_id / "metrics.json").read_text(encoding="utf-8"))["total_elapsed_s"]
         assert f"{training:.0f} s" in row, case_id
-        if case_id == "Case-1A":
-            assert a["l_inf_time"] == 0.0 and "8.47 K at time zero" in row
 
 
 def test_readme_solver_accuracy_matches_the_convergence_report() -> None:
@@ -43,7 +41,9 @@ def test_readme_solver_accuracy_matches_the_convergence_report() -> None:
         solver, network = float(row.split("|")[4].strip(" %")), float(row.split("|")[2].strip(" %"))
         recorded = next(line for line in report.splitlines() if line.startswith(f"| `{case_id}` |"))
         assert f"(`{row.split('|')[4].strip()}`)" in recorded, case_id
-        assert solver < network, case_id
+        # Case-1A's network has the exact start of the cooling built in (ADR-038); the README says it is the exception
+        assert (solver < network) == (case_id != "Case-1A"), case_id
+    assert "more accurate than the PINN on three of the four cases with a closed-form solution" in README
 
 
 def test_readme_speedup_names_its_baseline_and_the_multithread_figure() -> None:
@@ -58,7 +58,8 @@ def test_readme_speedup_names_its_baseline_and_the_multithread_figure() -> None:
 def test_readme_solver_advice_matches_the_recorded_run() -> None:
     run = json.loads((ROOT / "experiments/benchmarks/outputs/solver_comparison.json").read_text(encoding="utf-8"))
     cases = {c["case_id"]: c["methods"] for c in run["cases"]}
-    assert all(m["direct_cpu"]["relative_l2_delta_t"] < m["pinn_gpu"]["relative_l2_delta_t"] for m in cases.values())
+    for case_id, m in cases.items():
+        assert (m["direct_cpu"]["relative_l2_delta_t"] < m["pinn_gpu"]["relative_l2_delta_t"]) == (case_id != "Case-1A"), case_id
     line = next(line for line in README.splitlines() if "Once trained, a network can be quicker" in line)
     for method in ("direct_cpu", "pinn_gpu", "pinn_cpu"):
         assert f"{cases['Case-2B'][method]['median_s']:.2f} s" in line, method

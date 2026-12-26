@@ -333,7 +333,7 @@ def test_m1_reloaded_and_memory_evicted_job_writes_back_monotonic_fail_and_is_st
         assert r.status_code == 202
         st0 = r.json()
         assert st0["status"] == "completed"
-        assert st0["validation_status"] == "pass_with_limitations"
+        assert st0["validation_status"] == "pass"
         assert st0["scientifically_validated"] is True
         sim_id = st0["simulation_id"]
 
@@ -407,7 +407,7 @@ def test_m1_reloaded_and_memory_evicted_job_writes_back_monotonic_fail_and_is_st
         )
         assert r_ok.status_code == 202
         sid_m = r_ok.json()["simulation_id"]
-        assert r_ok.json()["validation_status"] == "pass_with_limitations"
+        assert r_ok.json()["validation_status"] == "pass"
 
         # Evict sid_m from in-memory _jobs via failed jobs (so .npz in JobStore stays retained)
         mgr = app_mem.state.manager
@@ -471,7 +471,7 @@ def test_m1_concurrent_competing_compares_against_reloaded_job_never_clobber_fai
         )
         assert r.status_code == 202
         sim_id = r.json()["simulation_id"]
-        assert r.json()["validation_status"] == "pass_with_limitations"
+        assert r.json()["validation_status"] == "pass"
 
     app2 = create_app(BackendSettings(runs_dir=runs_dir, max_concurrent_compares=2))
     orig_build = backend_services.build_validation_assessment
@@ -498,7 +498,7 @@ def test_m1_concurrent_competing_compares_against_reloaded_job_never_clobber_fai
                 role = "pass" if len(call_order) == 0 else "fail"
                 call_order.append(role)
             if role == "pass":
-                # Signal that passing compare has loaded initial 'pass_with_limitations' snapshot,
+                # Signal that passing compare has loaded initial 'pass' snapshot,
                 # then wait until failing compare commits 'fail' BEFORE passing compare writes back.
                 passing_loaded_snapshot.set()
                 assert failing_finished_writeback.wait(timeout=10.0)

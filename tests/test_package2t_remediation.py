@@ -198,7 +198,7 @@ def test_nm1_checkpoint_cache_single_snapshot_and_toctou(tmp_path: Path, monkeyp
 
 
 # ---------------------------------------------------------------------------
-# N-M2: Numerical 201-vs-401 Refinement Validation (ADR-020 / Math Spec 5.3)
+# N-M2: Numerical Refinement Validation, 201 vs 401 or 401 vs 801 for Case-1A (ADR-020, ADR-038 / Math Spec 5.3)
 # ---------------------------------------------------------------------------
 
 
@@ -208,7 +208,7 @@ def test_nm2_numerical_201_vs_401_refinement_and_regression(tmp_path: Path) -> N
     # 1. All 5 real canonical PINN metrics.json files must pass exact numerical ADR-020 verification
     for cid, temp_u, nx, ny, nt, ic_live in (
         ("Case-0", "dimensionless", 101, None, 201, 0.0002),
-        ("Case-1A", "K", 101, None, 201, 8.47),
+        ("Case-1A", "K", 101, None, 201, 0.02),
         ("Case-1B", "K", 101, None, 201, 0.095),
         ("Case-2A", "K", 101, 101, 101, 0.166),
         ("Case-2B", "K", 101, 101, 101, 0.907),
@@ -287,6 +287,21 @@ def test_nm2_numerical_201_vs_401_refinement_and_regression(tmp_path: Path) -> N
         assert ok_b is False, f"Expected failure for {bad_ec}"
         assert a_b.overall_status == "insufficient_evidence", f"Wrong status for {bad_ec}: {a_b.overall_status}"
         assert a_b.energy_conservation_compliance.status == "insufficient_evidence"
+
+    # Case-1A needs its own pair (401, 801) and gets the same tolerances
+    good_1a = json.loads((root_out / "Case-1A" / "metrics.json").read_text(encoding="utf-8"))
+    for ec, expected in (
+        ({"nt_levels": [201, 401], "max_imbalance": [0.001, 0.001], "converged": True, "gated_value": 0.001}, "insufficient_evidence"),
+        ({"nt_levels": [201, 801], "max_imbalance": [0.001, 0.001], "converged": True, "gated_value": 0.001}, "insufficient_evidence"),
+        ({"nt_levels": [401, 801], "max_imbalance": [0.003, 0.001], "converged": True, "gated_value": 0.001}, "fail"),
+        ({"nt_levels": [401, 801], "max_imbalance": [0.0015, 0.001], "converged": True, "gated_value": 0.001}, "pass"),
+    ):
+        a_1a, _ = build_validation_assessment(
+            case_id="Case-1A", is_canonical=True, exec_mode="pinn_pretrained", execution_status="completed",
+            nx=101, ny=None, nt=201, temp_unit="K", canonical_metrics=dict(good_1a, energy_convergence=ec),
+            live_ic_l_inf=0.02, live_eps_e=0.001,
+        )
+        assert a_1a.energy_conservation_compliance.status == expected, (ec, a_1a.energy_conservation_compliance)
 
     # 4. Boundary passes: (a) small value within 0.1 pp (abs_tol=1e-3) floor; (b) large value within 10% rel_tol
     m_floor = dict(

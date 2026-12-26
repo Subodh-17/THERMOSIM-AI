@@ -21,7 +21,7 @@ from thermosim.parallel import (
     train_seq_cpu,
 )
 from thermosim.parallel.benchmark import _run_cli_subprocess
-from thermosim.physics import get_canonical_case
+from thermosim.physics import energy_refinement_levels, get_canonical_case
 from thermosim.pinn import (
     HeatPINN,
     PINNConfig,
@@ -166,7 +166,7 @@ def test_canonical_fields_npz_provenance_and_energy_reporting(case_id: str) -> N
     assert metrics["full_interval_max_energy_imbalance"] is not None
     assert "q_bdry_by_face_J" in metrics and "full_interval_q_bdry_by_face_J" in metrics
     conv = metrics["energy_convergence"]
-    assert conv["nt_levels"][-1] == 401 and conv["converged"], conv
+    assert conv["nt_levels"][-1] == energy_refinement_levels(case_id)[1] and conv["converged"], conv
     if case_id == "Case-2B":
         assert conv["gated_value"] <= 0.015, conv
     assert (case_dir / "comparison.png").exists()

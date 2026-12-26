@@ -568,7 +568,7 @@ class CanonicalValidationBaseline(BaseModel):
     validated_grid: str
     relative_l2_delta_t: float | None
     l_inf: float | None
-    converged_eps_e_nt401: float | None
+    converged_eps_e_nt401: float | None  # name kept for API clients; the value is at Nt = 801 for Case-1A (ADR-038)
     heldout_pde_residual: float | None
     delta_u_vs_ref_max_rel: float | None
 

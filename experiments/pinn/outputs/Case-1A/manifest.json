@@ -81,6 +81,7 @@
     "source_method": "Analytical Robin eigenvalue series + 1D Crank-Nicolson"
   },
   "pinn_config": {
+    "model_type": "step_lifted",
     "hidden_layers": [
       64,
       64,
@@ -104,9 +105,19 @@
     "seed": 42,
     "device": "cuda",
     "dtype": "float32",
-    "log_interval": 500
+    "log_interval": 500,
+    "t_sample_power": 1.0
   },
-  "init_weights_sha256": "25227a2348742c37891314c5e112e2847e4b5c7f0b13eaf3c6b481aec552e968",
+  "step_lift_params": {
+    "fo_max": 0.3461644947528839,
+    "delta_theta_step": -1.0,
+    "step_axis": 0,
+    "step_coord_tilde": 1.0,
+    "dist_sign": -1.0,
+    "face_name": "",
+    "step_biot": 2.0
+  },
+  "init_weights_sha256": "31466429bdaa2bc5575401056a15d52e8538eef3f69f3b4017d71e0c1870e711",
   "used_lbfgs": false,
   "final_model_dtype": "torch.float32",
   "device": "cuda",
@@ -117,18 +128,18 @@
   "python_version": "3.11.0",
   "torch_version": "2.14.0+cu130",
   "numpy_version": "2.4.6",
-  "adam_elapsed_s": 135.1416167999996,
+  "adam_elapsed_s": 170.30150670000148,
   "lbfgs_elapsed_s": 0.0,
-  "total_elapsed_s": 135.1416167999996,
-  "peak_cuda_memory_mb": 103.41748046875,
+  "total_elapsed_s": 170.30150670000148,
+  "peak_cuda_memory_mb": 104.39306640625,
   "final_losses": {
-    "total": 0.0014955325750634074,
-    "pde": 0.00022624772100243717,
-    "ic": 0.0002012503973674029,
-    "bc": 5.260657781036571e-05,
+    "total": 5.16987347509712e-06,
+    "pde": 4.174994046479696e-06,
+    "ic": 3.358511690976229e-08,
+    "bc": 1.6539081570954295e-07,
     "bc_dir": 0.0,
-    "bc_neu": 1.945595158758806e-06,
-    "bc_rob": 5.066098310635425e-05,
-    "pde_rms": 0.015041532926261425
+    "bc_neu": 1.2290453810237523e-07,
+    "bc_rob": 4.248628471259508e-08,
+    "pde_rms": 0.0020432802848517895
   }
 }

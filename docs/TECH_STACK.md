@@ -41,8 +41,8 @@ The cloud API image is built **without PyTorch** (`infra/requirements-cloud.txt`
 |---|---|---|
 | PyTorch 2.14 (`+cu130` in the lock file) | Neural networks, automatic differentiation (`torch.autograd.grad`) for PDE residuals | core |
 | Physics-Informed Neural Networks | Residual of ρ·cₚ·∂T/∂t = ∇·(k∇T) + q‴ plus boundary and initial losses, non-dimensionalised | core |
-| `HeatPINN` | Canonical Case-0, 1A, 1B, 2A models | core |
-| `StepLiftedHeatPINN` | Case-2B model with an analytical step lift for the boundary step | core |
+| `HeatPINN` | Canonical Case-0, 1B, 2A models | core |
+| `StepLiftedHeatPINN` | Case-1A and Case-2B models with an analytical lift for the sudden cooling (1A) or boundary step (2B) | core |
 | XPINN / cPINN domain decomposition (`pinn/domain_decomp.py`) | 1D two-subdomain prototype with interface losses; trained sequentially, not exposed in the UI or API | experimental |
 | NumPy 2.4, SciPy 1.17 | Arrays, sparse linear algebra for the reference solver | core |
 | Analytical heat-equation solutions | Exact references for verification (`reference/`) | core |

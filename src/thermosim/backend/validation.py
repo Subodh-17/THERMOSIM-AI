@@ -5,6 +5,8 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from thermosim.physics import energy_refinement_levels
+
 from .core import CANONICAL_VALIDATED_RESOLUTIONS
 from .schemas import ValidationAssessment, ValidationAxisStatus
 
@@ -144,10 +146,6 @@ def _extract_historical_ic_diagnostic(
     ic_linf = _finite_float(canonical_metrics.get("ic_linf_K"))
     if ic_linf is not None:
         return ic_linf, "ic_linf"
-    if case_id == "Case-1A":
-        proxy = _finite_float(canonical_metrics.get("l_inf"))
-        if proxy is not None:
-            return proxy, "global_linf_proxy"
     t_rmse = canonical_metrics.get("temporal_rmse_start_mid_end")
     if isinstance(t_rmse, list) and len(t_rmse) > 0:
         rmse0 = _finite_float(t_rmse[0])
@@ -158,15 +156,18 @@ def _extract_historical_ic_diagnostic(
 
 def _verify_energy_refinement(
     ec: Any,
+    case_id: str,
 ) -> tuple[Literal["ok", "fail", "insufficient_evidence"], float | None, str | None]:
-    """Independently verify ADR-020 Nt=201 vs Nt=401 refinement convergence.
+    """Independently verify ADR-020 refinement convergence between the case's two finest levels.
+
+    The levels (coarse, fine) are Nt = 201 and 401, or 401 and 801 for Case-1A (ADR-038).
 
     Requires:
-      - strictly increasing integer nt_levels containing both 201 and 401, with nt_levels[-1] == 401;
+      - strictly increasing integer nt_levels containing both levels, with nt_levels[-1] == fine;
       - matching-length finite non-negative max_imbalance list;
-      - finite non-negative gated_value equal to max_imbalance[idx(401)];
+      - finite non-negative gated_value equal to max_imbalance[idx(fine)];
       - optional rel_tol/abs_tol not relaxed beyond ADR-020 bounds (0.10, 1e-3);
-      - numerical agreement |v401 - v201| <= max(0.10 * v401, 1e-3) regardless of self-reported converged flag.
+      - numerical agreement |v_fine - v_coarse| <= max(0.10 * v_fine, 1e-3) regardless of self-reported converged flag.
     """
     if not isinstance(ec, dict):
         return "insufficient_evidence", None, "missing/invalid energy_convergence object"
@@ -199,19 +200,20 @@ def _verify_energy_refinement(
                 f"energy_convergence.abs_tol ({ec.get('abs_tol')!r}) violates ADR-020 cap {ENERGY_REFINEMENT_ABS_TOL}.",
             )
 
+    nt_coarse, nt_fine = energy_refinement_levels(case_id)
     nt_levels = ec.get("nt_levels")
     if (
         not isinstance(nt_levels, list)
         or len(nt_levels) < 2
         or not all(isinstance(lv, int) and not isinstance(lv, bool) and lv > 0 for lv in nt_levels)
         or not all(nt_levels[i] < nt_levels[i + 1] for i in range(len(nt_levels) - 1))
-        or 201 not in nt_levels
-        or nt_levels[-1] != 401
+        or nt_coarse not in nt_levels
+        or nt_levels[-1] != nt_fine
     ):
         return (
             "insufficient_evidence",
             None,
-            "missing/unverified 201-vs-401 temporal refinement (strictly increasing nt_levels with 201 and finest level 401 required)",
+            f"missing/unverified {nt_coarse}-vs-{nt_fine} temporal refinement (strictly increasing nt_levels with {nt_coarse} and finest level {nt_fine} required)",
         )
 
     ec_imb = ec.get("max_imbalance")
@@ -228,30 +230,30 @@ def _verify_energy_refinement(
             return "insufficient_evidence", None, "non-finite or negative value in energy_convergence.max_imbalance"
         parsed_imb.append(fv)
 
-    v201 = parsed_imb[nt_levels.index(201)]
-    v401 = parsed_imb[nt_levels.index(401)]
+    v_coarse = parsed_imb[nt_levels.index(nt_coarse)]
+    v_fine = parsed_imb[nt_levels.index(nt_fine)]
 
     gated_val = _finite_float(ec.get("gated_value"))
-    if gated_val is None or gated_val < 0.0 or not math.isclose(gated_val, v401, rel_tol=1e-12, abs_tol=1e-15):
+    if gated_val is None or gated_val < 0.0 or not math.isclose(gated_val, v_fine, rel_tol=1e-12, abs_tol=1e-15):
         return (
             "insufficient_evidence",
             None,
-            "energy_convergence.gated_value is missing or does not match the Nt=401 max_imbalance",
+            f"energy_convergence.gated_value is missing or does not match the Nt={nt_fine} max_imbalance",
         )
 
-    abs_change = abs(v401 - v201)
-    tol_limit = max(ENERGY_REFINEMENT_REL_TOL * v401, ENERGY_REFINEMENT_ABS_TOL)
+    abs_change = abs(v_fine - v_coarse)
+    tol_limit = max(ENERGY_REFINEMENT_REL_TOL * v_fine, ENERGY_REFINEMENT_ABS_TOL)
     if abs_change > tol_limit:
         return (
             "fail",
-            v401,
+            v_fine,
             (
-                f"Nt=201 vs Nt=401 energy refinement disagreed: |{v401*100:.4f}% - {v201*100:.4f}%| = "
+                f"Nt={nt_coarse} vs Nt={nt_fine} energy refinement disagreed: |{v_fine*100:.4f}% - {v_coarse*100:.4f}%| = "
                 f"{abs_change*100:.4f} pp > max(10% rel, 0.1 pp) = {tol_limit*100:.4f} pp."
             ),
         )
 
-    return "ok", v401, None
+    return "ok", v_fine, None
 
 
 def build_validation_assessment(
@@ -399,19 +401,6 @@ def build_validation_assessment(
                     threshold=ic_warn_lim,
                     units=temp_unit,
                 )
-            elif case_id == "Case-1A" and is_canon_pinn and ic_val <= 15.0:
-                ic_axis = ValidationAxisStatus(
-                    status="warning",
-                    label="IC Corner Limitation",
-                    summary=f"Worst t=0 error is {ic_val:.2f} {temp_unit} (localized at incompatible IC/Robin corner; diagnostic threshold {ic_thresh_str} {temp_unit}).",
-                    evidence_scope="current_run",
-                    measured_value=round(ic_val, 6),
-                    threshold=ic_warn_lim,
-                    units=temp_unit,
-                )
-                limitations.append(
-                    f"Initial-condition corner discrepancy: max |T(x,0) - T0| = {ic_val:.2f} {temp_unit} (diagnostic threshold {ic_thresh_str} {temp_unit})."
-                )
             elif is_canon_pinn:
                 any_gate_failed = True
                 ic_axis = ValidationAxisStatus(
@@ -459,32 +448,7 @@ def build_validation_assessment(
             )
     else:
         hist_ic, hist_ic_kind = _extract_historical_ic_diagnostic(case_id, canonical_metrics if has_valid_hist_dict else None)
-        if hist_ic_kind == "global_linf_proxy" and hist_ic is not None and is_canon_pinn:
-            if hist_ic > 15.0:
-                any_gate_failed = True
-                ic_axis = ValidationAxisStatus(
-                    status="fail",
-                    label="Historical L_inf Proxy Exceeded",
-                    summary=f"Historical global L_inf proxy is {hist_ic:.2f} {temp_unit} (> 15.0 {temp_unit}).",
-                    evidence_scope="historical_canonical",
-                    measured_value=round(hist_ic, 6),
-                    threshold=ic_warn_lim,
-                    units=temp_unit,
-                )
-            else:
-                ic_axis = ValidationAxisStatus(
-                    status="warning",
-                    label=f"Historical Global L_inf Proxy ({hist_ic:.2f} {temp_unit})",
-                    summary=f"Historical metrics.json global L_inf proxy = {hist_ic:.2f} {temp_unit} (localized at t=0 corner; true live L_inf evaluated on execution).",
-                    evidence_scope="historical_canonical",
-                    measured_value=round(hist_ic, 6),
-                    threshold=ic_warn_lim,
-                    units=temp_unit,
-                )
-                limitations.append(
-                    f"Initial-condition corner discrepancy (historical global L_inf proxy): {hist_ic:.2f} {temp_unit} (diagnostic threshold {ic_thresh_str} {temp_unit})."
-                )
-        elif execution_status == "not_started" and is_canon_pinn:
+        if execution_status == "not_started" and is_canon_pinn:
             if hist_ic_kind == "t0_rmse" and hist_ic is not None:
                 ic_lbl = "Live t=0 L_inf Pending (Hist RMSE Available)"
                 ic_sum = f"Historical t=0 RMSE diagnostic = {hist_ic:.4f} {temp_unit}; true pointwise L_inf is measured on job execution."
@@ -585,7 +549,7 @@ def build_validation_assessment(
                 summary=f"Canonical boundary evidence incomplete ({reason}); cannot verify compliance.",
                 evidence_scope="none",
             )
-        elif case_id in ("Case-1A", "Case-2B"):
+        elif case_id == "Case-2B":
             bc_axis = ValidationAxisStatus(
                 status="pass_with_limitations",
                 label="BC Evidence Present (Step/Flux Caveat)",
@@ -717,11 +681,12 @@ def build_validation_assessment(
         ec = canonical_metrics.get("energy_convergence") if has_valid_hist_dict else None
         raw_hist_eps = _finite_float(ec.get("gated_value")) if (isinstance(ec, dict) and evidence_error is None) else None
         ref_status, ref_val, ref_reason = (
-            _verify_energy_refinement(ec)
+            _verify_energy_refinement(ec, case_id)
             if evidence_error is None
             else ("insufficient_evidence", None, evidence_error)
         )
-        nt_verified_401 = ref_status == "ok"
+        nt_verified = ref_status == "ok"
+        nt_coarse, nt_fine = energy_refinement_levels(case_id)
         hist_eps = ref_val if ref_status == "ok" else None
         raw_hist_du = canonical_metrics.get("delta_u_vs_ref_max_rel") if has_valid_hist_dict else None
         hist_du_max = _finite_float(raw_hist_du) if has_valid_hist_dict else None
@@ -761,15 +726,15 @@ def build_validation_assessment(
                 threshold=eps_lim,
                 units="ratio",
             )
-        elif evidence_error is not None or hist_eps is None or not nt_verified_401:
-            reason = evidence_error or ref_reason or "missing/unverified 201-vs-401 energy refinement evidence"
+        elif evidence_error is not None or hist_eps is None or not nt_verified:
+            reason = evidence_error or ref_reason or f"missing/unverified {nt_coarse}-vs-{nt_fine} energy refinement evidence"
             energy_axis = ValidationAxisStatus(
                 status="insufficient_evidence",
                 label="Energy Evidence Unavailable",
                 summary=(
-                    f"Run on-grid imbalance = {live_eps*100:.3f}%, but canonical 201-vs-401 refinement evidence is unavailable ({reason})."
+                    f"Run on-grid imbalance = {live_eps*100:.3f}%, but canonical {nt_coarse}-vs-{nt_fine} refinement evidence is unavailable ({reason})."
                     if live_eps is not None
-                    else f"Canonical 201-vs-401 converged energy conservation evidence is unavailable ({reason})."
+                    else f"Canonical {nt_coarse}-vs-{nt_fine} converged energy conservation evidence is unavailable ({reason})."
                 ),
                 evidence_scope="current_run" if live_eps is not None else "none",
                 measured_value=live_eps,
@@ -810,7 +775,7 @@ def build_validation_assessment(
                 f"Early-window stored-energy discrepancy vs reference reaches {effective_du*100:.2f}% "
                 f"(diagnostic warning threshold {du_warn_lim*100:.1f}%; {tail_note})."
             )
-            nt_lbl = "Nt=401" if nt_verified_401 else "converged"
+            nt_lbl = f"Nt={nt_fine}" if nt_verified else "converged"
             measured_e = live_eps if live_eps is not None else hist_eps
             assert measured_e is not None
             energy_axis = ValidationAxisStatus(
@@ -827,7 +792,7 @@ def build_validation_assessment(
                 units="ratio",
             )
         else:
-            nt_lbl = "Nt=401" if nt_verified_401 else "converged"
+            nt_lbl = f"Nt={nt_fine}" if nt_verified else "converged"
             if live_eps is not None and hist_eps is not None:
                 note_sub = f"Run imbalance = {live_eps*100:.3f}% on requested grid (canonical {nt_lbl}: {hist_eps*100:.3f}%)"
                 scope_e: Any = "hybrid" if not at_val_grid else "current_run"

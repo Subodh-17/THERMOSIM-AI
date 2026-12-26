@@ -25,7 +25,7 @@ Per Zoom-Out architectural discipline, Phase 3–4 builds and verifies a **clean
 
 ### 2.2 MVA Backbone & Optional Candidates
 - **MVA Primary Backbone (Baseline MLP):**
-  - **1D (`Case-0`, `Case-1A/B/C`):** `d_in=2 -> [64, 64, 64, 64] -> 1` (4 hidden layers of width 64), **`tanh`** activation, Xavier/Glorot normal weights, zero biases.
+  - **1D (`Case-0`, `Case-1A/B/C`):** `d_in=2 -> [64, 64, 64, 64] -> 1` (4 hidden layers of width 64), **`tanh`** activation, Xavier/Glorot normal weights, zero biases. `Case-1A` adds the exact short-time cooling solution to the network output (`model_type: "step_lifted"`, ADR-038).
   - **2D (`Case-2A/B`):** `d_in=3 -> [128, 128, 128, 128] -> 1` (4 hidden layers of width 128), **`tanh`** activation, Xavier/Glorot normal weights.
 - **Activation Rule:** Smooth $C^\infty$ activations (`tanh`, optional `SiLU`). `ReLU`/`LeakyReLU` strictly prohibited ($\partial_{\tilde{x}\tilde{x}}\text{ReLU} \equiv 0$).
 - **Optional Candidate B — Modified MLP (if needed):**

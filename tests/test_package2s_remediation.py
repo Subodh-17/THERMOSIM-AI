@@ -394,7 +394,7 @@ def test_fm5_required_delta_u_baseline_integrity(tmp_path: Path) -> None:
         m_bad = dict(base_1a, delta_u_vs_ref_max_rel=bad_val)
         a, ok = build_validation_assessment(
             case_id="Case-1A", is_canonical=True, exec_mode="pinn_pretrained", execution_status="completed",
-            nx=101, ny=None, nt=201, temp_unit="K", canonical_metrics=m_bad, live_ic_l_inf=8.47, live_eps_e=0.007,
+            nx=101, ny=None, nt=201, temp_unit="K", canonical_metrics=m_bad, live_ic_l_inf=0.02, live_eps_e=0.0025,
         )
         assert ok is False and a.overall_status == "insufficient_evidence"
 
@@ -414,14 +414,14 @@ def test_fm5_required_delta_u_baseline_integrity(tmp_path: Path) -> None:
 
 
 def test_fl3_fl4_identity_mismatch_and_compare_concurrency() -> None:
-    # F-L3: RMSE vs L_inf threshold & dynamic Case-1A proxy label
+    # F-L3: RMSE vs L_inf threshold. Case-1A has the same 2 K time-zero limit as the other cases (ADR-038).
     m_1a = json.loads((Path(__file__).resolve().parents[1] / "experiments" / "pinn" / "outputs" / "Case-1A" / "metrics.json").read_text(encoding="utf-8"))
-    m_1a_9 = dict(m_1a, l_inf=9.12)
-    a1a, _ = build_validation_assessment(
-        case_id="Case-1A", is_canonical=True, exec_mode="pinn_pretrained", execution_status="not_started",
-        nx=101, ny=None, nt=201, temp_unit="K", canonical_metrics=m_1a_9,
-    )
-    assert "9.12 K" in a1a.initial_condition_compliance.label and "8.47" not in a1a.initial_condition_compliance.label
+    for ic_error, passes in ((0.02, True), (8.47, False)):
+        a1a, ok_1a = build_validation_assessment(
+            case_id="Case-1A", is_canonical=True, exec_mode="pinn_pretrained", execution_status="completed",
+            nx=101, ny=None, nt=201, temp_unit="K", canonical_metrics=m_1a, live_ic_l_inf=ic_error, live_eps_e=0.0025,
+        )
+        assert ok_1a is passes and (a1a.initial_condition_compliance.status == "pass") is passes
 
     m_0 = json.loads((Path(__file__).resolve().parents[1] / "experiments" / "pinn" / "outputs" / "Case-0" / "metrics.json").read_text(encoding="utf-8"))
     a0_rmse, _ = build_validation_assessment(

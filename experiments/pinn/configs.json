@@ -25,6 +25,7 @@
     "log_interval": 500
   },
   "Case-1A": {
+    "model_type": "step_lifted",
     "hidden_layers": [
       64,
       64,

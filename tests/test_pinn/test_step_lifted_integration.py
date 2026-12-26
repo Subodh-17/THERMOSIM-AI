@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 import torch
 
+from thermosim.backend.core import CheckpointCache
 from thermosim.parallel import (
     MPPredictionPool,
     predict_cuda_gpu,
@@ -34,7 +35,9 @@ from thermosim.pinn import (
     set_seed,
     train_pinn,
 )
+from thermosim.pinn.evaluate import predict_T_grid
 from thermosim.pinn.losses import compute_spatial_grad_and_laplacian
+from thermosim.reference.analytical import solve_case_1a_analytical
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 OUTPUTS_DIR = REPO_ROOT / "experiments" / "pinn" / "outputs"
@@ -237,6 +240,57 @@ def test_resolve_step_lift_params_all_faces_and_1d() -> None:
     assert sp_top.delta_theta_step == pytest.approx(1.0)
 
 
+def test_convective_step_lift_is_the_exact_short_time_solution(tmp_path: Path) -> None:
+    """Case-1A: with a zeroed network the lift alone is the sudden-cooling solution, and its Biot number is saved and checked."""
+    prob = get_canonical_case("Case-1A")
+    sp = resolve_step_lift_params(prob)
+    assert (sp.face_name, sp.dist_sign) == ("right", -1.0)
+    assert sp.step_biot == pytest.approx(2.0)
+    assert sp.delta_theta_step == pytest.approx(-1.0)
+    assert resolve_step_lift_params(get_canonical_case("Case-2B")).step_biot is None
+
+    cfg = PINNConfig.for_problem(prob, model_type="step_lifted", hidden_layers=(16, 16))
+    model = build_pinn_model(1, cfg, problem=prob).to(dtype=torch.float64)
+    with torch.no_grad():
+        for p in model.residual_net.parameters():
+            p.zero_()
+    x, t = np.linspace(0.0, prob.Lx, 41), np.array([0.0, 0.01, 0.1, 1.0])
+    # 2000 modes: the series needs many terms this early
+    exact = solve_case_1a_analytical(x, t, n_eig=2000)
+    lifted = prob.eval_ic(x) - 300.0 + predict_T_grid(model, prob, x, None, t, torch.device("cpu"), torch.float64)
+    assert np.max(np.abs(lifted - exact)) < 1e-6
+    assert np.all(lifted[0] == 400.0)
+
+    for device, dtype, tol in (("cpu", torch.float64, 1e-9), ("cuda", torch.float32, 1e-4)):
+        if device == "cuda" and not torch.cuda.is_available():
+            continue
+        m = clone_pinn_model(model, device=device, dtype=dtype)
+        z = torch.tensor([[1.0, 1e-6], [1.0, 0.5], [0.4, 1e-6], [0.4, 0.5]], device=device, dtype=dtype, requires_grad=True)
+        _, dt, _, lap = compute_spatial_grad_and_laplacian(m, z, create_graph=False)
+        residual = torch.abs(dt - prob.compute_scaling().Fo_max * lap) / (1.0 + torch.abs(dt))
+        assert torch.max(residual).item() < tol
+        # Heat leaves from the first instant: outward slope = Bi * (theta - theta_inf), so 2.0 at t = 0
+        z0 = torch.tensor([[1.0, 0.0], [0.5, 0.0]], device=device, dtype=dtype, requires_grad=True)
+        slope = torch.autograd.grad(m(z0).sum(), z0)[0][:, 0]
+        assert slope.tolist() == pytest.approx([-2.0, 0.0], abs=1e-6)
+
+    torch.save(model.state_dict(), tmp_path / "model.pt")
+    manifest = {"case": prob.case_manifest(), "pinn_config": cfg.model_dump(), "final_model_dtype": "torch.float64"}
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    loaded, _, _ = load_pinn_checkpoint(tmp_path, problem=prob, device="cpu")
+    assert loaded.export_step_params()["step_biot"] == pytest.approx(2.0)
+    hotter = prob.model_copy(update={"bcs": {**prob.bcs, "right": BoundaryCondition(kind="robin", h=750.0, t_inf=300.0)}})
+    with pytest.raises(ValueError, match="step_biot"):
+        load_pinn_checkpoint(tmp_path, problem=hotter, device="cpu")
+    pt, man = (tmp_path / "model.pt").read_bytes(), (tmp_path / "manifest.json").read_bytes()
+    assert CheckpointCache._load_snapshot(pt, man, problem=prob, source_label="test")[0].step_biot is not None
+    with pytest.raises(ValueError, match="step_biot"):
+        CheckpointCache._load_snapshot(pt, man, problem=hotter, source_label="test")
+
+    pool = predict_mp_cpu(loaded, np.array([[1.0, 0.0], [1.0, 0.2], [0.5, 0.2]]), num_workers=2)
+    assert pool.theta[1] == pytest.approx(loaded(torch.tensor([[1.0, 0.2]], dtype=torch.float64)).item(), abs=1e-6)
+
+
 def test_step_lifted_cpu_cuda_fp32_fp64_and_autograd_parity() -> None:
     """(e) Verify StepLiftedHeatPINN CPU/CUDA prediction parity and clean finite 2nd derivatives."""
     enforce_tf32_off()
@@ -281,7 +335,7 @@ def test_step_lifted_cpu_cuda_fp32_fp64_and_autograd_parity() -> None:
 
 def test_backward_compatibility_legacy_heatpinn_and_bufferless_c3() -> None:
     """(f) Verify existing HeatPINN checkpoints and bufferless Task 004F.6 C3 candidate load cleanly."""
-    for case_id in ("Case-0", "Case-1A", "Case-1B", "Case-2A"):
+    for case_id in ("Case-0", "Case-1B", "Case-2A"):
         cdir = OUTPUTS_DIR / case_id
         assert cdir.exists(), f"Missing canonical output {cdir}"
         prob = get_canonical_case(case_id)

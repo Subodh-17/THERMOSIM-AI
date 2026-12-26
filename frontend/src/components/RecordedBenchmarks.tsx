@@ -37,14 +37,14 @@ function SolverChoice() {
         Which solver should I use?
       </h3>
       <p className="mt-1 max-w-4xl text-xs leading-relaxed" style={{ color: "var(--text-primary)" }}>
-        <strong>Use the direct solver.</strong> It needs no training and had the lower error in all five cases below. Each
-        network answers one fixed problem: a new material, size or boundary value means training again, which took{" "}
+        <strong>Use the direct solver.</strong> It needs no training and had the lower error in four of the five cases below. The
+        exception is Case-1A, whose network starts from the exact formula for the first moments of cooling. Each network answers one fixed problem: a new material, size or boundary value means training again, which took{" "}
         {Math.min(...training).toFixed(0)} to {Math.max(...training).toFixed(0)} s for these five.
       </p>
       <p className="mt-1 max-w-4xl text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
         After that training, a trained network on the GPU was quicker at filling the same grid; on the CPU it was slower than the
-        direct solver in the 2D cases. The GPU speed helps only if you read the same solved problem many times and accept the
-        larger error.
+        direct solver in the 2D cases. The GPU speed helps only if you read the same solved problem many times and accept that
+        network&apos;s error.
       </p>
       <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Solver comparison table (scrolls horizontally)">
         <table className="mt-2 w-full min-w-[900px] text-left text-xs">
@@ -228,7 +228,7 @@ export function RecordedBenchmarks() {
         <SolverChoice />
         <ParallelTable
           title="Inference: parallel prediction of a trained PINN"
-          scope={`The same checkpoint evaluated on a large grid by different backends; Rel. L2 shows the backends agree. It is an average: Case-1A's largest recorded error is ${formatLargestError("Case-1A")}.`}
+          scope={`The same checkpoint evaluated on a large grid by different backends; Rel. L2 shows the backends agree. Case-1A was timed with its previous network; the current one has a lower error (its largest is ${formatLargestError("Case-1A")}).`}
           rows={parallel.filter((r) => r.category === "prediction")}
         />
         <ParallelTable

@@ -138,13 +138,15 @@ describe("RecordedBenchmarks rendered evidence (IR-LOW-06)", () => {
     const text = norm(screen.getByRole("region", { name: "Which solver should I use?" }).textContent);
     const { cases } = RECORDED_BENCHMARKS.solver_comparison;
     expect(text).toContain("Use the direct solver");
-    expect(text).toContain("lower error in all five cases");
+    expect(text).toContain("lower error in four of the five cases");
     expect(cases).toHaveLength(5);
     expect(text).toContain("a trained network on the GPU was quicker");
     expect(text).toContain("on the CPU it was slower than the direct solver in the 2D cases");
-    for (const { grid, methods: m } of cases) {
-      expect(m.direct_cpu.relative_l2_delta_t).toBeLessThan(m.pinn_gpu.relative_l2_delta_t);
-      expect(m.direct_cpu.l_inf).toBeLessThan(m.pinn_gpu.l_inf);
+    expect(text).toContain("The exception is Case-1A");
+    for (const { case_id, grid, methods: m } of cases) {
+      const directWins = case_id !== "Case-1A";
+      expect(m.direct_cpu.relative_l2_delta_t < m.pinn_gpu.relative_l2_delta_t).toBe(directWins);
+      expect(m.direct_cpu.l_inf < m.pinn_gpu.l_inf).toBe(directWins);
       expect(m.pinn_gpu.median_s).toBeLessThan(m.direct_cpu.median_s);
       if (grid.ny !== null) expect(m.pinn_cpu.median_s).toBeGreaterThan(m.direct_cpu.median_s);
     }

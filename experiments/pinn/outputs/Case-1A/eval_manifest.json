@@ -80,6 +80,6 @@
     "is_step_discontinuous": true,
     "source_method": "Analytical Robin eigenvalue series + 1D Crank-Nicolson"
   },
-  "checkpoint_sha256": "19023c61bb93d593069b3dee9c2e162460738e2ba935841967939d25257fc82f",
-  "evaluated_utc": "2026-12-14T18:54:59+00:00"
+  "checkpoint_sha256": "97dfe059c29b96c93b52422236df686c1cb8f1b5286bdb9b59d9fe766168f244",
+  "evaluated_utc": "2026-12-26T18:11:43+00:00"
 }

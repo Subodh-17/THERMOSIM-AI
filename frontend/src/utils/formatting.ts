@@ -93,7 +93,7 @@ export function evidenceScopeLabel(scope: string): string {
   return EVIDENCE_SCOPE_LABELS[scope] ?? scope;
 }
 
-/** Largest recorded PINN error of a canonical case and when it happens, e.g. "8.47 K at time zero". */
+/** Largest recorded PINN error of a canonical case and when it happens, e.g. "0.030 K at t = 890 s". */
 export function formatLargestError(caseId: string): string {
   const a = RECORDED_ACCURACY[caseId];
   if (!a) return "not recorded";

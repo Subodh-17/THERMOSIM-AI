@@ -32,7 +32,7 @@ def client() -> TestClient:
     "case_id,expected_model,max_rel_l2,max_eps_e,ref_mode",
     [
         ("Case-0", "mlp", 0.01, 0.01, "analytical"),
-        ("Case-1A", "mlp", 0.02, 0.01, "analytical"),
+        ("Case-1A", "step_lifted", 0.02, 0.01, "analytical"),
         ("Case-1B", "mlp", 0.02, 0.005, "analytical"),
         ("Case-2A", "mlp", 0.02, 0.01, "analytical"),
         ("Case-2B", "step_lifted", 0.03, 0.015, "crank_nicolson"),
@@ -55,7 +55,8 @@ def test_workflow_a_and_c_all_canonical_pinn_cases_and_scientific_parity(
         "device": "cuda" if (case_id == "Case-2B" and torch.cuda.is_available()) else "cpu",
         "nx": 101 if not is_2d else 51,
         "ny": 51 if is_2d else None,
-        "nt": 21,
+        # At 21 steps even the exact Case-1A solution reads 3.99% imbalance (sqrt(t) start), so use its validated grid
+        "nt": 201 if case_id == "Case-1A" else 21,
         "wait_for_completion": True,
     }
     r_run = client.post("/api/simulations/run", json=payload)

@@ -37,14 +37,14 @@ describe("recorded accuracy and boundary wording", () => {
       />,
     );
     const card = screen.getByRole("article", { name: "Case-1A" });
-    expect(card).toHaveTextContent("0.200% relative L2");
-    expect(card).toHaveTextContent("8.47 K at time zero");
+    expect(card).toHaveTextContent("0.013% relative L2");
+    expect(card).toHaveTextContent("0.030 K at t = 890 s");
     expect(within(screen.getByRole("article", { name: "Case-1C" })).queryByText(/relative L2/)).toBeNull();
   });
 
-  it("puts the same caveat under the benchmark table that lists Case-1A's error", () => {
+  it("says that Case-1A was timed with its previous network", () => {
     render(<RecordedBenchmarks />);
-    expect(screen.getByRole("region", { name: /^Inference/ })).toHaveTextContent("8.47 K at time zero");
+    expect(screen.getByRole("region", { name: /^Inference/ })).toHaveTextContent("Case-1A was timed with its previous network");
   });
 
   it("describes a positive Neumann value as heat entering the body", () => {

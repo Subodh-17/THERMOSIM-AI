@@ -69,3 +69,11 @@ def test_solver_comparison_timed_the_canonical_networks() -> None:
         folder = ROOT / "experiments/pinn/outputs" / case["case_id"]
         assert hashlib.sha256((folder / "model.pt").read_bytes()).hexdigest() == case["checkpoint_sha256"]
         assert json.loads((folder / "metrics.json").read_text(encoding="utf-8"))["total_elapsed_s"] == case["training"]["elapsed_s"]
+
+
+def test_case_1a_timings_belong_to_its_previous_network() -> None:
+    """The Benchmarks page says so, because the network was replaced after the timings (ADR-038)."""
+    rows = json.loads((ROOT / "experiments/benchmarks/outputs/benchmark_results.json").read_text(encoding="utf-8"))
+    timed = {r["checkpoint_sha256"] for r in rows if r["case_id"] == "Case-1A" and r["category"] == "prediction"}
+    previous = ROOT / "experiments/pinn/outputs/candidates_case1a/Case-1A_mlp_previous_canonical/model.pt"
+    assert timed == {hashlib.sha256(previous.read_bytes()).hexdigest()}

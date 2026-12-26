@@ -66,7 +66,7 @@ from thermosim.physics.step_specs import StepLiftParams, resolve_step_lift_param
 
 
 class StepLiftedHeatPINN(nn.Module):
-    """HeatPINN augmented with exact linear half-space erfc step-Dirichlet similarity lifting."""
+    """HeatPINN plus the exact half-space solution of a sudden wall temperature, or of sudden convection (step_biot)."""
 
     def __init__(
         self,
@@ -78,6 +78,7 @@ class StepLiftedHeatPINN(nn.Module):
         step_axis: int = 0,
         step_coord_tilde: float = 0.0,
         dist_sign: float = 1.0,
+        step_biot: float | None = None,
     ) -> None:
         super().__init__()
         if dimension not in (1, 2):
@@ -88,6 +89,8 @@ class StepLiftedHeatPINN(nn.Module):
             raise ValueError(f"fo_max must be positive, got {fo_max}.")
         if abs(dist_sign) != 1.0:
             raise ValueError(f"dist_sign must be +1.0 or -1.0, got {dist_sign}.")
+        if step_biot is not None and step_biot <= 0.0:
+            raise ValueError(f"step_biot must be positive or None, got {step_biot}.")
 
         self.dimension = dimension
         self.d_in = dimension + 1
@@ -102,6 +105,10 @@ class StepLiftedHeatPINN(nn.Module):
         self.register_buffer("dist_sign", torch.tensor(float(dist_sign), dtype=torch.float64))
         self.register_buffer("step_axis", torch.tensor(int(step_axis), dtype=torch.int64))
         self._cached_step_axis: int = int(step_axis)
+        # A None buffer is left out of the state dict, so wall-temperature checkpoints keep their original keys
+        self.register_buffer(
+            "step_biot", None if step_biot is None else torch.tensor(float(step_biot), dtype=torch.float64)
+        )
 
     def _load_from_state_dict(
         self,
@@ -127,6 +134,7 @@ class StepLiftedHeatPINN(nn.Module):
             "step_coord_tilde": float(self.step_coord_tilde.item()),
             "dist_sign": float(self.dist_sign.item()),
             "face_name": face_name,
+            "step_biot": None if self.step_biot is None else float(self.step_biot.item()),
         }
 
     def forward(self, z_tilde: torch.Tensor) -> torch.Tensor:
@@ -139,8 +147,20 @@ class StepLiftedHeatPINN(nn.Module):
         t_safe = torch.where(t_t > 0.0, t_t, torch.ones_like(t_t))
         fo = self.fo_max.to(dtype=z_tilde.dtype)
         amp = self.delta_theta_step.to(dtype=z_tilde.dtype)
-        erfc_part = t_pos_mask * amp * torch.special.erfc(d_tilde / (2.0 * torch.sqrt(fo * t_safe)))
-        return erfc_part + self.residual_net(z_tilde)
+        sqrt_fo_t = torch.sqrt(fo * t_safe)
+        eta = d_tilde / (2.0 * sqrt_fo_t)
+        if self.step_biot is None:
+            shape = torch.special.erfc(eta)
+        else:
+            # Carslaw & Jaeger: erfc(eta) - exp(Bi*d + Bi^2*Fo*t) * erfc(eta + Bi*sqrt(Fo*t)); erfcx avoids overflow
+            bi = self.step_biot.to(dtype=z_tilde.dtype)
+            shape = torch.exp(-(eta**2)) * (torch.special.erfcx(eta) - torch.special.erfcx(eta + bi * sqrt_fo_t))
+        lift = t_pos_mask * amp * shape
+        if self.step_biot is not None:
+            # At t = 0 the face still has its starting temperature but already loses heat: value 0, slope -Bi
+            at_start = ((t_t <= 0.0) & (d_tilde == 0.0)).to(dtype=z_tilde.dtype)
+            lift = lift - at_start * amp * bi * (d_tilde - d_tilde.detach())
+        return lift + self.residual_net(z_tilde)
 
 
 PINNModel = Union[HeatPINN, StepLiftedHeatPINN]
@@ -177,6 +197,7 @@ def build_pinn_model(
         step_axis=int(sp.get("step_axis", 0)),
         step_coord_tilde=float(sp.get("step_coord_tilde", 0.0)),
         dist_sign=float(sp.get("dist_sign", 1.0)),
+        step_biot=sp.get("step_biot"),
     )
 
 
@@ -270,6 +291,7 @@ def load_pinn_checkpoint(
                 "step_coord_tilde": float(state["step_coord_tilde"].item()),
                 "dist_sign": float(state["dist_sign"].item()),
                 "step_axis": int(state["step_axis"].item()),
+                "step_biot": float(state["step_biot"].item()) if "step_biot" in state else None,
             }
             if problem is not None:
                 expected = resolve_step_lift_params(problem)
@@ -294,6 +316,10 @@ def load_pinn_checkpoint(
                 if not np.isclose(sp_from_state["dist_sign"], expected.dist_sign, rtol=1e-6, atol=1e-6):
                     raise ValueError(
                         f"Checkpoint dist_sign={sp_from_state['dist_sign']} disagrees with problem sign={expected.dist_sign}."
+                    )
+                if not np.isclose(sp_from_state["step_biot"] or 0.0, expected.step_biot or 0.0, rtol=1e-6, atol=1e-12):
+                    raise ValueError(
+                        f"Checkpoint step_biot={sp_from_state['step_biot']} disagrees with problem Biot={expected.step_biot}."
                     )
             sp_arg = sp_from_state
 

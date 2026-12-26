@@ -1,4 +1,4 @@
-"""Pure-NumPy problem specification helpers for step-Dirichlet lifting and energy audit windows."""
+"""Pure-NumPy problem specification helpers for sudden wall-temperature or cooling lifting and energy audit windows."""
 
 from __future__ import annotations
 
@@ -11,7 +11,10 @@ from .problem import ProblemSpec
 
 @dataclass(frozen=True)
 class StepLiftParams:
-    """Problem-derived dimensionless parameters for step-Dirichlet similarity lifting."""
+    """Problem-derived dimensionless parameters for step similarity lifting.
+
+    step_biot is h*L_ref/k for a suddenly applied Robin face, or None for a sudden Dirichlet wall temperature.
+    """
 
     fo_max: float
     delta_theta_step: float
@@ -19,6 +22,7 @@ class StepLiftParams:
     step_coord_tilde: float
     dist_sign: float
     face_name: str
+    step_biot: float | None = None
 
 
 def resolve_step_lift_params(problem: ProblemSpec) -> StepLiftParams:
@@ -33,15 +37,24 @@ def resolve_step_lift_params(problem: ProblemSpec) -> StepLiftParams:
         for fname, bc in problem.bcs.items()
         if bc.kind == "dirichlet" and bc.fn is None and bc.value is not None
     ]
-    if len(const_dirichlet) != 1:
+    const_robin = [
+        (fname, bc)
+        for fname, bc in problem.bcs.items()
+        if bc.kind == "robin" and bc.fn is None and bc.t_inf is not None and bc.h > 0.0
+    ]
+    step_faces = const_dirichlet or const_robin
+    if len(step_faces) != 1:
         raise ValueError(
-            f"StepLiftedHeatPINN requires exactly one constant-temperature Dirichlet step face; "
-            f"case '{problem.case_id}' has {[f for f, _ in const_dirichlet]}."
+            f"StepLiftedHeatPINN requires exactly one constant-temperature Dirichlet step face "
+            f"(or, without one, exactly one constant Robin face); "
+            f"case '{problem.case_id}' has {[f for f, _ in step_faces]}."
         )
 
-    fname, bc = const_dirichlet[0]
-    assert bc.value is not None
+    fname, bc = step_faces[0]
+    step_target = bc.t_inf if bc.kind == "robin" else bc.value
+    assert step_target is not None
     sc = problem.compute_scaling()
+    step_biot = float(bc.h * sc.L_ref / problem.material.k) if bc.kind == "robin" else None
     lx_tilde = problem.Lx / sc.L_ref
 
     if problem.dimension == 1:
@@ -76,7 +89,7 @@ def resolve_step_lift_params(problem: ProblemSpec) -> StepLiftParams:
 
     # Baseline IC along step wall (median captures constant far-wall baseline robustly vs small tail decay)
     t0_wall = float(np.median(t0_face))
-    delta_theta_step = float((float(bc.value) - t0_wall) / sc.Delta_T_ref)
+    delta_theta_step = float((float(step_target) - t0_wall) / sc.Delta_T_ref)
     return StepLiftParams(
         fo_max=float(sc.Fo_max),
         delta_theta_step=delta_theta_step,
@@ -84,6 +97,7 @@ def resolve_step_lift_params(problem: ProblemSpec) -> StepLiftParams:
         step_coord_tilde=float(step_coord_tilde),
         dist_sign=float(dist_sign),
         face_name=fname,
+        step_biot=step_biot,
     )
 
 
@@ -98,6 +112,15 @@ def energy_window_start(problem: ProblemSpec, t: np.ndarray) -> tuple[int, str]:
     if (nt - start_idx) % 2 == 0:
         start_idx = max(0, start_idx - 1) if start_idx + 1 > nt - 3 else start_idx + 1
     return start_idx, f"Post-step window t >= {t[start_idx]:.2f}s (odd Nt={nt - start_idx})"
+
+
+def energy_refinement_levels(case_id: str) -> tuple[int, int]:
+    """(comparison Nt, gated Nt) of the energy convergence check (ADR-020, ADR-038).
+
+    Case-1A starts with a sqrt(t) heat-flow transient: even its exact solution does not agree within
+    tolerance between Nt = 201 and 401, so it is checked one refinement further.
+    """
+    return (401, 801) if case_id == "Case-1A" else (201, 401)
 
 
 def validation_axes(

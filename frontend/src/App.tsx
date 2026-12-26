@@ -297,6 +297,10 @@ export default function App() {
       if (historyAbortRef.current) {
         historyAbortRef.current.abort();
       }
+      if (authManager.getConfig().mode !== "unconfigured" && !authManager.getSession()) {
+        setHistoryState({ phase: "sign_in_required" }); // the server would only answer 401
+        return;
+      }
       const controller = new AbortController();
       historyAbortRef.current = controller;
       if (opts?.showLoading || recentRunsRef.current.length === 0) {
@@ -1167,9 +1171,9 @@ export default function App() {
             }}
           >
             <div className="space-y-0.5">
-              <div className="font-semibold">Hybrid Cloud Mode Active &mdash; Read-Only Catalog Mode</div>
+              <div className="font-semibold">View only until you sign in</div>
               <div style={{ color: "var(--text-secondary)" }}>
-                Canonical problem definitions are publicly inspectable below.{" "}
+                The test problems and a recorded sample result are open to everyone.{" "}
                 {authConfigured
                   ? "Sign in to see your own simulation history. Starting a simulation also needs run access; new accounts can only view."
                   : "Configure VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY (or VITE_OIDC_* PKCE settings) to enable browser sign-in."}

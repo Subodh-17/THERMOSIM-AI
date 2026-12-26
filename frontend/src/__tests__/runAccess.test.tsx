@@ -196,6 +196,7 @@ describe("simulation history while signed out", () => {
   it("says sign-in is required instead of calling history unavailable", async () => {
     renderApp(hybrid("online"), null, new ApiClientError(401, "unauthorized", "Missing token"));
     expect(await screen.findByText(/Sign in to see your simulation history/i)).toBeInTheDocument();
+    expect(apiClient.listSimulations).not.toHaveBeenCalled();
     expect(screen.queryByText(/temporarily unavailable/i)).toBeNull();
     expect(screen.queryByText(/backend connectivity/i)).toBeNull();
     expect(screen.queryByRole("button", { name: /Retry History/i })).toBeNull();

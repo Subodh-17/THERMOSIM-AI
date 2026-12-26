@@ -38,6 +38,18 @@ import { applyTheme, readInitialTheme } from "./utils/theme";
 // Bounded exponential backoff: 250ms..4s cap across 11 retries (~31.75s total), spanning >=20s backend restarts.
 const POLL_BACKOFF_SCHEDULE_MS = [250, 500, 1000, 2000, 4000, 4000, 4000, 4000, 4000, 4000, 4000];
 const HEALTH_RECOVERY_INTERVAL_MS = 2500;
+// Bounded cold-start wake schedule for free-tier API hosting (~30-60s Render wake window; 7 retries, ~60s wait + fetch time).
+const BOOTSTRAP_RETRY_DELAYS_MS = [1500, 3000, 5000, 8000, 10000, 12000, 12000] as const;
+const BOOTSTRAP_WAKING_AFTER_MS = 3500;
+
+export type BackendConnectionState = "connecting" | "waking" | "ready" | "reconnecting" | "unavailable";
+
+function isTransientBootstrapError(err: unknown): boolean {
+  if (!(err instanceof ApiClientError)) return true;
+  if (err.code === "request_aborted") return false;
+  if (err.code === "network_unreachable" || err.code === "request_timeout") return true;
+  return err.status === 502 || err.status === 503 || err.status === 504;
+}
 // Local runs finish in well under a second; hybrid jobs wait on the GPU worker, so poll the free-tier API gently.
 const LOCAL_POLL_INTERVAL_MS = 180;
 const HYBRID_POLL_INTERVAL_MS = 1000;
@@ -166,6 +178,8 @@ export default function App() {
   const [isComparing, setIsComparing] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [connectionState, setConnectionState] = useState<BackendConnectionState>("connecting");
+  const [bootstrapAttempt, setBootstrapAttempt] = useState<number>(1);
   const [authSession, setAuthSession] = useState<AuthSession | null>(() => authManager.getSession());
   const [authError, setAuthError] = useState<string | null>(null);
   const authConfig = authManager.getConfig();
@@ -195,6 +209,9 @@ export default function App() {
 
   const activeResultSimIdRef = useRef<string | null>(null);
   const bootstrapGenRef = useRef<number>(0);
+  const bootstrapTimerRef = useRef<number | null>(null);
+  const bootstrapWakingTimerRef = useRef<number | null>(null);
+  const hasConnectedOnceRef = useRef<boolean>(false);
   const loadGenRef = useRef<number>(0);
   const activeLoadIdRef = useRef<string | null>(null);
   const resultsAbortRef = useRef<AbortController | null>(null);
@@ -444,26 +461,62 @@ export default function App() {
     [invalidateComparison, refreshHistory],
   );
 
+  const clearBootstrapTimers = useCallback(() => {
+    if (bootstrapTimerRef.current !== null) {
+      window.clearTimeout(bootstrapTimerRef.current);
+      bootstrapTimerRef.current = null;
+    }
+    if (bootstrapWakingTimerRef.current !== null) {
+      window.clearTimeout(bootstrapWakingTimerRef.current);
+      bootstrapWakingTimerRef.current = null;
+    }
+  }, []);
+
   const loadBootstrap = useCallback(
-    async (clearBanner = true) => {
+    async (clearBanner = true, attemptIndex = 0) => {
       const myBootGen = ++bootstrapGenRef.current;
-      void refreshHistory({
-        offset: historyOffsetRef.current,
-        showLoading: recentRunsRef.current.length === 0,
-      });
+      clearBootstrapTimers();
+      setBootstrapAttempt(attemptIndex + 1);
+      if (attemptIndex === 0) {
+        setConnectionState(hasConnectedOnceRef.current ? "reconnecting" : "connecting");
+        setConnectionError(null);
+        if (clearBanner) {
+          setBannerError(null);
+        }
+        void refreshHistory({
+          offset: historyOffsetRef.current,
+          showLoading: recentRunsRef.current.length === 0,
+        });
+      }
+      bootstrapWakingTimerRef.current = window.setTimeout(() => {
+        if (bootstrapGenRef.current === myBootGen) {
+          setConnectionState(hasConnectedOnceRef.current ? "reconnecting" : "waking");
+        }
+      }, BOOTSTRAP_WAKING_AFTER_MS);
       try {
-        const [h, sys, caseList] = await Promise.all([
-          apiClient.getHealth(),
+        // Probe health first (fast, wakes sleeping free-tier API) before fanning out metadata requests.
+        const h = await apiClient.getHealth();
+        if (bootstrapGenRef.current !== myBootGen) return;
+        const [sys, caseList] = await Promise.all([
           apiClient.getSystemInfo(),
           apiClient.listCases(),
         ]);
         if (bootstrapGenRef.current !== myBootGen) return;
+        clearBootstrapTimers();
+        hasConnectedOnceRef.current = true;
         setHealth(h);
         setSystemInfo(sys);
         setCases(caseList);
+        setConnectionState("ready");
         setConnectionError(null);
         if (clearBanner) {
           setBannerError(null);
+        }
+        if (attemptIndex > 0) {
+          void refreshHistory({
+            offset: historyOffsetRef.current,
+            showLoading: recentRunsRef.current.length === 0,
+          });
         }
         if (pollingStateRef.current.phase === "unavailable" && pollingStateRef.current.canResume) {
           resumePollRef.current?.(pollingStateRef.current.simulationId);
@@ -515,10 +568,29 @@ export default function App() {
         }
       } catch (err) {
         if (bootstrapGenRef.current !== myBootGen) return;
+        clearBootstrapTimers();
+        if (err instanceof ApiClientError && err.code === "request_aborted") return;
         const msg = err instanceof Error ? err.message : "Failed to connect to backend.";
         setHealth(null);
         setCases([]);
         setCaseDetail(null);
+        if (isTransientBootstrapError(err) && attemptIndex < BOOTSTRAP_RETRY_DELAYS_MS.length) {
+          const delayMs = BOOTSTRAP_RETRY_DELAYS_MS[attemptIndex];
+          setConnectionState(hasConnectedOnceRef.current ? "reconnecting" : "waking");
+          setConnectionError(null);
+          setHistoryState((prev) =>
+            prev.phase === "loading" || prev.phase === "ready" || prev.phase === "reconnecting"
+              ? { phase: "reconnecting", message: "Waiting for backend to wake…" }
+              : prev,
+          );
+          bootstrapTimerRef.current = window.setTimeout(() => {
+            if (bootstrapGenRef.current === myBootGen) {
+              void loadBootstrap(clearBanner, attemptIndex + 1);
+            }
+          }, delayMs);
+          return;
+        }
+        setConnectionState("unavailable");
         setConnectionError(msg);
         setBannerError(msg);
         setHistoryState((prev) =>
@@ -528,7 +600,7 @@ export default function App() {
         );
       }
     },
-    [refreshHistory, loadSimulationOutput],
+    [clearBootstrapTimers, refreshHistory, loadSimulationOutput],
   );
 
   const handleSignIn = useCallback(async () => {
@@ -596,15 +668,17 @@ export default function App() {
       setAuthUnauthorizedHandler(null);
       stopPolling();
       invalidateComparison();
+      clearBootstrapTimers();
       resultsAbortRef.current?.abort();
       historyAbortRef.current?.abort();
     };
-  }, [loadBootstrap, stopPolling, invalidateComparison]);
+  }, [clearBootstrapTimers, loadBootstrap, stopPolling, invalidateComparison]);
 
   useEffect(() => {
     let cancelled = false;
-    if (!selectedCaseId) {
+    if (!selectedCaseId || !health) {
       setCaseDetail(null);
+      setIsLoadingCaseDetail(false);
       return;
     }
     // L-2 fix: clear stale previous case detail cleanly during switch or on failure
@@ -631,7 +705,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [selectedCaseId]);
+  }, [selectedCaseId, health]);
 
   const pollJobStatus = useCallback(
     (simId: string) => {
@@ -1036,7 +1110,8 @@ export default function App() {
         health={health}
         systemInfo={systemInfo}
         backendError={connectionError}
-        onRefreshHealth={() => void loadBootstrap()}
+        connectionState={connectionState}
+        onRefreshHealth={() => void loadBootstrap(true, 0)}
         hasResults={results !== null}
         theme={theme}
         onToggleTheme={toggleTheme}
@@ -1198,6 +1273,41 @@ export default function App() {
           </div>
         )}
 
+        {!health && (connectionState === "waking" || connectionState === "reconnecting") && (
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="backend-waking-banner"
+            className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-md border px-4 py-3 text-xs"
+            style={{
+              backgroundColor: "var(--warn-bg)",
+              borderColor: "var(--warn-border)",
+              color: "var(--warn-fg)",
+            }}
+          >
+            <div className="flex items-start gap-2.5">
+              <RefreshCw className="mt-0.5 h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+              <span>
+                {connectionState === "waking"
+                  ? `Backend server is waking up (attempt ${bootstrapAttempt}/${BOOTSTRAP_RETRY_DELAYS_MS.length + 1}). Free-tier hosting sleeps when idle and usually takes 30–60 seconds to start. This page will connect automatically — the sample result is available right now.`
+                  : `Reconnecting to backend server (attempt ${bootstrapAttempt}/${BOOTSTRAP_RETRY_DELAYS_MS.length + 1})…`}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab("sample")}
+              className="inline-flex shrink-0 items-center gap-1 rounded border px-2.5 py-1 text-xs font-medium"
+              style={{
+                backgroundColor: "var(--bg-surface)",
+                borderColor: "var(--warn-border)",
+                color: "var(--text-primary)",
+              }}
+            >
+              View sample result
+            </button>
+          </div>
+        )}
+
         {bannerError && (
           <div
             role="alert"
@@ -1212,14 +1322,32 @@ export default function App() {
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{bannerError}</span>
             </div>
-            <button
-              type="button"
-              aria-label="Dismiss error"
-              onClick={() => setBannerError(null)}
-              style={{ color: "var(--fail-fg)" }}
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              {connectionState === "unavailable" && (
+                <button
+                  type="button"
+                  data-testid="backend-retry-button"
+                  onClick={() => void loadBootstrap(true, 0)}
+                  className="inline-flex items-center gap-1 rounded border px-2.5 py-1 text-xs font-medium"
+                  style={{
+                    backgroundColor: "var(--bg-surface)",
+                    borderColor: "var(--fail-border)",
+                    color: "var(--fail-fg)",
+                  }}
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Retry connection</span>
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label="Dismiss error"
+                onClick={() => setBannerError(null)}
+                style={{ color: "var(--fail-fg)" }}
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
           </div>
         )}
 
@@ -1227,6 +1355,7 @@ export default function App() {
           <PanelErrorBoundary title="Overview Dashboard" resetKey={activeTab}>
             <OverviewDashboard
               health={health}
+              connectionState={connectionState}
               systemInfo={systemInfo}
               cases={cases}
               recentRuns={recentRuns}

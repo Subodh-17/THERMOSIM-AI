@@ -15,6 +15,7 @@ import { RunBlockedNotice } from "./RunBlockedNotice";
 
 interface OverviewDashboardProps {
   health: HealthResponse | null;
+  connectionState?: "connecting" | "waking" | "ready" | "reconnecting" | "unavailable";
   systemInfo: SystemInfoResponse | null;
   cases: CaseSummaryResponse[];
   recentRuns: RecentRunSummary[];
@@ -38,6 +39,7 @@ interface OverviewDashboardProps {
 
 export function OverviewDashboard({
   health,
+  connectionState,
   systemInfo,
   cases,
   recentRuns,
@@ -158,9 +160,23 @@ export function OverviewDashboard({
                 <div className="mt-1.5 flex items-baseline gap-2">
                   <span
                     className="text-sm font-semibold"
-                    style={{ color: health ? "var(--pass-fg)" : "var(--fail-fg)" }}
+                    style={{
+                      color: health
+                        ? "var(--pass-fg)"
+                        : connectionState === "connecting" || connectionState === "waking" || connectionState === "reconnecting"
+                          ? "var(--warn-fg)"
+                          : "var(--fail-fg)",
+                    }}
                   >
-                    {health ? "Connected" : "Unavailable"}
+                    {health
+                      ? "Connected"
+                      : connectionState === "waking"
+                        ? "Waking server…"
+                        : connectionState === "connecting"
+                          ? "Connecting…"
+                          : connectionState === "reconnecting"
+                            ? "Reconnecting…"
+                            : "Unavailable"}
                   </span>
                   {health && (
                     <span className="mono-num text-xs" style={{ color: "var(--text-secondary)" }}>
@@ -198,7 +214,9 @@ export function OverviewDashboard({
                     ? `${systemInfo.torch_version ? `PyTorch ${systemInfo.torch_version}` : "Control Plane"} · ${systemInfo.cpu_physical_cores}P / ${systemInfo.cpu_logical_cores}T`
                     : health
                       ? "Querying hardware"
-                      : "Not reported (backend unavailable)"}
+                      : connectionState === "connecting" || connectionState === "waking" || connectionState === "reconnecting"
+                        ? "Waiting for backend to wake"
+                        : "Not reported (backend unavailable)"}
                 </div>
               </div>
 
@@ -271,7 +289,11 @@ export function OverviewDashboard({
               color: "var(--text-muted)",
             }}
           >
-            {health ? "Loading canonical benchmark specifications..." : "Canonical presets unavailable while backend is offline."}
+            {health
+              ? "Loading canonical benchmark specifications..."
+              : connectionState === "waking" || connectionState === "connecting" || connectionState === "reconnecting"
+                ? "Connecting to backend to load canonical benchmark specifications (free-tier servers can take ~30–60s to wake)."
+                : "Canonical presets unavailable while backend is offline."}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">

@@ -4,12 +4,16 @@
   "grid_check_101_vs_21_points_in_y_K": 0.1605,
   "recorded_reference_101x101x201": {
     "relative_l2_percent": 0.166,
+    "max_t0_K": 0.0,
+    "max_all_t_K": 3.12,
     "max_K": 3.12,
     "max_from_10s_K": 1.68,
     "max_from_50s_K": 0.08
   },
   "network": {
     "relative_l2_percent": 0.29,
+    "max_t0_K": 0.86,
+    "max_all_t_K": 0.86,
     "max_K": 0.71,
     "max_from_10s_K": 0.6,
     "max_from_50s_K": 0.45

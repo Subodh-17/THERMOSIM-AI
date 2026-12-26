@@ -1183,8 +1183,8 @@ def build_compare_limitations(
     if ref_quality_kind.startswith("validated_benchmark") and primary_is_prediction:
         # Only Case-2B has these kinds. Figures: experiments/pinn/case2b_reference_error.json (checked by tests/test_recorded_numbers.py).
         limitations.append(
-            "Case-2B has no exact solution, and the reference is itself off by up to 3.1 K at the first time step and 1.7 K at 10 s near the heated wall (0.08 K from 50 s on). "
-            "The largest error shown is therefore mostly the reference's: against a finer solution the network's largest error is 0.7 K."
+            "Case-2B has no exact solution, and the reference is itself off by up to 3.1 K at the first time step and 1.7 K at 10 s near the heated wall (0.08 K on the checked y lines from 50 s on). "
+            "The largest error shown is therefore mostly the reference's: against a finer solution the network's largest error is 0.7 K for t >= 5 s (0.86 K at t = 0 on the checked y lines; 0.91 K across all 101x101 points at t = 0)."
         )
     if ref_quality_kind == "coarse_on_grid_cn":
         limitations.append(

@@ -32,7 +32,9 @@ def errors(field: np.ndarray, truth: np.ndarray) -> dict[str, float]:
     e = np.abs(field - truth)
     return {
         "relative_l2_percent": round(float(np.linalg.norm(field - truth) / np.linalg.norm(truth - 300.0) * 100), 3),
-        "max_K": round(float(e[1:].max()), 2),  # t = 0 is the initial condition
+        "max_t0_K": round(float(e[0].max()), 2),  # initial condition error against exact IC
+        "max_all_t_K": round(float(e.max()), 2),  # maximum across all times including t = 0
+        "max_K": round(float(e[1:].max()), 2),  # t >= 5 s (excludes t = 0 initial condition)
         "max_from_10s_K": round(float(e[2:].max()), 2),
         "max_from_50s_K": round(float(e[10:].max()), 2),
     }

@@ -77,7 +77,10 @@ def test_case_2b_reference_error_is_measured_and_quoted() -> None:
     now = mod.errors(mod.solve(101, 201), mod.solve(401, 1601))
     ref, net = rec["recorded_reference_101x101x201"], rec["network"]
     assert now == pytest.approx(ref, abs=0.011)
-    assert net["max_K"] < ref["max_K"] / 4 and rec["fine_grid_own_uncertainty_K"] < net["max_K"] / 3
+    assert ref["max_t0_K"] == pytest.approx(0.0, abs=1e-9)
+    assert ref["max_all_t_K"] == pytest.approx(ref["max_K"], abs=1e-9)
+    assert net["max_t0_K"] > net["max_K"] and net["max_all_t_K"] == pytest.approx(net["max_t0_K"], abs=1e-9)
+    assert net["max_all_t_K"] < ref["max_K"] / 3 and rec["fine_grid_own_uncertainty_K"] < net["max_K"] / 3
 
     common = dict(is_canonical=True, is_step_discontinuous=True, ref_cfg={}, nx=101, ny=101, nt=201, dt=5.0, du_rel_diff=0.0)
     note = " ".join(build_compare_limitations(ref_quality_kind="validated_benchmark_exact", primary_is_prediction=True, **common))
@@ -85,5 +88,7 @@ def test_case_2b_reference_error_is_measured_and_quoted() -> None:
         for value in (f"{ref['max_K']:.1f} K", f"{ref['max_from_10s_K']:.1f} K", f"{ref['max_from_50s_K']:.2f} K"):
             assert value in text, value
     assert f"{net['max_K']:.2f} K" in README and f"{net['max_K']:.1f} K" in note
+    assert f"{net['max_t0_K']:.2f} K" in README and f"{net['max_t0_K']:.2f} K" in note
+    assert "0.91 K" in README and "0.91 K" in note
     for kind, prediction in (("validated_benchmark_exact", False), ("analytical_exact", True)):
         assert "finer solution" not in " ".join(build_compare_limitations(ref_quality_kind=kind, primary_is_prediction=prediction, **common))

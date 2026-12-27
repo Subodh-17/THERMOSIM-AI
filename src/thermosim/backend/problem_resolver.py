@@ -81,7 +81,12 @@ def has_t0_boundary_ic_mismatch(
     ic_fn: Any,
     bcs: dict[str, BoundaryCondition],
 ) -> bool:
-    """Return True iff a fixed-temperature face, or the surroundings of a convective one, disagrees with the initial condition at t = 0."""
+    """Return True iff a fixed-temperature face, or the surroundings of a convective one, disagrees with the initial condition at t = 0.
+
+    A constant heat flux switched on at t = 0 counts too: it starts with the same square-root-of-time transient.
+    """
+    if any(bc.kind == "neumann" and bc.value for bc in bcs.values()):
+        return True
     n_samples = 17
     if dim == 1:
         probes: tuple[tuple[str, np.ndarray], ...] = (

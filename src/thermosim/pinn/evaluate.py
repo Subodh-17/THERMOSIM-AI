@@ -485,7 +485,7 @@ def plot_pinn_diagnostics(
         vmin = float(min(eval_res.T_ref.min(), eval_res.T_pinn.min()))
         vmax = float(max(eval_res.T_ref.max(), eval_res.T_pinn.max()))
         ext = [eval_res.x[0], eval_res.x[-1], eval_res.t[0], eval_res.t[-1]]
-        im0 = axes[0].imshow(eval_res.T_ref, origin="lower", aspect="auto", extent=ext, vmin=vmin, vmax=vmax, cmap="inferno")
+        axes[0].imshow(eval_res.T_ref, origin="lower", aspect="auto", extent=ext, vmin=vmin, vmax=vmax, cmap="inferno")
         axes[0].set_title("Reference T(x, t)")
         im1 = axes[1].imshow(eval_res.T_pinn, origin="lower", aspect="auto", extent=ext, vmin=vmin, vmax=vmax, cmap="inferno")
         axes[1].set_title("PINN T(x, t)")

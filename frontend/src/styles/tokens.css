@@ -1,6 +1,6 @@
 /* THERMOSIM AI design tokens v2 (TASK 011): graphite instrument surfaces, one steel-blue accent,
-   semantic status colours, and thermal (Inferno) colour reserved for data. Contrast is checked in
-   reports/TASK_011_ACCESSIBILITY_AND_RESPONSIVE_QA.md (all text tokens >= 4.5:1 on their surfaces). */
+   semantic status colours, and thermal (Inferno) colour reserved for data. All text
+   tokens have a contrast of at least 4.5:1 on their surfaces. */
 
 :root,
 :root[data-theme="dark"] {

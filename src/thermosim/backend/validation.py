@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from typing import Any
+from typing import Any, Literal
 
 from thermosim.physics import energy_refinement_levels
 
@@ -846,7 +846,6 @@ def build_validation_assessment(
         or reference_quality_kind
         or ("coarse_on_grid_cn" if live_compare_is_coarse else "analytical_exact")
     )
-    is_auth_ref = eff_ref_kind in AUTHORITATIVE_REFERENCE_KINDS
     hist_l2 = _finite_float(canonical_metrics.get("relative_l2_delta_t")) if has_valid_hist_dict else None
 
     if _is_non_finite_provided(live_compare_rel_l2):

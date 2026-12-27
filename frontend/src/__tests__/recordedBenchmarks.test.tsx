@@ -120,15 +120,15 @@ describe("RecordedBenchmarks rendered evidence (IR-LOW-06)", () => {
     const { cases, environment: env } = RECORDED_BENCHMARKS.solver_comparison;
     const panel = screen.getByRole("region", { name: "Which solver should I use?" });
     const trs = within(panel).getAllByRole("row").slice(1);
-    expect(trs).toHaveLength(cases.length * 3);
+    expect(trs).toHaveLength(cases.length * 4);
     cases.forEach((c, i) =>
-      (["direct_cpu", "pinn_gpu", "pinn_cpu"] as const).forEach((method, j) => {
+      (["direct_cpu", "direct_cpu_same_error", "pinn_gpu", "pinn_cpu"] as const).forEach((method, j) => {
         const m = c.methods[method];
-        const cells = within(trs[i * 3 + j]).getAllByRole("cell").map((x) => norm(x.textContent));
+        const cells = within(trs[i * 4 + j]).getAllByRole("cell").map((x) => norm(x.textContent));
         expect(cells[2]).toContain(fmtS(m.median_s));
         expect(cells[3]).toBe(`${(m.relative_l2_delta_t * 100).toFixed(4)}%`);
         expect(cells[5]).toBe(method === "pinn_gpu" ? env.gpu_name : env.cpu_name);
-        expect(cells[6]).toBe(method === "direct_cpu" ? "none" : `${c.training_s.toFixed(0)} s`);
+        expect(cells[6]).toBe(method.startsWith("direct") ? "none" : `${c.training_s.toFixed(0)} s`);
       }),
     );
   });
@@ -138,15 +138,16 @@ describe("RecordedBenchmarks rendered evidence (IR-LOW-06)", () => {
     const text = norm(screen.getByRole("region", { name: "Which solver should I use?" }).textContent);
     const { cases } = RECORDED_BENCHMARKS.solver_comparison;
     expect(text).toContain("Use the direct solver");
-    expect(text).toContain("lower error in four of the five cases");
+    expect(text).toContain("lower error in all five cases");
     expect(cases).toHaveLength(5);
     expect(text).toContain("a trained network on the GPU was quicker");
     expect(text).toContain("on the CPU it was slower than the direct solver in the 2D cases");
-    expect(text).toContain("The exception is Case-1A");
-    for (const { case_id, grid, methods: m } of cases) {
-      const directWins = case_id !== "Case-1A";
-      expect(m.direct_cpu.relative_l2_delta_t < m.pinn_gpu.relative_l2_delta_t).toBe(directWins);
-      expect(m.direct_cpu.l_inf < m.pinn_gpu.l_inf).toBe(directWins);
+    expect(text).toContain("the direct solver was quicker than the GPU network in both 2D cases and slower in the three 1D cases");
+    for (const { grid, methods: m } of cases) {
+      expect(m.direct_cpu.relative_l2_delta_t < m.pinn_gpu.relative_l2_delta_t).toBe(true);
+      expect(m.direct_cpu.l_inf < m.pinn_gpu.l_inf).toBe(true);
+      expect(m.direct_cpu_same_error.relative_l2_delta_t).toBeLessThanOrEqual(m.pinn_gpu.relative_l2_delta_t);
+      expect(m.direct_cpu_same_error.median_s < m.pinn_gpu.median_s).toBe(grid.ny !== null);
       expect(m.pinn_gpu.median_s).toBeLessThan(m.direct_cpu.median_s);
       if (grid.ny !== null) expect(m.pinn_cpu.median_s).toBeGreaterThan(m.direct_cpu.median_s);
     }

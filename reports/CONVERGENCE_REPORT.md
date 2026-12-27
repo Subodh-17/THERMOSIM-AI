@@ -11,11 +11,13 @@
 | Case | Reference | Grid (`Nx` / `Nx×Ny`, `Nt`) | MAE $[\text{K}]$ | RMSE $[\text{K}]$ | Relative $L_2$ ($\Delta T$) | $L_\infty$ $[\text{K}]$ | Gate |
 |---|---|---|---|---|---|---|---|
 | `Case-0` | DeepXDE 1D exact | `201`, `201` | `1.721e-06` | `2.093e-06` | **`8.278e-06`** (`0.00083%`) | `4.381e-06` | PASS (`< 0.1%`) |
-| `Case-1A` | 1D Steel Robin ($\text{Bi}=2.0$, Rannacher CN) | `201`, `201` | `1.667e-03` | `1.158e-02` | **`1.419e-04`** (`0.0142%`) | `5.654e-01` | PASS (`< 0.1%`) |
+| `Case-1A` | 1D Steel Robin ($\text{Bi}=2.0$, fine start) | `201`, `201` | `2.144e-04` | `5.638e-04` | **`6.910e-06`** (`0.00069%`) | `2.015e-02` | PASS (`< 0.1%`) |
 | `Case-1B` | 1D Adiabatic cosine exact | `201`, `201` | `1.572e-04` | `1.871e-04` | **`3.410e-06`** (`0.00034%`) | `3.324e-04` | PASS (`< 0.1%`) |
 | `Case-2A` | 2D Steel rectangular Dirichlet exact | `101×101`, `201` | `8.069e-04` | `1.044e-03` | **`4.599e-05`** (`0.00460%`) | `2.594e-03` | PASS (`< 0.1%`) |
-| `Case-1C` | 1D Copper step-Dirichlet ($t \ge 0.5\,\text{s}$, Rannacher) | `201`, `1201` | `7.342e-04` | `3.020e-02` | **`6.373e-04`** (`0.0637%`) | `6.421e+00` | PASS (`< 0.2%`) |
-| `Case-2B` | 2D Mixed-BC Gaussian (`101×101×201` vs `201×201×401` fine) | `101×101`, `201` | `3.341e-03` | `2.640e-02` | **`1.032e-03`** (`0.103%`) | `1.494e+00` | PASS (`< 0.15%`) |
+| `Case-1C` | 1D Copper step-Dirichlet ($t \ge 0.5\,\text{s}$, fine start) | `201`, `1201` | `2.141e-04` | `1.315e-03` | **`2.775e-05`** (`0.0028%`) | `1.925e-01` | PASS (`< 0.2%`) |
+| `Case-2B` | 2D Mixed-BC Gaussian (`101×101×201` vs `201×201×401` fine) | `101×101`, `201` | `1.167e-03` | `2.848e-03` | **`1.113e-04`** (`0.011%`) | `1.209e-01` | PASS (`< 0.15%`) |
+
+*Rows `Case-1A`, `Case-1C` and `Case-2B` were re-measured on 2026-12-28 with the finer start (ADR-039). Before it their largest errors were 0.565, 6.42 and 1.49 K. The other rows have no sudden start and did not change.*
 
 *Robin BC Sensitivity Check (`MR-13`):* Disabling the Robin BC on `Case-1A` ($h=0$) produced a `> 25%` $e_{L_2,\Delta T}$ deviation, confirming `Case-1A` strongly detects Robin BC sign/magnitude errors.
 

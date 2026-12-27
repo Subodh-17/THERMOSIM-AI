@@ -58,7 +58,7 @@ def test_solver_comparison_equals_its_recorded_run() -> None:
     assert [c["case_id"] for c in exported["cases"]] == [c["case_id"] for c in run["cases"]]
     for shown, case in zip(exported["cases"], run["cases"]):
         assert shown["grid"] == case["grid"] and shown["training_s"] == case["training"]["elapsed_s"]
-        assert set(shown["methods"]) == set(case["methods"]) == {"direct_cpu", "pinn_cpu", "pinn_gpu"}
+        assert set(shown["methods"]) == set(case["methods"]) == {"direct_cpu", "direct_cpu_same_error", "pinn_cpu", "pinn_gpu"}
         for name, m in shown["methods"].items():
             assert m == {k: case["methods"][name][k] for k in ("median_s", "min_s", "max_s", "relative_l2_delta_t", "l_inf")}
 

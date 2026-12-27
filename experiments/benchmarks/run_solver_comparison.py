@@ -21,6 +21,8 @@ import numpy as np
 import scipy
 import torch
 
+from scipy.interpolate import CubicSpline
+
 from thermosim.parallel.benchmark import _host_env_summary
 from thermosim.parallel.results import summarize_timings
 from thermosim.physics import get_canonical_case
@@ -36,6 +38,7 @@ CHECKPOINTS = ROOT / "experiments" / "pinn" / "outputs"
 OUT = ROOT / "experiments" / "benchmarks" / "outputs" / "solver_comparison.json"
 CASES = ("Case-0", "Case-1A", "Case-1B", "Case-2A", "Case-2B")
 ROUNDS = 9
+COARSER = ((10, 10), (10, 5), (5, 5), (5, 4), (5, 2), (4, 4), (4, 2), (2, 2), (4, 1), (2, 1), (1, 1))  # grid spacing in space and time, coarsest first
 
 
 def _cpu_name() -> str:
@@ -54,6 +57,16 @@ def _reference(problem, x, y, t) -> tuple[np.ndarray, str]:
     return fine.T[::2, ::2, ::2], "direct solver on a grid twice as fine in space and time"
 
 
+def _solve_coarse(problem, x, y, t, f_space: int, f_time: int) -> np.ndarray:
+    """Direct solve on every f-th grid point, then cubic interpolation to the full grid."""
+    nx, ny, nt = (len(x) - 1) // f_space + 1, None if y is None else (len(y) - 1) // f_space + 1, (len(t) - 1) // f_time + 1
+    field = solve_reference(problem, nx=nx, ny=ny, nt=nt).T
+    for axis, (points, f) in enumerate([(t, f_time), (x, f_space)] + ([] if y is None else [(y, f_space)])):
+        if f > 1:
+            field = CubicSpline(points[::f], field, axis=axis)(points)
+    return field
+
+
 def run_case(case_id: str) -> dict:
     problem = get_canonical_case(case_id)
     nx, ny, nt = (201, None, 201) if problem.dimension == 1 else (101, 101, 201)
@@ -66,6 +79,16 @@ def run_case(case_id: str) -> dict:
         model, _, _ = load_pinn_checkpoint(CHECKPOINTS / case_id, problem=problem, device=device, dtype=torch.float32)
         methods[name] = lambda m=model, d=torch.device(device): predict_T_grid(m, problem, x, y, t, d, torch.float32)
 
+    # The fair speed question: how fast is the direct solver when it only has to be as accurate as the network?
+    reference, reference_source = _reference(problem, x, y, t)
+    t_base = problem.compute_scaling().T_base
+    allowed = compute_error_metrics(methods["pinn_gpu"](), reference, t_base=t_base).relative_l2_delta_t
+    f_space, f_time = next(
+        f for f in COARSER
+        if f == (1, 1) or compute_error_metrics(_solve_coarse(problem, x, y, t, *f), reference, t_base=t_base).relative_l2_delta_t <= allowed
+    )
+    methods["direct_cpu_same_error"] = lambda: _solve_coarse(problem, x, y, t, f_space, f_time)
+
     seconds: dict[str, list[float]] = {name: [] for name in methods}
     fields: dict[str, np.ndarray] = {}
     names = list(methods)
@@ -75,8 +98,6 @@ def run_case(case_id: str) -> dict:
             fields[name] = methods[name]()
             seconds[name].append(time.perf_counter() - start)
 
-    reference, reference_source = _reference(problem, x, y, t)
-    t_base = problem.compute_scaling().T_base
     results = {}
     for name, field in fields.items():
         error = compute_error_metrics(field, reference, t_base=t_base)
@@ -95,6 +116,7 @@ def run_case(case_id: str) -> dict:
         "case_id": case_id,
         "grid": {"nx": nx, "ny": ny, "nt": nt},
         "n_points": int(reference.size),
+        "same_error_grid": {"every_nth_point": f_space, "every_nth_time": f_time},
         "error_against": reference_source,
         "checkpoint_sha256": hashlib.sha256((CHECKPOINTS / case_id / "model.pt").read_bytes()).hexdigest(),
         "training": {"elapsed_s": metrics["total_elapsed_s"], "device": metrics["device"], "note": "from metrics.json, an earlier run"},

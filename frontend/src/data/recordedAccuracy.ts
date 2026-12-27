@@ -28,9 +28,9 @@ export const RECORDED_ACCURACY: Record<
     "units": "K"
   },
   "Case-2B": {
-    "relative_l2_delta_t": 0.0030523866815834262,
-    "l_inf": 2.0013429574357247,
-    "l_inf_time": 10.0,
+    "relative_l2_delta_t": 0.0027345073416236722,
+    "l_inf": 0.9068083028055867,
+    "l_inf_time": 0.0,
     "units": "K"
   }
 };

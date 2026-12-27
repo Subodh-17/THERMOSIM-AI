@@ -1,14 +1,14 @@
 {
   "fine_grid": "401 x 21 points, 1601 times",
-  "fine_grid_own_uncertainty_K": 0.22,
-  "grid_check_101_vs_21_points_in_y_K": 0.1605,
+  "fine_grid_own_uncertainty_K": 0.04,
+  "grid_check_101_vs_21_points_in_y_K": 0.161,
   "recorded_reference_101x101x201": {
-    "relative_l2_percent": 0.166,
+    "relative_l2_percent": 0.014,
     "max_t0_K": 0.0,
-    "max_all_t_K": 3.12,
-    "max_K": 3.12,
-    "max_from_10s_K": 1.68,
-    "max_from_50s_K": 0.08
+    "max_all_t_K": 0.16,
+    "max_K": 0.16,
+    "max_from_10s_K": 0.08,
+    "max_from_50s_K": 0.01
   },
   "network": {
     "relative_l2_percent": 0.29,

@@ -317,6 +317,7 @@ def test_nm2_numerical_201_vs_401_refinement_and_regression(tmp_path: Path) -> N
     good_2b = json.loads((root_out / "Case-2B" / "metrics.json").read_text(encoding="utf-8"))
     m_rel10 = dict(
         good_2b,
+        delta_u_vs_ref_max_rel=0.031,  # above the 2% limit, so the stored-energy caveat must appear
         energy_convergence={"nt_levels": [201, 401], "max_imbalance": [0.012, 0.013], "converged": True, "gated_value": 0.013},
     )
     a_r10, ok_r10 = build_validation_assessment(
@@ -324,6 +325,7 @@ def test_nm2_numerical_201_vs_401_refinement_and_regression(tmp_path: Path) -> N
         nx=101, ny=101, nt=101, temp_unit="K", canonical_metrics=m_rel10, live_ic_l_inf=0.907, live_eps_e=0.013,
     )
     assert ok_r10 is True and a_r10.energy_conservation_compliance.status == "pass_with_limitations"
+    assert any("stored-energy discrepancy" in lim for lim in a_r10.disclosed_limitations)
 
     # 5. End-to-end API catalog & run verification on scratch Case-0 with 9x disagreement -> fail / False
     out_dir = _copy_outputs(tmp_path, ("Case-0",))

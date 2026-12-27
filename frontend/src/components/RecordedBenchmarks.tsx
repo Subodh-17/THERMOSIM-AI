@@ -24,6 +24,7 @@ const fmtRecorded = (v: number | null, unit: string): string => (v === null ? "n
 
 const SOLVER_LABELS = {
   direct_cpu: "Direct solver (Crank–Nicolson)",
+  direct_cpu_same_error: "Direct solver, coarser grid",
   pinn_gpu: "Trained network on GPU",
   pinn_cpu: "Trained network on CPU",
 } as const;
@@ -37,14 +38,14 @@ function SolverChoice() {
         Which solver should I use?
       </h3>
       <p className="mt-1 max-w-4xl text-xs leading-relaxed" style={{ color: "var(--text-primary)" }}>
-        <strong>Use the direct solver.</strong> It needs no training and had the lower error in four of the five cases below. The
-        exception is Case-1A, whose network starts from the exact formula for the first moments of cooling. Each network answers one fixed problem: a new material, size or boundary value means training again, which took{" "}
+        <strong>Use the direct solver.</strong> It needs no training and had the lower error in all five cases below. Each network answers one fixed problem: a new material, size or boundary value means training again, which took{" "}
         {Math.min(...training).toFixed(0)} to {Math.max(...training).toFixed(0)} s for these five.
       </p>
       <p className="mt-1 max-w-4xl text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
         After that training, a trained network on the GPU was quicker at filling the same grid; on the CPU it was slower than the
-        direct solver in the 2D cases. The GPU speed helps only if you read the same solved problem many times and accept that
-        network&apos;s error.
+        direct solver in the 2D cases. That comparison favours the network, because the direct solver is far more accurate on this
+        grid. On a coarser grid, with an average error no larger than the network&apos;s, the direct solver was quicker than the GPU network in both
+        2D cases and slower in the three 1D cases.
       </p>
       <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Solver comparison table (scrolls horizontally)">
         <table className="mt-2 w-full min-w-[900px] text-left text-xs">
@@ -61,7 +62,7 @@ function SolverChoice() {
           </thead>
           <tbody className="mono-num">
             {cases.flatMap((c) =>
-              (["direct_cpu", "pinn_gpu", "pinn_cpu"] as const).map((method, i) => {
+              (["direct_cpu", "direct_cpu_same_error", "pinn_gpu", "pinn_cpu"] as const).map((method, i) => {
                 const m = c.methods[method];
                 const { nx, ny, nt } = c.grid;
                 return (
@@ -96,7 +97,7 @@ function SolverChoice() {
                       {RECORDED_ACCURACY[c.case_id]?.units === "K" ? " K" : ""}
                     </td>
                     <td className="py-1.5 pr-3">{method === "pinn_gpu" ? env.gpu_name : env.cpu_name}</td>
-                    <td className="py-1.5 text-right">{method === "direct_cpu" ? "none" : `${c.training_s.toFixed(0)} s`}</td>
+                    <td className="py-1.5 text-right">{method.startsWith("direct") ? "none" : `${c.training_s.toFixed(0)} s`}</td>
                   </tr>
                 );
               }),
@@ -110,7 +111,7 @@ function SolverChoice() {
         {env.on_ac_power ? ", on AC power" : ""}. Time runs from the loaded problem or network to the full temperature field in
         memory; it excludes loading and training. Training times are from the earlier run that made each network. Errors are
         against the closed-form solution; Case-2B has none, so both methods are compared with the direct solver on a grid twice
-        as fine. This grid has more time steps than the one behind the case cards, so average errors can differ from theirs.
+        as fine. The coarser direct solve is the coarsest tried whose average error is no larger than the network&apos;s, filled in to the full grid. This grid has more time steps than the one behind the case cards, so average errors can differ from theirs.
       </p>
     </section>
   );
@@ -228,7 +229,7 @@ export function RecordedBenchmarks() {
         <SolverChoice />
         <ParallelTable
           title="Inference: parallel prediction of a trained PINN"
-          scope={`The same checkpoint evaluated on a large grid by different backends; Rel. L2 shows the backends agree. Case-1A was timed with its previous network; the current one has a lower error (its largest is ${formatLargestError("Case-1A")}).`}
+          scope={`The same checkpoint evaluated on a large grid by different backends; Rel. L2 shows the backends agree. Case-1A was timed with its previous network; the current one has a lower error (its largest is ${formatLargestError("Case-1A")}). Case-2B's Rel. L2 here was measured against the less exact reference used until 28 December 2026.`}
           rows={parallel.filter((r) => r.category === "prediction")}
         />
         <ParallelTable

@@ -50,7 +50,7 @@ def test_1_and_2_case2b_validated_vs_coarse_reference_comparison(client: TestCli
     assert np.prod(ra["temperature_field"]["shape"]) <= 250_000
     assert ra["metadata"]["is_canonical_resolution"] is True
 
-    # Validated resolution live comparison matches ~0.3052% without hardcoding
+    # Validated resolution live comparison matches ~0.273% without hardcoding
     cmp_val = client.post(
         f"/api/simulations/{sid_val}/compare",
         json={"reference_solver": "auto", "include_fields": True, "auto_downsample": True},
@@ -61,14 +61,14 @@ def test_1_and_2_case2b_validated_vs_coarse_reference_comparison(client: TestCli
     assert cv["reference_config"]["ref_solve_nt"] == 201
     assert cv["reference_config"]["ref_solve_dt"] == 5.0
     assert cv["reference_config"]["interpolated_to_request_grid"] is False
-    assert abs(cv["metrics"]["relative_l2_delta_t"] - 0.00305238668) < 1e-4
+    assert abs(cv["metrics"]["relative_l2_delta_t"] - 0.00273450734) < 1e-4
     assert cv["coarse_reference_comparison"] is None
     assert cv["canonical_validation_baseline"] is not None
     assert cv["fields_downsampled"] is True
-    assert cv["validation_assessment"]["energy_conservation_compliance"]["status"] == "pass_with_limitations"
-    assert any("stored-energy discrepancy" in lim for lim in cv["validation_assessment"]["disclosed_limitations"])
+    assert cv["validation_assessment"]["energy_conservation_compliance"]["status"] == "pass"
+    assert not any("stored-energy discrepancy" in lim for lim in cv["validation_assessment"]["disclosed_limitations"])
 
-    # B. Coarse 51x51x51 run shows ~0.30% validated vs ~0.61% coarse on-grid CN separately
+    # B. Coarse 51x51x51 run shows ~0.27% validated vs ~0.29% coarse on-grid CN separately
     r_51 = client.post(
         "/api/simulations/run",
         json={
@@ -91,8 +91,8 @@ def test_1_and_2_case2b_validated_vs_coarse_reference_comparison(client: TestCli
     assert cmp_51["metrics"]["relative_l2_delta_t"] < 0.0035
     coarse = cmp_51["coarse_reference_comparison"]
     assert coarse is not None
-    assert abs(coarse["metrics"]["relative_l2_delta_t"] - 0.00609) < 5e-4
-    assert coarse["discretization_gap_rel_l2"] > 0.002
+    assert abs(coarse["metrics"]["relative_l2_delta_t"] - 0.00294) < 5e-4
+    assert 0 < coarse["discretization_gap_rel_l2"] < 5e-4  # about 0.003 before the finer start (ADR-039)
 
 
 def test_3_and_4_interpolation_consistency_and_metric_definitions(client: TestClient) -> None:
@@ -186,13 +186,13 @@ def test_5_and_6_resource_limits_and_memory_estimation_rejections() -> None:
 
 
 def test_7_8_and_9_validation_statuses_limitations_nullable_and_negative_gates(client: TestClient) -> None:
-    """(7, 8, 9) Case-1A passes without an allowance; Case-2B discloses its Delta U caveat; 8 axes exposed; Case-1B null; negative gate failure."""
+    """(7, 8, 9) Case-1A passes without an allowance; Case-2B too, since its reference follows the sudden start (ADR-039); 8 axes exposed; Case-1B null; negative gate failure."""
     d1a = client.get("/api/simulations/cases/Case-1A").json()
     a1a = d1a["validation_assessment"]
     assert a1a["overall_status"] == "pass" and a1a["disclosed_limitations"] == []
     assert "Nt=801" in a1a["energy_conservation_compliance"]["summary"]
 
-    # Case-2B must carry pass_with_limitations and its Delta U caveat, before a run and after /compare
+    # Case-2B's old 3.1% stored-energy caveat was its reference's error (ADR-039); test_package2t checks that the caveat still appears above 2%
     a2b = client.get("/api/simulations/cases/Case-2B").json()["validation_assessment"]
     r2b = client.post(
         "/api/simulations/run",
@@ -200,9 +200,9 @@ def test_7_8_and_9_validation_statuses_limitations_nullable_and_negative_gates(c
     )
     c2b = client.post(f"/api/simulations/{r2b.json()['simulation_id']}/compare", json={"reference_solver": "auto", "include_fields": False}).json()
     for assessment in (a2b, c2b["validation_assessment"]):
-        assert assessment["overall_status"] == "pass_with_limitations"
-        assert assessment["energy_conservation_compliance"]["status"] == "pass_with_limitations"
-        assert any("stored-energy discrepancy" in lim for lim in assessment["disclosed_limitations"])
+        assert assessment["overall_status"] == "pass_with_limitations"  # its boundary-condition caveat remains
+        assert assessment["energy_conservation_compliance"]["status"] == "pass"
+        assert not any("stored-energy discrepancy" in lim for lim in assessment["disclosed_limitations"])
 
     # Verify all 8 statuses on a completed Case-1A run, measured live at time zero against the common 2 K limit
     r1a = client.post(

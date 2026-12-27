@@ -437,11 +437,11 @@
     "total_elapsed_s": 252.2328,
     "peak_cuda_memory_mb": 1109.212,
     "reference_source": "2D Sparse Crank-Nicolson (splu)",
-    "mae": 0.050188342880028325,
-    "rmse": 0.07811448989705617,
-    "relative_l2_abs": 0.00024225390325236385,
-    "relative_l2_delta_t": 0.0030523866815834262,
-    "l_inf": 2.0013429574357247,
+    "mae": 0.04880845122780373,
+    "rmse": 0.06998139632921753,
+    "relative_l2_abs": 0.00021703024125416186,
+    "relative_l2_delta_t": 0.0027345073416236722,
+    "l_inf": 0.9068083028055867,
     "max_energy_imbalance": 0.0039835887272916355,
     "final_energy_imbalance": 0.002444616608547808,
     "energy_convergence": {
@@ -463,7 +463,7 @@
       "window_note": "Post-step window t >= 20.00s (odd Nt=393)"
     },
     "energy_imbalance_fixed_scale_max": 0.01159577755286856,
-    "delta_u_vs_ref_max_rel": 0.031068196865816793,
+    "delta_u_vs_ref_max_rel": 0.0026481354832593043,
     "full_interval_max_energy_imbalance": 0.4482362252398259,
     "full_interval_note": "Informational only: max over the switched denominator is not convergent under refinement for step data (audit F-03, ADR-020).",
     "full_interval_final_energy_imbalance": 0.08389808560364215,
@@ -498,10 +498,10 @@
     },
     "temporal_rmse_start_mid_end": [
       0.292136719318082,
-      0.059028016521882797,
-      0.053129571141142654
+      0.05905086251206362,
+      0.053146869695247394
     ],
-    "spatial_rmse_max": 0.2484535892757251,
+    "spatial_rmse_max": 0.18214500553114485,
     "fields_npz": "fields.npz"
   }
 }

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 import numpy as np
 from scipy.linalg import solve_banded
@@ -132,6 +132,52 @@ def _apply_1d_operator(
     return out
 
 
+# A sudden start is solved in fine steps: each of the first intervals is split, so its fast early change is followed.
+_START_INTERVALS = 4
+_START_SUBSTEPS = 8
+
+
+def _march(
+    T: np.ndarray,
+    t: np.ndarray,
+    sudden_start: bool,
+    prepare: Callable[[float], tuple[Callable[[np.ndarray], np.ndarray], Callable[[np.ndarray], np.ndarray]]],
+    forcing: Callable[[float], np.ndarray],
+    set_dirichlet: Callable[[np.ndarray, float], None],
+    check_abort: Callable[[], None] | None,
+) -> Iterator[np.ndarray]:
+    """Yield the field at t[1:]. prepare(h) returns the implicit solve and the explicit half of a step of size h.
+
+    After a sudden start the first two fine steps are each two backward Euler half-steps (Rannacher), which use the
+    same matrix as a Crank-Nicolson step twice as long.
+    """
+    dt = float(t[1] - t[0])
+    n_fine = min(_START_INTERVALS, len(t) - 1) if sudden_start else 0
+    g_prev = forcing(0.0)
+    for n in range(len(t) - 1):
+        if n in (0, n_fine):
+            substeps = _START_SUBSTEPS if n < n_fine else 1
+            h = dt / substeps
+            solve, explicit = prepare(h)
+        for sub in range(substeps):
+            if check_abort is not None:
+                check_abort()
+            t_next = float(t[n + 1]) if sub == substeps - 1 else float(t[n]) + (sub + 1) * h
+            if n_fine and n == 0 and sub < 2:
+                for t_half in (t_next - 0.5 * h, t_next):
+                    g_prev = forcing(t_half)
+                    rhs = T + 0.5 * h * g_prev
+                    set_dirichlet(rhs, t_half)
+                    T = solve(rhs)
+            else:
+                g_next = forcing(t_next)
+                rhs = explicit(T) + 0.5 * h * (g_prev + g_next)
+                set_dirichlet(rhs, t_next)
+                T = solve(rhs)
+                g_prev = g_next
+        yield T
+
+
 def solve_1d_crank_nicolson(
     problem: ProblemSpec,
     nx: int = 201,
@@ -155,12 +201,13 @@ def solve_1d_crank_nicolson(
     right_dir = bc_right.kind == "dirichlet"
 
     lower, main, upper = _assemble_1d_operator(nx, dx, problem.material.k, bc_left, bc_right)
-    ab_cn = _build_1d_banded(lower, main, upper, 0.5 * alpha * dt, left_dir, right_dir)
-    ab_be_half = (
-        _build_1d_banded(lower, main, upper, alpha * (0.5 * dt), left_dir, right_dir)
-        if problem.is_step_discontinuous
-        else None
-    )
+
+    def prepare(h: float):
+        ab = _build_1d_banded(lower, main, upper, 0.5 * alpha * h, left_dir, right_dir)
+        return (
+            lambda rhs: solve_banded((1, 1), ab, rhs),
+            lambda T: T + 0.5 * alpha * h * _apply_1d_operator(lower, main, upper, T),
+        )
 
     T_hist = np.empty((nt, nx), dtype=np.float64)
     T_curr = problem.eval_ic(x).astype(np.float64, copy=True)
@@ -172,36 +219,12 @@ def solve_1d_crank_nicolson(
         if right_dir:
             rhs_vec[-1] = float(bc_right.eval_value(np.array([[problem.Lx]]), t_next)[0])
 
-    g_prev = _eval_1d_forcing(x, 0.0, dx, problem)
-    start_step = 0
-    if problem.is_step_discontinuous and nt >= 3:
-        # 4 Backward Euler half-steps over [0, 2*dt]
-        assert ab_be_half is not None
-        h_dt = 0.5 * dt
-        for step_idx in range(2):
-            t_base = t[step_idx]
-            for sub in (1, 2):
-                t_sub = t_base + sub * h_dt
-                g_sub = _eval_1d_forcing(x, t_sub, dx, problem)
-                rhs = T_curr + h_dt * g_sub
-                apply_dirichlet_rhs(rhs, t_sub)
-                T_curr = solve_banded((1, 1), ab_be_half, rhs)
-            T_hist[step_idx + 1] = T_curr
-        g_prev = _eval_1d_forcing(x, float(t[2]), dx, problem)
-        start_step = 2
-
-    for n in range(start_step, nt - 1):
-        t_next = float(t[n + 1])
-        if check_abort is not None:
-            check_abort()
-        g_next = _eval_1d_forcing(x, t_next, dx, problem)
-        rhs = T_curr + 0.5 * alpha * dt * _apply_1d_operator(lower, main, upper, T_curr) + 0.5 * dt * (
-            g_prev + g_next
-        )
-        apply_dirichlet_rhs(rhs, t_next)
-        T_curr = solve_banded((1, 1), ab_cn, rhs)
-        T_hist[n + 1] = T_curr
-        g_prev = g_next
+    steps = _march(
+        T_curr, t, problem.is_step_discontinuous, prepare,
+        lambda t_val: _eval_1d_forcing(x, t_val, dx, problem), apply_dirichlet_rhs, check_abort,
+    )
+    for n, field in enumerate(steps, 1):
+        T_hist[n] = field
 
     return ReferenceSolution(
         x=x,
@@ -214,7 +237,7 @@ def solve_1d_crank_nicolson(
             "nt": nt,
             "dx": dx,
             "dt": dt,
-            "rannacher_startup": bool(problem.is_step_discontinuous and nt >= 3),
+            "rannacher_startup": bool(problem.is_step_discontinuous),
         },
     )
 
@@ -414,18 +437,12 @@ def solve_2d_crank_nicolson(
     I_mat = eye(nx * ny, format="csc", dtype=np.float64)
 
     # Note: Dirichlet rows already have zero rows in L_mat, so (I - c * L_mat) has exact 1.0 on Dirichlet diagonal!
-    A_cn = (I_mat - 0.5 * alpha * dt * L_mat).tocsc()
-    if check_abort is not None:
-        check_abort()
-    lu_cn = splu(A_cn)
-    B_cn = (I_mat + 0.5 * alpha * dt * L_mat).tocsc()
-
-    if problem.is_step_discontinuous and nt >= 3:
+    def prepare(h: float):
         if check_abort is not None:
             check_abort()
-        lu_be_half = splu((I_mat - alpha * (0.5 * dt) * L_mat).tocsc())
-    else:
-        lu_be_half = None
+        lu = splu((I_mat - 0.5 * alpha * h * L_mat).tocsc())
+        B = (I_mat + 0.5 * alpha * h * L_mat).tocsc()
+        return lu.solve, lambda T: B @ T
 
     T_hist = np.empty((nt, nx, ny), dtype=np.float64)
     T_curr = problem.eval_ic(X, Y).reshape(-1).astype(np.float64, copy=True)
@@ -435,34 +452,12 @@ def solve_2d_crank_nicolson(
         for idx, vals in _eval_2d_dirichlet_values(x, y, t_next, problem):
             rhs_vec[idx] = vals
 
-    g_prev = _eval_2d_forcing(X, Y, x, y, 0.0, dx, dy, problem, dir_mask)
-    start_step = 0
-    if lu_be_half is not None:
-        h_dt = 0.5 * dt
-        for step_idx in range(2):
-            t_base = float(t[step_idx])
-            for sub in (1, 2):
-                if check_abort is not None:
-                    check_abort()
-                t_sub = t_base + sub * h_dt
-                g_sub = _eval_2d_forcing(X, Y, x, y, t_sub, dx, dy, problem, dir_mask)
-                rhs = T_curr + h_dt * g_sub
-                apply_dirichlet_rhs(rhs, t_sub)
-                T_curr = lu_be_half.solve(rhs)
-            T_hist[step_idx + 1] = T_curr.reshape(nx, ny)
-        g_prev = _eval_2d_forcing(X, Y, x, y, float(t[2]), dx, dy, problem, dir_mask)
-        start_step = 2
-
-    for n in range(start_step, nt - 1):
-        t_next = float(t[n + 1])
-        if check_abort is not None:
-            check_abort()
-        g_next = _eval_2d_forcing(X, Y, x, y, t_next, dx, dy, problem, dir_mask)
-        rhs = B_cn @ T_curr + 0.5 * dt * (g_prev + g_next)
-        apply_dirichlet_rhs(rhs, t_next)
-        T_curr = lu_cn.solve(rhs)
-        T_hist[n + 1] = T_curr.reshape(nx, ny)
-        g_prev = g_next
+    steps = _march(
+        T_curr, t, problem.is_step_discontinuous, prepare,
+        lambda t_val: _eval_2d_forcing(X, Y, x, y, t_val, dx, dy, problem, dir_mask), apply_dirichlet_rhs, check_abort,
+    )
+    for n, field in enumerate(steps, 1):
+        T_hist[n] = field.reshape(nx, ny)
 
     return ReferenceSolution(
         x=x,
@@ -477,7 +472,7 @@ def solve_2d_crank_nicolson(
             "dx": dx,
             "dy": dy,
             "dt": dt,
-            "rannacher_startup": bool(lu_be_half is not None),
+            "rannacher_startup": bool(problem.is_step_discontinuous),
         },
     )
 

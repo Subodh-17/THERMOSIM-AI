@@ -29,8 +29,8 @@ def _exact(x: np.ndarray, t: np.ndarray, h: float) -> np.ndarray:
     return 300.0 + 300.0 * np.einsum("n,tn,nx->tx", c, decay, np.cos(np.outer(z, x / LX)))
 
 
-# Largest error on the website's default grid. Without the start-up treatment: 13 K and 110 K, and 279 K beside 300 K surroundings.
-@pytest.mark.parametrize("h, first_steps_k, later_k", [(500.0, 4.0, 0.5), (5000.0, 17.0, 1.0)])
+# Largest error on the website's default grid. Without the start-up treatment: 13 K and 110 K. With it but no finer first steps: 3.4 K and 16 K.
+@pytest.mark.parametrize("h, first_steps_k, later_k", [(500.0, 0.3, 0.05), (5000.0, 0.6, 0.15)])
 def test_sudden_convective_cooling_uses_the_start_up_treatment(tmp_path: Path, h: float, first_steps_k: float, later_k: float) -> None:
     settings = BackendSettings(runs_dir=tmp_path / "runs")
     req = SimulationRunRequest(
@@ -56,7 +56,7 @@ def test_sudden_convective_cooling_uses_the_start_up_treatment(tmp_path: Path, h
     assert ProblemResolver(settings, CheckpointCache(tmp_path)).resolve(train).problem.is_step_discontinuous
 
 
-# Largest error on the default grid. Without the start-up treatment: 17.5 K at first and 5.2 K after five steps.
+# Largest error on the default grid. Without the start-up treatment: 17.5 K. With it but no finer first steps: 4.8 K.
 @pytest.mark.parametrize("flux", [2e5, -2e5])
 def test_sudden_heat_flux_uses_the_start_up_treatment(tmp_path: Path, flux: float) -> None:
     req = SimulationRunRequest(
@@ -77,8 +77,8 @@ def test_sudden_heat_flux_uses_the_start_up_treatment(tmp_path: Path, flux: floa
     n, s, fo = np.arange(1, 400), sol.x / LX, K / (RHO * CP) * sol.t[1:, None] / LX**2
     series = np.einsum("n,tn,nx->tx", 2 * (-1.0) ** n / (n * np.pi) ** 2, np.exp(-((n * np.pi) ** 2) * fo), np.cos(np.outer(n * np.pi, s)))
     err = np.abs(sol.T[1:] - (1000.0 + flux * LX / K * (fo + s**2 / 2 - 1 / 6 - series)))
-    assert err.max() < 5.0
-    assert err[5:].max() < 0.7
+    assert err.max() < 0.5
+    assert err[5:].max() < 0.1
 
 
 def test_insulated_faces_are_not_a_sudden_start(tmp_path: Path) -> None:

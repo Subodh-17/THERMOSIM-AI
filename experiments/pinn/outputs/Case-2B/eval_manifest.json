@@ -101,5 +101,5 @@
     "source_method": "2D Sparse Crank-Nicolson (splu) with Rannacher start-up"
   },
   "checkpoint_sha256": "67861bf81e55c8f69f6c2508d81eae6c2d40b36b0fe7b156ff33412c7a042cc5",
-  "evaluated_utc": "2026-12-14T20:47:49+00:00"
+  "evaluated_utc": "2026-12-27T18:44:17+00:00"
 }

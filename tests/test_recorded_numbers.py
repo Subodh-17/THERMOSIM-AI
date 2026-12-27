@@ -41,9 +41,8 @@ def test_readme_solver_accuracy_matches_the_convergence_report() -> None:
         solver, network = float(row.split("|")[4].strip(" %")), float(row.split("|")[2].strip(" %"))
         recorded = next(line for line in report.splitlines() if line.startswith(f"| `{case_id}` |"))
         assert f"(`{row.split('|')[4].strip()}`)" in recorded, case_id
-        # Case-1A's network has the exact start of the cooling built in (ADR-038); the README says it is the exception
-        assert (solver < network) == (case_id != "Case-1A"), case_id
-    assert "more accurate than the PINN on three of the four cases with a closed-form solution" in README
+        assert solver < network, case_id
+    assert "more accurate than the PINN on all four cases with a closed-form solution" in README
 
 
 def test_readme_speedup_names_its_baseline_and_the_multithread_figure() -> None:
@@ -59,15 +58,18 @@ def test_readme_solver_advice_matches_the_recorded_run() -> None:
     run = json.loads((ROOT / "experiments/benchmarks/outputs/solver_comparison.json").read_text(encoding="utf-8"))
     cases = {c["case_id"]: c["methods"] for c in run["cases"]}
     for case_id, m in cases.items():
-        assert (m["direct_cpu"]["relative_l2_delta_t"] < m["pinn_gpu"]["relative_l2_delta_t"]) == (case_id != "Case-1A"), case_id
-    line = next(line for line in README.splitlines() if "Once trained, a network can be quicker" in line)
-    for method in ("direct_cpu", "pinn_gpu", "pinn_cpu"):
+        assert (m["direct_cpu"]["relative_l2_delta_t"] < m["pinn_gpu"]["relative_l2_delta_t"]), case_id
+        same = m["direct_cpu_same_error"]
+        assert same["relative_l2_delta_t"] <= m["pinn_gpu"]["relative_l2_delta_t"], case_id
+        assert (same["median_s"] < m["pinn_gpu"]["median_s"]) == case_id.startswith("Case-2"), case_id
+    line = next(line for line in README.splitlines() if "A trained network is quicker only in some cases" in line)
+    for method in ("direct_cpu", "direct_cpu_same_error", "pinn_gpu", "pinn_cpu"):
         assert f"{cases['Case-2B'][method]['median_s']:.2f} s" in line, method
     assert run["environment"]["cpu_name"].split()[-1] in line and "RTX 5070" in line
 
 
 def test_case_2b_reference_error_is_measured_and_quoted() -> None:
-    """The recorded Case-2B error is mostly the reference's own. The figures in the README and in the app must match a fresh solve."""
+    """The Case-2B reference is far closer to a finer solution than the network is. The figures in the README and in the app must match a fresh solve."""
     from thermosim.backend.validation import build_compare_limitations
 
     script = ROOT / "experiments" / "pinn" / "case2b_reference_error.py"
@@ -81,15 +83,14 @@ def test_case_2b_reference_error_is_measured_and_quoted() -> None:
     assert ref["max_t0_K"] == pytest.approx(0.0, abs=1e-9)
     assert ref["max_all_t_K"] == pytest.approx(ref["max_K"], abs=1e-9)
     assert net["max_t0_K"] > net["max_K"] and net["max_all_t_K"] == pytest.approx(net["max_t0_K"], abs=1e-9)
-    assert net["max_all_t_K"] < ref["max_K"] / 3 and rec["fine_grid_own_uncertainty_K"] < net["max_K"] / 3
+    assert ref["max_K"] < net["max_K"] / 3 and rec["fine_grid_own_uncertainty_K"] < ref["max_K"] / 3
 
     common = dict(is_canonical=True, post_step_window=True, ref_cfg={}, nx=101, ny=101, nt=201, dt=5.0, du_rel_diff=0.0)
     note = " ".join(build_compare_limitations(ref_quality_kind="validated_benchmark_exact", primary_is_prediction=True, **common))
     for text in (README, note):
-        for value in (f"{ref['max_K']:.1f} K", f"{ref['max_from_10s_K']:.1f} K", f"{ref['max_from_50s_K']:.2f} K"):
+        for value in (f"{ref['max_K']:.2f} K", f"{ref['max_from_50s_K']:.2f} K"):
             assert value in text, value
-    assert f"{net['max_K']:.2f} K" in README and f"{net['max_K']:.1f} K" in note
-    assert f"{net['max_t0_K']:.2f} K" in README and f"{net['max_t0_K']:.2f} K" in note
+    assert f"{net['max_K']:.2f} K" in README and f"{net['max_K']:.2f} K" in note
     assert "0.91 K" in README and "0.91 K" in note
     for kind, prediction in (("validated_benchmark_exact", False), ("analytical_exact", True)):
         assert "finer solution" not in " ".join(build_compare_limitations(ref_quality_kind=kind, primary_is_prediction=prediction, **common))

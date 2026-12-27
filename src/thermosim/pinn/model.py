@@ -148,7 +148,8 @@ class StepLiftedHeatPINN(nn.Module):
         fo = self.fo_max.to(dtype=z_tilde.dtype)
         amp = self.delta_theta_step.to(dtype=z_tilde.dtype)
         sqrt_fo_t = torch.sqrt(fo * t_safe)
-        eta = d_tilde / (2.0 * sqrt_fo_t)
+        d_pos = torch.where(d_tilde >= 0.0, d_tilde, torch.zeros_like(d_tilde))
+        eta = d_pos / (2.0 * sqrt_fo_t)
         if self.step_biot is None:
             shape = torch.special.erfc(eta)
         else:
@@ -157,8 +158,10 @@ class StepLiftedHeatPINN(nn.Module):
             shape = torch.exp(-(eta**2)) * (torch.special.erfcx(eta) - torch.special.erfcx(eta + bi * sqrt_fo_t))
         lift = t_pos_mask * amp * shape
         if self.step_biot is not None:
-            # At t = 0 the face still has its starting temperature but already loses heat: value 0, slope -Bi
-            at_start = ((t_t <= 0.0) & (d_tilde == 0.0)).to(dtype=z_tilde.dtype)
+            # At t = 0 the face still has its starting temperature but already loses heat: value 0, slope -amp*Bi
+            coord_scale = max(1.0, float(torch.abs(self.step_coord_tilde).item()))
+            wall_tol = torch.finfo(z_tilde.dtype).eps * 16.0 * coord_scale
+            at_start = ((t_t == 0.0) & (torch.abs(d_tilde) <= wall_tol)).to(dtype=z_tilde.dtype)
             lift = lift - at_start * amp * bi * (d_tilde - d_tilde.detach())
         return lift + self.residual_net(z_tilde)
 
@@ -234,6 +237,57 @@ def clone_pinn_model(
     return clone
 
 
+STEP_LIFT_BUFFER_KEYS = ("fo_max", "delta_theta_step", "step_coord_tilde", "dist_sign", "step_axis")
+
+
+def validate_step_lift_state_buffers(
+    state: dict[str, torch.Tensor],
+    problem: ProblemSpec | None,
+) -> dict[str, Any] | None:
+    """Extract and validate serialized StepLiftedHeatPINN buffers against ProblemSpec if all required keys exist."""
+    if not all(k in state for k in STEP_LIFT_BUFFER_KEYS):
+        return None
+    sp_from_state: dict[str, Any] = {
+        "fo_max": float(state["fo_max"].item()),
+        "delta_theta_step": float(state["delta_theta_step"].item()),
+        "step_coord_tilde": float(state["step_coord_tilde"].item()),
+        "dist_sign": float(state["dist_sign"].item()),
+        "step_axis": int(state["step_axis"].item()),
+        "step_biot": float(state["step_biot"].item()) if "step_biot" in state else None,
+    }
+    if problem is not None:
+        expected = resolve_step_lift_params(problem)
+        if not np.isclose(sp_from_state["fo_max"], expected.fo_max, rtol=1e-6, atol=1e-12):
+            raise ValueError(
+                f"Checkpoint fo_max={sp_from_state['fo_max']} disagrees with problem Fo_max={expected.fo_max}."
+            )
+        if not np.isclose(sp_from_state["delta_theta_step"], expected.delta_theta_step, rtol=1e-3, atol=1e-3):
+            raise ValueError(
+                f"Checkpoint delta_theta_step={sp_from_state['delta_theta_step']} "
+                f"disagrees with problem step={expected.delta_theta_step}."
+            )
+        if sp_from_state["step_axis"] != expected.step_axis:
+            raise ValueError(
+                f"Checkpoint step_axis={sp_from_state['step_axis']} disagrees with problem axis={expected.step_axis}."
+            )
+        if not np.isclose(sp_from_state["step_coord_tilde"], expected.step_coord_tilde, rtol=1e-6, atol=1e-6):
+            raise ValueError(
+                f"Checkpoint step_coord_tilde={sp_from_state['step_coord_tilde']} "
+                f"disagrees with problem coord={expected.step_coord_tilde}."
+            )
+        if not np.isclose(sp_from_state["dist_sign"], expected.dist_sign, rtol=1e-6, atol=1e-6):
+            raise ValueError(
+                f"Checkpoint dist_sign={sp_from_state['dist_sign']} disagrees with problem sign={expected.dist_sign}."
+            )
+        if (sp_from_state["step_biot"] is None) != (expected.step_biot is None) or not np.isclose(
+            sp_from_state["step_biot"] or 0.0, expected.step_biot or 0.0, rtol=1e-6, atol=1e-12
+        ):
+            raise ValueError(
+                f"Checkpoint step_biot={sp_from_state['step_biot']} disagrees with problem Biot={expected.step_biot}."
+            )
+    return sp_from_state
+
+
 def load_pinn_checkpoint(
     case_dir: str | Path,
     problem: ProblemSpec | None = None,
@@ -283,44 +337,8 @@ def load_pinn_checkpoint(
     sp_arg = manifest.get("step_lift_params")
     if cfg.model_type == "step_lifted":
         # Prefer explicit serialized buffers inside model.pt when present
-        buffer_keys = ("fo_max", "delta_theta_step", "step_coord_tilde", "dist_sign", "step_axis")
-        if all(k in state for k in buffer_keys):
-            sp_from_state = {
-                "fo_max": float(state["fo_max"].item()),
-                "delta_theta_step": float(state["delta_theta_step"].item()),
-                "step_coord_tilde": float(state["step_coord_tilde"].item()),
-                "dist_sign": float(state["dist_sign"].item()),
-                "step_axis": int(state["step_axis"].item()),
-                "step_biot": float(state["step_biot"].item()) if "step_biot" in state else None,
-            }
-            if problem is not None:
-                expected = resolve_step_lift_params(problem)
-                if not np.isclose(sp_from_state["fo_max"], expected.fo_max, rtol=1e-6, atol=1e-12):
-                    raise ValueError(
-                        f"Checkpoint fo_max={sp_from_state['fo_max']} disagrees with problem Fo_max={expected.fo_max}."
-                    )
-                if not np.isclose(sp_from_state["delta_theta_step"], expected.delta_theta_step, rtol=1e-3, atol=1e-3):
-                    raise ValueError(
-                        f"Checkpoint delta_theta_step={sp_from_state['delta_theta_step']} "
-                        f"disagrees with problem step={expected.delta_theta_step}."
-                    )
-                if sp_from_state["step_axis"] != expected.step_axis:
-                    raise ValueError(
-                        f"Checkpoint step_axis={sp_from_state['step_axis']} disagrees with problem axis={expected.step_axis}."
-                    )
-                if not np.isclose(sp_from_state["step_coord_tilde"], expected.step_coord_tilde, rtol=1e-6, atol=1e-6):
-                    raise ValueError(
-                        f"Checkpoint step_coord_tilde={sp_from_state['step_coord_tilde']} "
-                        f"disagrees with problem coord={expected.step_coord_tilde}."
-                    )
-                if not np.isclose(sp_from_state["dist_sign"], expected.dist_sign, rtol=1e-6, atol=1e-6):
-                    raise ValueError(
-                        f"Checkpoint dist_sign={sp_from_state['dist_sign']} disagrees with problem sign={expected.dist_sign}."
-                    )
-                if not np.isclose(sp_from_state["step_biot"] or 0.0, expected.step_biot or 0.0, rtol=1e-6, atol=1e-12):
-                    raise ValueError(
-                        f"Checkpoint step_biot={sp_from_state['step_biot']} disagrees with problem Biot={expected.step_biot}."
-                    )
+        sp_from_state = validate_step_lift_state_buffers(state, problem)
+        if sp_from_state is not None:
             sp_arg = sp_from_state
 
     target_dtype = dtype if dtype is not None else (

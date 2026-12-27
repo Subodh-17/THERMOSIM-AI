@@ -42,6 +42,8 @@ def resolve_step_lift_params(problem: ProblemSpec) -> StepLiftParams:
         for fname, bc in problem.bcs.items()
         if bc.kind == "robin" and bc.fn is None and bc.t_inf is not None and bc.h > 0.0
     ]
+    # A Dirichlet step (temperature jump) is stronger than a Robin step (sqrt(t) flux transient);
+    # Case-2B intentionally has both (left Dirichlet 350 K, right Robin), so Dirichlet takes precedence.
     step_faces = const_dirichlet or const_robin
     if len(step_faces) != 1:
         raise ValueError(
@@ -114,12 +116,16 @@ def energy_window_start(problem: ProblemSpec, t: np.ndarray) -> tuple[int, str]:
     return start_idx, f"Post-step window t >= {t[start_idx]:.2f}s (odd Nt={nt - start_idx})"
 
 
-def energy_refinement_levels(case_id: str) -> tuple[int, int]:
+def energy_refinement_levels(case_id: str, problem: ProblemSpec | None = None) -> tuple[int, int]:
     """(comparison Nt, gated Nt) of the energy convergence check (ADR-020, ADR-038).
 
-    Case-1A starts with a sqrt(t) heat-flow transient: even its exact solution does not agree within
-    tolerance between Nt = 201 and 401, so it is checked one refinement further.
+    Sudden Robin cooling (e.g., Case-1A) starts with a sqrt(t) heat-flow transient: even its exact
+    solution does not agree within tolerance between Nt = 201 and 401, so it is checked one refinement further.
     """
+    if problem is not None:
+        has_dir = any(bc.kind == "dirichlet" for bc in problem.bcs.values())
+        has_rob = any(bc.kind == "robin" and bc.h > 0.0 for bc in problem.bcs.values())
+        return (401, 801) if (problem.is_step_discontinuous and has_rob and not has_dir) else (201, 401)
     return (401, 801) if case_id == "Case-1A" else (201, 401)
 
 

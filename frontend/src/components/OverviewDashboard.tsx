@@ -186,7 +186,9 @@ export function OverviewDashboard({
                 </div>
                 {health?.store && (
                   <div className="mono-num mt-1 text-[11px]" style={{ color: "var(--text-muted)" }}>
-                    Store: {health.store}
+                    {health.deployment_mode === "hybrid_api"
+                      ? `API live · worker ${health.worker_status ?? "offline"} · store ${health.store}`
+                      : `Store: ${health.store}`}
                     {health.recovered_interrupted_jobs ? ` (recovered ${health.recovered_interrupted_jobs})` : ""}
                   </div>
                 )}
@@ -204,7 +206,9 @@ export function OverviewDashboard({
                   {systemInfo
                     ? systemInfo.cuda_available
                       ? systemInfo.cuda_device_name ?? "CUDA GPU Ready"
-                      : `${systemInfo.cpu_physical_cores}C CPU Mode`
+                      : systemInfo.deployment_mode === "hybrid_api"
+                        ? "CPU Ref Only (No GPU)"
+                        : `${systemInfo.cpu_physical_cores}C CPU Mode`
                     : health
                       ? "Detecting..."
                       : "—"}

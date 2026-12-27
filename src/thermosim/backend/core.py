@@ -569,6 +569,7 @@ class CheckpointCache:
         """Deserialize model & manifest strictly from one immutable in-memory byte snapshot (no re-open)."""
         import torch
         from thermosim.pinn import PINNConfig, StepLiftedHeatPINN, build_pinn_model
+        from thermosim.pinn.model import validate_step_lift_state_buffers
 
         manifest = json.loads(man_bytes.decode("utf-8"))
         if not isinstance(manifest, dict):
@@ -609,44 +610,8 @@ class CheckpointCache:
 
         sp_arg = manifest.get("step_lift_params")
         if cfg.model_type == "step_lifted":
-            buffer_keys = ("fo_max", "delta_theta_step", "step_coord_tilde", "dist_sign", "step_axis")
-            if all(k in state for k in buffer_keys):
-                sp_from_state = {
-                    "fo_max": float(state["fo_max"].item()),
-                    "delta_theta_step": float(state["delta_theta_step"].item()),
-                    "step_coord_tilde": float(state["step_coord_tilde"].item()),
-                    "dist_sign": float(state["dist_sign"].item()),
-                    "step_axis": int(state["step_axis"].item()),
-                    "step_biot": float(state["step_biot"].item()) if "step_biot" in state else None,
-                }
-                if problem is not None:
-                    expected = resolve_step_lift_params(problem)
-                    if not math.isclose(sp_from_state["fo_max"], expected.fo_max, rel_tol=1e-6, abs_tol=1e-12):
-                        raise ValueError(
-                            f"Checkpoint fo_max={sp_from_state['fo_max']} disagrees with problem Fo_max={expected.fo_max}."
-                        )
-                    if not math.isclose(sp_from_state["delta_theta_step"], expected.delta_theta_step, rel_tol=1e-3, abs_tol=1e-3):
-                        raise ValueError(
-                            f"Checkpoint delta_theta_step={sp_from_state['delta_theta_step']} "
-                            f"disagrees with problem step={expected.delta_theta_step}."
-                        )
-                    if sp_from_state["step_axis"] != expected.step_axis:
-                        raise ValueError(
-                            f"Checkpoint step_axis={sp_from_state['step_axis']} disagrees with problem axis={expected.step_axis}."
-                        )
-                    if not math.isclose(sp_from_state["step_coord_tilde"], expected.step_coord_tilde, rel_tol=1e-6, abs_tol=1e-6):
-                        raise ValueError(
-                            f"Checkpoint step_coord_tilde={sp_from_state['step_coord_tilde']} "
-                            f"disagrees with problem coord={expected.step_coord_tilde}."
-                        )
-                    if not math.isclose(sp_from_state["dist_sign"], expected.dist_sign, rel_tol=1e-6, abs_tol=1e-6):
-                        raise ValueError(
-                            f"Checkpoint dist_sign={sp_from_state['dist_sign']} disagrees with problem sign={expected.dist_sign}."
-                        )
-                    if not math.isclose(sp_from_state["step_biot"] or 0.0, expected.step_biot or 0.0, rel_tol=1e-6, abs_tol=1e-12):
-                        raise ValueError(
-                            f"Checkpoint step_biot={sp_from_state['step_biot']} disagrees with problem Biot={expected.step_biot}."
-                        )
+            sp_from_state = validate_step_lift_state_buffers(state, problem)
+            if sp_from_state is not None:
                 sp_arg = sp_from_state
 
         target_dtype = torch.float64 if manifest.get("final_model_dtype") == "torch.float64" else torch.float32

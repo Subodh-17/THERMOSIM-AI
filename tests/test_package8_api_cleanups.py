@@ -19,7 +19,7 @@ from thermosim.backend.schemas import (
     MaterialInput,
     SimulationRunRequest,
 )
-from thermosim.backend.services import BackendError, SimulationManager, _has_t0_dirichlet_ic_mismatch
+from thermosim.backend.services import BackendError, SimulationManager, _has_t0_boundary_ic_mismatch
 from thermosim.physics import BoundaryCondition, get_canonical_case
 from thermosim.pinn import (
     PINNConfig,
@@ -108,10 +108,10 @@ def test_g30_custom_dirichlet_step_discontinuity_detected_by_t0_mismatch(tmp_pat
         "left": BoundaryCondition(kind="dirichlet", value=350.0),
         "right": BoundaryCondition(kind="dirichlet", value=300.0),
     }
-    assert _has_t0_dirichlet_ic_mismatch(
+    assert _has_t0_boundary_ic_mismatch(
         1, 0.2, None, lambda x: 300.0 + 40.0 * np.sin(np.pi * np.asarray(x) / 0.2), bc_smooth
     ) is False
-    assert _has_t0_dirichlet_ic_mismatch(
+    assert _has_t0_boundary_ic_mismatch(
         1, 0.2, None, lambda x: np.full_like(np.asarray(x, dtype=np.float64), 300.0), bc_step
     ) is True
 
@@ -122,20 +122,27 @@ def test_g30_custom_dirichlet_step_discontinuity_detected_by_t0_mismatch(tmp_pat
         "top": BoundaryCondition(kind="dirichlet", value=300.0),
     }
     bc_2d_step = dict(bc_2d_smooth, top=BoundaryCondition(kind="dirichlet", value=340.0))
-    assert _has_t0_dirichlet_ic_mismatch(
+    assert _has_t0_boundary_ic_mismatch(
         2,
         0.2,
         0.2,
         lambda x, y: 300.0 + 40.0 * np.sin(np.pi * np.asarray(x) / 0.2) * np.sin(np.pi * np.asarray(y) / 0.2),
         bc_2d_smooth,
     ) is False
-    assert _has_t0_dirichlet_ic_mismatch(
+    assert _has_t0_boundary_ic_mismatch(
         2,
         0.2,
         0.2,
         lambda x, y: np.full_like(np.asarray(x, dtype=np.float64), 300.0),
         bc_2d_step,
     ) is True
+
+    # Sudden cooling by surrounding air is a jump too; matching surroundings or h = 0 are not
+    ic = lambda x: np.full_like(np.asarray(x, dtype=np.float64), 600.0)  # noqa: E731
+    wall = BoundaryCondition(kind="neumann", value=0.0)
+    assert _has_t0_boundary_ic_mismatch(1, 0.4, None, ic, {"left": wall, "right": BoundaryCondition(kind="robin", h=500.0, t_inf=300.0)}) is True
+    assert _has_t0_boundary_ic_mismatch(1, 0.4, None, ic, {"left": wall, "right": BoundaryCondition(kind="robin", h=500.0, t_inf=600.0)}) is False
+    assert _has_t0_boundary_ic_mismatch(1, 0.4, None, ic, {"left": wall, "right": BoundaryCondition(kind="robin", h=0.0, t_inf=300.0)}) is False
 
     # 2. End-to-end backend energy window & Rannacher check through HTTP API
     app = create_app(BackendSettings(runs_dir=tmp_path / "runs"))

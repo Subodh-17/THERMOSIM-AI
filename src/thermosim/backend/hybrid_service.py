@@ -1016,7 +1016,7 @@ class HybridSimulationService:
             job_validation_assessment=meta.validation_assessment,
             limitations=build_compare_limitations(
                 is_canonical=snap_canon,
-                is_step_discontinuous=prob.is_step_discontinuous,
+                post_step_window=start_idx > 0,
                 ref_cfg=ref_cfg,
                 ref_quality_kind=ref_quality_kind,
                 nx=int(x.shape[0]),

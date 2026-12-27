@@ -1,0 +1,55 @@
+"""A custom run with sudden convective cooling is solved with the start-up treatment, checked against the exact series."""
+from pathlib import Path
+
+import numpy as np
+import pytest
+from scipy.optimize import brentq
+
+from thermosim.backend.core import BackendSettings, CheckpointCache
+from thermosim.backend.problem_resolver import ProblemResolver
+from thermosim.backend.schemas import (
+    BoundaryConditionInput,
+    GeometryInput,
+    InitialConditionInput,
+    MaterialInput,
+    SimulationRunRequest,
+    TrainingOptionsInput,
+)
+from thermosim.reference.crank_nicolson import solve_1d_crank_nicolson
+
+K, RHO, CP, LX = 50.0, 7850.0, 470.0, 0.4
+
+
+def _exact(x: np.ndarray, t: np.ndarray, h: float) -> np.ndarray:
+    bi = h * LX / K
+    z = np.array([brentq(lambda v: v * np.sin(v) - bi * np.cos(v), i * np.pi + 1e-12, (i + 0.5) * np.pi - 1e-12) for i in range(300)])
+    c = 4 * np.sin(z) / (2 * z + np.sin(2 * z))
+    decay = np.exp(-(z**2) * K / (RHO * CP) * t[:, None] / LX**2)
+    return 300.0 + 300.0 * np.einsum("n,tn,nx->tx", c, decay, np.cos(np.outer(z, x / LX)))
+
+
+# Largest error on the website's default grid. Without the start-up treatment: 13 K and 110 K, and 279 K beside 300 K surroundings.
+@pytest.mark.parametrize("h, first_steps_k, later_k", [(500.0, 4.0, 0.5), (5000.0, 17.0, 1.0)])
+def test_sudden_convective_cooling_uses_the_start_up_treatment(tmp_path: Path, h: float, first_steps_k: float, later_k: float) -> None:
+    settings = BackendSettings(runs_dir=tmp_path / "runs")
+    req = SimulationRunRequest(
+        execution_mode="reference",
+        dimension=1,
+        geometry=GeometryInput(Lx=LX),
+        t_max=1000.0,
+        material=MaterialInput(name="steel", k=K, rho=RHO, cp=CP),
+        initial_temperature=InitialConditionInput(kind="uniform", t0_k=600.0),
+        boundary_conditions={
+            "left": BoundaryConditionInput(kind="neumann", value=0.0),
+            "right": BoundaryConditionInput(kind="robin", h=h, t_inf=300.0),
+        },
+    )
+    prob, _ = ProblemResolver(settings, CheckpointCache(tmp_path)).build_problem_spec(req)
+    sol = solve_1d_crank_nicolson(prob, nx=101, nt=req.nt)
+    err = np.abs(sol.T[1:] - _exact(sol.x, sol.t[1:], h))
+    assert err.max() < first_steps_k
+    assert err[5:].max() < later_k
+    assert sol.T.min() >= 300.0 and sol.T.max() <= 600.0 + 1e-6
+    # so the lifted network can be chosen for such a run as well
+    train = req.model_copy(update={"execution_mode": "pinn_train", "training_options": TrainingOptionsInput(model_type="step_lifted"), "device": "cpu"})
+    assert ProblemResolver(settings, CheckpointCache(tmp_path)).resolve(train).problem.is_step_discontinuous

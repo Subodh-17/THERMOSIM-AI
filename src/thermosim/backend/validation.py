@@ -1133,7 +1133,7 @@ def build_validation_assessment(
 def build_compare_limitations(
     *,
     is_canonical: bool,
-    is_step_discontinuous: bool,
+    post_step_window: bool,
     ref_cfg: dict[str, Any],
     ref_quality_kind: str,
     nx: int,
@@ -1148,7 +1148,7 @@ def build_compare_limitations(
     limitations: list[str] = []
     if not is_canonical:
         limitations.append("Custom configuration: reference comparison measures numerical parity on the selected grid only; canonical acceptance gates do not apply.")
-    if is_step_discontinuous:
+    if post_step_window:
         limitations.append("Step-discontinuous boundary data: energy imbalance comparison uses post-step window t > 0 to exclude t^{-1/2} startup singularity quadrature artifact (ADR-020).")
     if ref_cfg.get("interpolated_to_request_grid"):
         limitations.append(

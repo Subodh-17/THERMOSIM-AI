@@ -291,6 +291,29 @@ def test_atomic_claim_races_lease_expiry_and_offline_policy(tmp_path: Path) -> N
     assert row_final is not None and row_final["status"] == "failed"
     assert row_final["error_json"]["code"] == "worker_lost"
 
+    # A run nobody takes frees its owner's slot after a day, not before
+    repo.enqueue_job(
+        simulation_id="sim-race-2", owner_sub="user-race", idempotency_key=None,
+        is_canonical=True, request_json={"case_id": "Case-0", "execution_mode": "pinn_pretrained"},
+        max_attempts=2,
+    )
+    clock.advance(24 * 3600.0)
+    assert repo.reap_expired()["failed_lost"] == 0
+    clock.advance(1.0)
+    assert repo.reap_expired()["failed_lost"] == 1
+    stale = repo.get_job_for_owner("sim-race-2", "user-race")
+    assert stale is not None and stale["status"] == "failed" and "24 hours" in stale["error_json"]["message"]
+
+    # A workstation with other networks is told apart from a case without one
+    for wid in ("w-1", "w-2"):
+        repo.record_heartbeat(
+            worker_id=wid, cuda_available=True, gpu_name="RTX 5070", vram_total_mb=8151,
+            checkpoint_hashes={}, checkpoints_valid=False, active_job_id=None, active_attempt=None, stage="idle",
+        )
+    with TestClient(h["app"]) as tc:
+        r_old = tc.post("/api/simulations/run", json={"case_id": "Case-0"}, headers={"Authorization": f"Bearer {h['oidc'].mint('user-race', role='runner')}"})
+        assert r_old.status_code == 422 and "needs updating" in r_old.json()["error"]["message"]
+
 
 def test_artifact_zip_bomb_checksum_nonfinite_and_size_caps(tmp_path: Path) -> None:
     """Enforce <=32 MiB size cap, ZIP_STORED anti-zip-bomb guard, SHA-256 check, finite values, allow_pickle=False."""

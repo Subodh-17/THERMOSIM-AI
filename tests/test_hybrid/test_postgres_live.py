@@ -409,6 +409,18 @@ def test_live_postgres_concurrent_skip_locked_claiming_lease_recovery_and_db_res
         final_job = admin_repo.get_job_for_owner("pg_race_job", "owner_race")
         assert final_job["status"] == "failed" and final_job["stage"] == "worker_lost"
 
+        # A run nobody takes for a day fails instead of holding its owner's slot for ever
+        admin_repo.enqueue_job(
+            simulation_id="pg_stale_job", owner_sub="owner_race", idempotency_key=None,
+            is_canonical=True, request_json={"case_id": "Case-0", "execution_mode": "pinn_pretrained"}, max_attempts=2,
+        )
+        clock.advance(24 * 3600.0)
+        assert admin_repo.reap_expired()["failed_lost"] == 0
+        clock.advance(1.0)
+        assert admin_repo.reap_expired()["failed_lost"] == 1
+        stale = admin_repo.get_job_for_owner("pg_stale_job", "owner_race")
+        assert stale["status"] == "failed" and "24 hours" in stale["error_json"]["message"]
+
         # Real PostgreSQL server restart + automatic reconnection recovery
         if cluster is not None:
             assert admin_repo.ping() is True

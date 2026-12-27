@@ -83,7 +83,7 @@ def test_case_2b_reference_error_is_measured_and_quoted() -> None:
     assert net["max_t0_K"] > net["max_K"] and net["max_all_t_K"] == pytest.approx(net["max_t0_K"], abs=1e-9)
     assert net["max_all_t_K"] < ref["max_K"] / 3 and rec["fine_grid_own_uncertainty_K"] < net["max_K"] / 3
 
-    common = dict(is_canonical=True, is_step_discontinuous=True, ref_cfg={}, nx=101, ny=101, nt=201, dt=5.0, du_rel_diff=0.0)
+    common = dict(is_canonical=True, post_step_window=True, ref_cfg={}, nx=101, ny=101, nt=201, dt=5.0, du_rel_diff=0.0)
     note = " ".join(build_compare_limitations(ref_quality_kind="validated_benchmark_exact", primary_is_prediction=True, **common))
     for text in (README, note):
         for value in (f"{ref['max_K']:.1f} K", f"{ref['max_from_10s_K']:.1f} K", f"{ref['max_from_50s_K']:.2f} K"):

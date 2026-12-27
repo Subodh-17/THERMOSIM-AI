@@ -11,7 +11,16 @@ import numpy as np
 from thermosim.physics import BoundaryCondition, MaterialProperties, ProblemSpec, get_canonical_case, resolve_step_lift_params
 from thermosim.reference import ANALYTICAL_CASE_IDS
 
-from .core import BackendError, BackendSettings, CapabilityProvider, CheckpointCache, LocalCapabilityProvider, estimate_job_memory_mb
+from .core import (
+    CANONICAL_CHECKPOINT_CASES,
+    BackendError,
+    BackendSettings,
+    CapabilityProvider,
+    CheckpointCache,
+    LocalCapabilityProvider,
+    WorkerCapabilityProvider,
+    estimate_job_memory_mb,
+)
 from .schemas import BoundaryConditionInput, InitialConditionInput, SimulationRunRequest
 
 
@@ -58,14 +67,21 @@ def build_ic_callable(ic_in: InitialConditionInput, Lx: float, Ly: float | None,
     )
 
 
-def has_t0_dirichlet_ic_mismatch(
+def _sudden_wall_value(bc: BoundaryCondition) -> float | None:
+    """Temperature the wall is suddenly exposed to at t = 0, or None if this face cannot start a jump."""
+    if bc.kind == "dirichlet":
+        return bc.value
+    return bc.t_inf if bc.kind == "robin" and bc.h > 0.0 else None
+
+
+def has_t0_boundary_ic_mismatch(
     dim: int,
     lx: float,
     ly: float | None,
     ic_fn: Any,
     bcs: dict[str, BoundaryCondition],
 ) -> bool:
-    """Return True iff any Dirichlet boundary face disagrees with initial condition at t = 0."""
+    """Return True iff a fixed-temperature face, or the surroundings of a convective one, disagrees with the initial condition at t = 0."""
     n_samples = 17
     if dim == 1:
         probes: tuple[tuple[str, np.ndarray], ...] = (
@@ -74,10 +90,11 @@ def has_t0_dirichlet_ic_mismatch(
         )
         for face, x_pt in probes:
             bc = bcs[face]
-            if bc.kind != "dirichlet" or bc.value is None:
+            wall = _sudden_wall_value(bc)
+            if wall is None:
                 continue
             ic_val = float(np.asarray(ic_fn(x_pt), dtype=np.float64).reshape(-1)[0])
-            bc_val = float(bc.value)
+            bc_val = float(wall)
             tol = 1e-6 * max(1.0, abs(ic_val), abs(bc_val))
             if abs(ic_val - bc_val) > tol:
                 return True
@@ -94,10 +111,11 @@ def has_t0_dirichlet_ic_mismatch(
     )
     for face, x_pts, y_pts in probes_2d:
         bc = bcs[face]
-        if bc.kind != "dirichlet" or bc.value is None:
+        wall = _sudden_wall_value(bc)
+        if wall is None:
             continue
         ic_vals = np.asarray(ic_fn(x_pts, y_pts), dtype=np.float64)
-        bc_val = float(bc.value)
+        bc_val = float(wall)
         tol = 1e-6 * max(1.0, float(np.max(np.abs(ic_vals))), abs(bc_val))
         if float(np.max(np.abs(ic_vals - bc_val))) > tol:
             return True
@@ -230,7 +248,7 @@ class ProblemResolver:
         if base_prob and req.boundary_conditions is None and req.initial_temperature is None:
             is_step = bool(base_prob.is_step_discontinuous)
         else:
-            is_step = has_t0_dirichlet_ic_mismatch(dim, lx, ly, ic_fn, bcs)
+            is_step = has_t0_boundary_ic_mismatch(dim, lx, ly, ic_fn, bcs)
         cid = f"custom-{base_prob.case_id if base_prob else 'problem'}"
         try:
             prob = ProblemSpec(
@@ -349,6 +367,12 @@ class ProblemResolver:
                     "Canonical pretrained weights cannot be applied to modified physical inputs; use execution_mode='pinn_train' or 'reference'.",
                 )
             if not self.capability.checkpoint_exists(prob.case_id):
+                if isinstance(self.capability, WorkerCapabilityProvider) and prob.case_id in CANONICAL_CHECKPOINT_CASES:
+                    raise BackendError(
+                        422,
+                        "checkpoint_unavailable",
+                        "The GPU workstation's networks do not match this release; it needs updating. Use execution_mode='reference' meanwhile.",
+                    )
                 raise BackendError(
                     422,
                     "checkpoint_unavailable",

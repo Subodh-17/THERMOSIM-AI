@@ -37,7 +37,7 @@ from .problem_resolver import (
     ResolvedProblem,
     bc_to_domain as _bc_to_domain,
     build_ic_callable as _build_ic_callable,
-    has_t0_dirichlet_ic_mismatch as _has_t0_dirichlet_ic_mismatch,
+    has_t0_boundary_ic_mismatch as _has_t0_boundary_ic_mismatch,
 )
 from .store import JobStore, ResultCorruptError, ResultExpiredError
 from .schemas import (
@@ -2146,7 +2146,7 @@ class SimulationManager:
 
         limitations = build_compare_limitations(
             is_canonical=snap_is_canonical,
-            is_step_discontinuous=prob.is_step_discontinuous,
+            post_step_window=start_idx > 0,
             ref_cfg=ref_cfg,
             ref_quality_kind=ref_quality_kind,
             nx=int(x.shape[0]),

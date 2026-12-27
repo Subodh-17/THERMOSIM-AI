@@ -1,4 +1,4 @@
-"""A custom run with sudden convective cooling is solved with the start-up treatment, checked against the exact series."""
+"""A custom run with a sudden convective or heat-flux start is solved with the start-up treatment, checked against the exact series."""
 from pathlib import Path
 
 import numpy as np
@@ -6,7 +6,7 @@ import pytest
 from scipy.optimize import brentq
 
 from thermosim.backend.core import BackendSettings, CheckpointCache
-from thermosim.backend.problem_resolver import ProblemResolver
+from thermosim.backend.problem_resolver import ProblemResolver, has_t0_boundary_ic_mismatch
 from thermosim.backend.schemas import (
     BoundaryConditionInput,
     GeometryInput,
@@ -15,6 +15,7 @@ from thermosim.backend.schemas import (
     SimulationRunRequest,
     TrainingOptionsInput,
 )
+from thermosim.physics.problem import BoundaryCondition
 from thermosim.reference.crank_nicolson import solve_1d_crank_nicolson
 
 K, RHO, CP, LX = 50.0, 7850.0, 470.0, 0.4
@@ -53,3 +54,33 @@ def test_sudden_convective_cooling_uses_the_start_up_treatment(tmp_path: Path, h
     # so the lifted network can be chosen for such a run as well
     train = req.model_copy(update={"execution_mode": "pinn_train", "training_options": TrainingOptionsInput(model_type="step_lifted"), "device": "cpu"})
     assert ProblemResolver(settings, CheckpointCache(tmp_path)).resolve(train).problem.is_step_discontinuous
+
+
+# Largest error on the default grid. Without the start-up treatment: 17.5 K at first and 5.2 K after five steps.
+@pytest.mark.parametrize("flux", [2e5, -2e5])
+def test_sudden_heat_flux_uses_the_start_up_treatment(tmp_path: Path, flux: float) -> None:
+    req = SimulationRunRequest(
+        execution_mode="reference",
+        dimension=1,
+        geometry=GeometryInput(Lx=LX),
+        t_max=1000.0,
+        material=MaterialInput(name="steel", k=K, rho=RHO, cp=CP),
+        initial_temperature=InitialConditionInput(kind="uniform", t0_k=1000.0),
+        boundary_conditions={
+            "left": BoundaryConditionInput(kind="neumann", value=0.0),
+            "right": BoundaryConditionInput(kind="neumann", value=flux),
+        },
+    )
+    prob, _ = ProblemResolver(BackendSettings(runs_dir=tmp_path / "runs"), CheckpointCache(tmp_path)).build_problem_spec(req)
+    sol = solve_1d_crank_nicolson(prob, nx=101, nt=req.nt)
+    # slab insulated on the left, constant flux on the right (Carslaw and Jaeger, series solution)
+    n, s, fo = np.arange(1, 400), sol.x / LX, K / (RHO * CP) * sol.t[1:, None] / LX**2
+    series = np.einsum("n,tn,nx->tx", 2 * (-1.0) ** n / (n * np.pi) ** 2, np.exp(-((n * np.pi) ** 2) * fo), np.cos(np.outer(n * np.pi, s)))
+    err = np.abs(sol.T[1:] - (1000.0 + flux * LX / K * (fo + s**2 / 2 - 1 / 6 - series)))
+    assert err.max() < 5.0
+    assert err[5:].max() < 0.7
+
+
+def test_insulated_faces_are_not_a_sudden_start(tmp_path: Path) -> None:
+    faces = {f: BoundaryCondition(kind="neumann", value=0.0) for f in ("left", "right")}
+    assert not has_t0_boundary_ic_mismatch(1, LX, None, lambda x: np.full_like(x, 600.0), faces)

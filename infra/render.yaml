@@ -6,7 +6,9 @@ services:
     dockerContext: .
     plan: free # Strict $0/month budget (note: 512 MB RAM, 15-min idle sleep)
     region: singapore # Closest Render region to Supabase ap-south-1
-    healthCheckPath: /api/health/ready
+    # Liveness only (zero external I/O): transient DB/Storage blips must not restart the API container.
+    # Use /api/health/ready for dependency readiness (DB + Storage; still 200 when GPU worker is offline).
+    healthCheckPath: /api/health/live
     envVars:
       - key: THERMOSIM_DEPLOYMENT_MODE
         value: hybrid_api

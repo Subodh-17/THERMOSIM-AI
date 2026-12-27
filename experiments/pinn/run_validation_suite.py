@@ -71,7 +71,7 @@ def run_case(
     )
     plot_pinn_diagnostics(eval_res, history, case_dir)
     # Gated conservation value: finest Nt, accepted only if the last two levels agree (ADR-020, ADR-038)
-    nt_levels = tuple(sorted({101, 201, *energy_refinement_levels(case_id)}))
+    nt_levels = tuple(sorted({101, 201, *energy_refinement_levels(case_id, prob)}))
     energy_conv = audit_pinn_energy_convergence(model, prob, nt_levels=nt_levels)
 
     em = eval_res.error_metrics

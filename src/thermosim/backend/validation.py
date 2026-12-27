@@ -154,6 +154,15 @@ def _extract_historical_ic_diagnostic(
     return None, "none"
 
 
+def _canonical_energy_refinement_levels(case_id: str) -> tuple[int, int]:
+    from thermosim.physics import get_canonical_case
+    try:
+        prob = get_canonical_case(case_id)
+    except KeyError:
+        prob = None
+    return energy_refinement_levels(case_id, prob)
+
+
 def _verify_energy_refinement(
     ec: Any,
     case_id: str,
@@ -200,7 +209,7 @@ def _verify_energy_refinement(
                 f"energy_convergence.abs_tol ({ec.get('abs_tol')!r}) violates ADR-020 cap {ENERGY_REFINEMENT_ABS_TOL}.",
             )
 
-    nt_coarse, nt_fine = energy_refinement_levels(case_id)
+    nt_coarse, nt_fine = _canonical_energy_refinement_levels(case_id)
     nt_levels = ec.get("nt_levels")
     if (
         not isinstance(nt_levels, list)
@@ -686,7 +695,7 @@ def build_validation_assessment(
             else ("insufficient_evidence", None, evidence_error)
         )
         nt_verified = ref_status == "ok"
-        nt_coarse, nt_fine = energy_refinement_levels(case_id)
+        nt_coarse, nt_fine = _canonical_energy_refinement_levels(case_id)
         hist_eps = ref_val if ref_status == "ok" else None
         raw_hist_du = canonical_metrics.get("delta_u_vs_ref_max_rel") if has_valid_hist_dict else None
         hist_du_max = _finite_float(raw_hist_du) if has_valid_hist_dict else None

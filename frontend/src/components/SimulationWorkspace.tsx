@@ -557,8 +557,17 @@ export function SimulationWorkspace({
             {caseDetail.manifest.description} &bull;{" "}
             <span style={{ color: "var(--text-muted)" }}>Model:</span>{" "}
             <span className="mono-num" style={{ color: "var(--text-primary)" }}>
-              {caseDetail.model_type ?? "reference-only"}
+              {caseDetail.model_type ?? "reference-only (no PINN checkpoint)"}
             </span>
+            {caseDetail.case_id === "Case-2B" && (
+              <>
+                {" "}
+                &bull;{" "}
+                <span style={{ color: "var(--text-muted)" }}>
+                  Mixed BC: Dirichlet step takes precedence; no closed-form solution
+                </span>
+              </>
+            )}
             {caseDetail.checkpoint_sha256 && (
               <>
                 {" "}

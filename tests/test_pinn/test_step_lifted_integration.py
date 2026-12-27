@@ -432,3 +432,122 @@ def test_parallel_training_and_validation_runner_step_lifted(tmp_path: Path) -> 
     summary = run_case("Case-2B", None, tmp_path, reeval_only=True)
     assert summary["model_type"] == "step_lifted"
     assert summary["relative_l2_delta_t"] <= 0.03
+
+
+def test_step_lifted_robin_edge_guards_and_custom_refinement() -> None:
+    """Verify d_tilde < 0 has no NaN, t < 0 adds no slope, eps wall rounding works, Dirichlet beats Robin, and custom Robin gets (401, 801)."""
+    from thermosim.physics.problem import BoundaryCondition, MaterialProperties, ProblemSpec
+    from thermosim.physics.step_specs import energy_refinement_levels, resolve_step_lift_params
+
+    prob = get_canonical_case("Case-1A")
+    cfg = PINNConfig.for_problem(prob, model_type="step_lifted", hidden_layers=(8, 8))
+    model = build_pinn_model(prob.dimension, cfg, problem=prob)
+
+    # 1. Out-of-domain d_tilde < 0 (x_tilde > step_coord_tilde for right face) must stay finite (no 0*inf NaN)
+    z_out = torch.tensor([[20.0, 0.5]], dtype=torch.float64)
+    y_out = model.to(dtype=torch.float64)(z_out)
+    assert torch.isfinite(y_out).all()
+
+    # 2. Negative time must NOT receive the t=0 boundary slope hack; near-zero wall rounding at t=0 MUST
+    x_coord = float(model.step_coord_tilde.item())
+    z_neg = torch.tensor([[x_coord, -0.1]], dtype=torch.float64, requires_grad=True)
+    out_neg = model(z_neg)
+    grad_neg = torch.autograd.grad(out_neg.sum(), z_neg)[0]
+    res_neg = torch.autograd.grad(model.residual_net(z_neg).sum(), z_neg)[0]
+    assert torch.allclose(grad_neg, res_neg, atol=1e-12)
+
+    z_eps = torch.tensor([[x_coord - 1e-16, 0.0]], dtype=torch.float64, requires_grad=True)
+    out_eps = model(z_eps)
+    grad_eps = torch.autograd.grad(out_eps.sum(), z_eps)[0]
+    res_eps = torch.autograd.grad(model.residual_net(z_eps).sum(), z_eps)[0]
+    expected_slope_delta = -float(model.dist_sign.item() * model.delta_theta_step.item() * model.step_biot.item())
+    assert torch.allclose(grad_eps[:, 0] - res_eps[:, 0], torch.full_like(grad_eps[:, 0], expected_slope_delta), atol=1e-10)
+
+    # 3. Simultaneous constant Dirichlet + constant Robin (as in Case-2B) chooses Dirichlet cleanly
+    mat = MaterialProperties(name="Steel", k=50.0, rho=7800.0, cp=500.0)
+    mixed = ProblemSpec(
+        case_id="Custom-Mixed",
+        description="Mixed test",
+        dimension=1,
+        Lx=0.2,
+        t_max=100.0,
+        material=mat,
+        ic_fn=lambda x: np.full_like(x, 400.0, dtype=np.float64),
+        bcs={
+            "left": BoundaryCondition(kind="dirichlet", value=300.0),
+            "right": BoundaryCondition(kind="robin", h=500.0, t_inf=300.0),
+        },
+        is_step_discontinuous=True,
+    )
+    sp = resolve_step_lift_params(mixed)
+    assert sp.face_name == "left" and sp.step_biot is None
+
+    # 4. Two constant Dirichlet faces are genuinely ambiguous and must raise ValueError
+    two_dir = ProblemSpec(
+        case_id="Custom-TwoDir",
+        description="Two Dirichlet",
+        dimension=1,
+        Lx=0.2,
+        t_max=100.0,
+        material=mat,
+        ic_fn=lambda x: np.full_like(x, 400.0, dtype=np.float64),
+        bcs={
+            "left": BoundaryCondition(kind="dirichlet", value=300.0),
+            "right": BoundaryCondition(kind="dirichlet", value=350.0),
+        },
+        is_step_discontinuous=True,
+    )
+    with pytest.raises(ValueError, match="exactly one"):
+        resolve_step_lift_params(two_dir)
+
+    # 5. Custom sudden Robin problem receives (401, 801) refinement pair via problem parameter
+    custom_rob = ProblemSpec(
+        case_id="Custom-Robin",
+        description="Custom Robin",
+        dimension=1,
+        Lx=0.2,
+        t_max=100.0,
+        material=mat,
+        ic_fn=lambda x: np.full_like(x, 400.0, dtype=np.float64),
+        bcs={
+            "left": BoundaryCondition(kind="neumann", value=0.0),
+            "right": BoundaryCondition(kind="robin", h=500.0, t_inf=300.0),
+        },
+        is_step_discontinuous=True,
+    )
+    assert energy_refinement_levels("Custom-Robin", custom_rob) == (401, 801)
+
+
+def test_validate_step_lift_state_buffers_shared_helper_and_none_biot_guard() -> None:
+    """Shared validate_step_lift_state_buffers enforces exact step_biot presence/absence across model.py and core.py."""
+    import io
+    import json
+    from thermosim.backend.core import CheckpointCache
+    from thermosim.pinn.model import validate_step_lift_state_buffers
+
+    # 1. Valid Case-1A (Robin step_biot=2.0) passes and round-trips through CheckpointCache._load_snapshot
+    prob_rob = get_canonical_case("Case-1A")
+    cfg_rob = PINNConfig.for_problem(prob_rob, model_type="step_lifted", hidden_layers=(8, 8))
+    model_rob = build_pinn_model(prob_rob.dimension, cfg_rob, problem=prob_rob)
+    state_rob = model_rob.state_dict()
+    sp = validate_step_lift_state_buffers(state_rob, prob_rob)
+    assert sp is not None and sp["step_biot"] is not None
+
+    buf = io.BytesIO()
+    torch.save(state_rob, buf)
+    man = json.dumps({"case": {"dimension": 1}, "pinn_config": cfg_rob.model_dump(mode="json")}).encode("utf-8")
+    loaded, _cfg, _man = CheckpointCache._load_snapshot(buf.getvalue(), man, problem=prob_rob, source_label="mem:1A")
+    assert isinstance(loaded, type(model_rob)) and loaded.step_biot is not None
+
+    # 2. Removing step_biot from a Robin state_dict MUST fail (None vs positive Biot mismatch)
+    state_no_biot = {k: v for k, v in state_rob.items() if k != "step_biot"}
+    with pytest.raises(ValueError, match="step_biot"):
+        validate_step_lift_state_buffers(state_no_biot, prob_rob)
+
+    # 3. Adding even a tiny step_biot (1e-15) to a Dirichlet Case-2B state_dict MUST fail (not swallowed by atol=1e-12)
+    prob_dir = get_canonical_case("Case-2B")
+    cfg_dir = PINNConfig.for_problem(prob_dir, model_type="step_lifted", hidden_layers=(8, 8))
+    state_dir = build_pinn_model(prob_dir.dimension, cfg_dir, problem=prob_dir).state_dict()
+    state_dir["step_biot"] = torch.tensor(1e-15, dtype=torch.float64)
+    with pytest.raises(ValueError, match="step_biot"):
+        validate_step_lift_state_buffers(state_dir, prob_dir)

@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 import numpy as np
 
-from thermosim.physics import ProblemSpec, get_canonical_case, resolve_step_lift_params
+from thermosim.physics import ProblemSpec, get_canonical_case
 
 if TYPE_CHECKING:
     from thermosim.pinn import PINNConfig, PINNModel

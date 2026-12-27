@@ -19,6 +19,8 @@ ACTIVE_JOB_STATUSES = ("queued", "claimed", "running", "uploading")
 SERVER_WORKER_ID = "server-cpu"
 _SERVER_LOST_MESSAGE = "The server restarted or stopped twice while solving this run. Start it again."
 _WORKER_LOST_MESSAGE = "GPU worker lease expired (workstation offline or slept)."
+_QUEUE_MAX_AGE = timedelta(hours=24)
+_QUEUE_EXPIRED_MESSAGE = "No GPU workstation took this run within 24 hours. Start it again when the workstation is online."
 
 
 def _utc_now() -> datetime:
@@ -1040,6 +1042,21 @@ class PostgresHybridRepository:
                     self._audit(cur, "system", "reaper", "lease_expired", sid, "failed", {"worker_id": wid})
                 if wid:
                     cur.execute("UPDATE workers SET active_job_id = NULL WHERE worker_id = %s AND active_job_id = %s", (wid, sid))
+            # A run no workstation has taken: it would hold one of its owner's slots for ever.
+            cur.execute(
+                """
+                UPDATE jobs
+                SET status = 'failed', stage = 'worker_lost', completed_at_utc = %s,
+                    validation_status = 'fail', validation_label = 'Not Validated (Execution Failed)',
+                    scientifically_validated = FALSE, error_json = %s::jsonb
+                WHERE status = 'queued' AND claimed_by_worker_id IS NULL AND created_at_utc < %s
+                RETURNING simulation_id
+                """,
+                (now, json.dumps({"code": "worker_lost", "message": _QUEUE_EXPIRED_MESSAGE}), now - _QUEUE_MAX_AGE),
+            )
+            for row in cur.fetchall():
+                failed_lost += 1
+                self._audit(cur, "system", "reaper", "queue_expired", row["simulation_id"], "failed", {})
         return {
             "nonces_purged": nonces_purged,
             "requeued": requeued,
@@ -2010,6 +2027,25 @@ class SQLiteHybridRepository:
                         self._audit("system", "reaper", "lease_expired", sid, "failed", {"worker_id": wid})
                     if wid:
                         self._conn.execute("UPDATE workers SET active_job_id = NULL WHERE worker_id = ? AND active_job_id = ?", (wid, sid))
+                # A run no workstation has taken: it would hold one of its owner's slots for ever.
+                for row in self._conn.execute(
+                    "SELECT simulation_id, created_at_utc FROM jobs WHERE status = 'queued' AND claimed_by_worker_id IS NULL"
+                ).fetchall():
+                    created = _parse_iso(row["created_at_utc"])
+                    if created is None or created >= now - _QUEUE_MAX_AGE:
+                        continue
+                    self._conn.execute(
+                        """
+                        UPDATE jobs
+                        SET status = 'failed', stage = 'worker_lost', completed_at_utc = ?,
+                            validation_status = 'fail', validation_label = 'Not Validated (Execution Failed)',
+                            scientifically_validated = 0, error_json = ?
+                        WHERE simulation_id = ?
+                        """,
+                        (now_s, json.dumps({"code": "worker_lost", "message": _QUEUE_EXPIRED_MESSAGE}), row["simulation_id"]),
+                    )
+                    failed_lost += 1
+                    self._audit("system", "reaper", "queue_expired", row["simulation_id"], "failed", {})
         return {
             "nonces_purged": nonces_purged,
             "requeued": requeued,

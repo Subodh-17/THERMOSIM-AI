@@ -18,7 +18,7 @@ from thermosim.backend.problem_resolver import (
     ResolvedProblem,
     bc_to_domain,
     build_ic_callable,
-    has_t0_dirichlet_ic_mismatch,
+    has_t0_boundary_ic_mismatch,
 )
 from thermosim.backend.schemas import (
     BoundaryConditionInput,
@@ -33,7 +33,7 @@ from thermosim.backend.services import (
     _ResolvedProblem,
     _bc_to_domain,
     _build_ic_callable,
-    _has_t0_dirichlet_ic_mismatch,
+    _has_t0_boundary_ic_mismatch,
 )
 
 
@@ -49,7 +49,7 @@ def test_task015_problem_resolver_isolation_and_compatibility_seams() -> None:
     assert ServicesBackendError is BackendError
     assert _ResolvedProblem is ResolvedProblem
     assert _build_ic_callable is build_ic_callable
-    assert _has_t0_dirichlet_ic_mismatch is has_t0_dirichlet_ic_mismatch
+    assert _has_t0_boundary_ic_mismatch is has_t0_boundary_ic_mismatch
     assert _bc_to_domain is bc_to_domain
 
 

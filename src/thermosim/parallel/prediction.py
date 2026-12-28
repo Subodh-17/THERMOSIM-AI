@@ -133,7 +133,7 @@ def predict_seq_cpu(
     torch.set_num_threads(1)
     _set_interop_single_thread()
     topo = detect_cpu_topology()
-    # Logical CPU 0 takes most OS interrupts on Windows; use the second P-core when there is one (audit F-07)
+    # Logical CPU 0 takes most OS interrupts on Windows; use the second P-core when there is one
     pin_ids = [topo.p_core_physical_ids[min(1, len(topo.p_core_physical_ids) - 1)]] if topo.p_core_physical_ids else []
     active_aff = apply_process_cpu_affinity(pin_ids) if pin_ids else saved_aff
     try:

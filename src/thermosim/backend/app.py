@@ -212,7 +212,7 @@ def create_app(
                         break
                     except asyncio.TimeoutError:
                         try:
-                            # Blocking DB + object-store I/O: keep it off the event loop (TASK 020 R1-ARCH-2).
+                            # Blocking DB + object-store I/O: keep it off the event loop.
                             await asyncio.to_thread(_reap_once)
                             svc.server_solver.wake()  # runs left over from a restart
                         except Exception:

@@ -353,7 +353,7 @@ def load_pinn_checkpoint(
     if isinstance(model, StepLiftedHeatPINN) and not all(
         k in cast_state for k in ("fo_max", "delta_theta_step", "step_coord_tilde", "dist_sign", "step_axis")
     ):
-        # Legacy bufferless Task 004F.6 candidate checkpoint: require exact match on residual_net.* keys
+        # Legacy bufferless candidate checkpoint: require exact match on residual_net.* keys
         expected_res_keys = set(model.residual_net.state_dict(prefix="residual_net.").keys())
         if set(cast_state.keys()) != expected_res_keys:
             raise ValueError(f"Key mismatch loading bufferless StepLiftedHeatPINN from {ckpt_path}.")

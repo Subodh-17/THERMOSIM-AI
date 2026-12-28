@@ -22,7 +22,7 @@ from thermosim.pinn.model import build_pinn_model, load_pinn_checkpoint
 from .config import detect_cpu_topology
 from .results import BenchmarkRecord, bootstrap_speedup_ci, summarize_timings
 
-# A speedup is only reported as reliable when the sequential baseline repeats within this CV (audit F-04)
+# A speedup is only reported as reliable when the sequential baseline repeats within this CV
 BASELINE_CV_LIMIT_PCT = 5.0
 
 
@@ -275,7 +275,7 @@ def run_training_benchmark_suite(
     cooldown_s: float = 0.0,
     work_dir: str | Path | None = None,
 ) -> list[BenchmarkRecord]:
-    """Interleaved training benchmark (audit F-04): `rounds` rounds, each running every mode once in a fresh
+    """Interleaved training benchmark: `rounds` rounds, each running every mode once in a fresh
     subprocess (one cold + `repeats` warm runs), with the mode order rotated every round so thermal and
     power drift hits all modes alike. Speedup = median(seq warm) / median(mode warm), with a bootstrap 95% CI.
     """

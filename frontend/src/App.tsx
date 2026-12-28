@@ -674,9 +674,11 @@ export default function App() {
     };
   }, [clearBootstrapTimers, loadBootstrap, stopPolling, invalidateComparison]);
 
+  // Only whether the server answered matters here: each health refresh is a new object, and loading the case again resets the form.
+  const serverAnswered = health !== null;
   useEffect(() => {
     let cancelled = false;
-    if (!selectedCaseId || !health) {
+    if (!selectedCaseId || !serverAnswered) {
       setCaseDetail(null);
       setIsLoadingCaseDetail(false);
       return;
@@ -705,7 +707,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [selectedCaseId, health]);
+  }, [selectedCaseId, serverAnswered]);
 
   const pollJobStatus = useCallback(
     (simId: string) => {

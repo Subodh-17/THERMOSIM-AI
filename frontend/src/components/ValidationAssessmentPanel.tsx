@@ -51,7 +51,7 @@ export function ValidationAssessmentPanel({ assessment }: ValidationAssessmentPa
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-4">
         {axes.map(([title, axis]) => {
           const tone = axisTone(axis.status);
-          // Neutral tile + tone-coloured edge and verdict: eight fully tinted tiles read as noise (TASK 020 UI audit).
+          // Neutral tile + tone-coloured edge and verdict: eight fully tinted tiles read as noise.
           const toneColor = badgeStyleForTone(tone).color;
           return (
             <div

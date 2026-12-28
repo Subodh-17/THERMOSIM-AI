@@ -346,7 +346,7 @@ class PostgresHybridRepository(_BaseHybridRepository):
 
         if self._conn is None or self._conn.closed or getattr(self._conn, "broken", False):
             # prepare_threshold=None disables server-side prepared statements for Supabase/Supavisor pooler safety
-            # Bounded waits (TASK 020 R1-ARCH-3): every API request shares this one connection behind a lock, so a
+            # Bounded waits: every API request shares this one connection behind a lock, so a
             # hung connect or query must fail fast instead of stalling the whole Cloud API.
             self._conn = psycopg.connect(
                 self._dsn,

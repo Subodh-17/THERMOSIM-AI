@@ -1,0 +1,36 @@
+# Temporary experiment, never merged: how often do the DDP workers crash while closing, and where?
+name: diag-ddp
+on:
+  push:
+    branches: [diag/ddp-exit-crash]
+permissions:
+  contents: read
+jobs:
+  stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [fast, spawn]
+        n: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -q torch==2.14.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -q -r infra/requirements-cloud.txt matplotlib
+      - run: sudo apt-get install -y -qq gdb >/dev/null && sudo mkdir -m 777 /cores && sudo sysctl -w kernel.core_pattern=/cores/core.%p
+      - name: Stress
+        env:
+          PYTHONPATH: src
+          OMP_NUM_THREADS: "1"
+        run: |
+          ulimit -c unlimited
+          if [ ${{ matrix.mode }} = fast ]; then python .github/diag/ddp_fast.py 150 4 2>err.txt
+          else for i in 1 2; do python .github/diag/ddp_spawn.py 150 2>err$i.txt & done; wait; cat err?.txt > err.txt; fi
+          echo "terminate lines: $(grep -c 'terminate called' err.txt)"
+          grep -v '^$' err.txt | sort | uniq -c | sort -rn | head -20 | cut -c1-250
+          ls /cores | wc -l
+          for c in $(ls -S /cores/* 2>/dev/null | tail -3); do echo "=== $c"; gdb -batch -ex "thread apply all bt 45" $(which python) $c 2>/dev/null | grep -E "^(Thread|#)" | cut -c1-260 | head -140; done

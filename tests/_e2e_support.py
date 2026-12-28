@@ -269,6 +269,8 @@ def wait_port_free(port: int, timeout: float = 15.0) -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         with socket.socket() as s:
+            if os.name != "nt":  # as servers do: Linux holds closed connections for 60 s; a live listener still fails the bind
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
                 s.bind(("127.0.0.1", port))
                 return

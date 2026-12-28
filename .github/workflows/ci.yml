@@ -52,7 +52,7 @@ jobs:
 
   networks-and-backend:
     # Everything that needs PyTorch but no graphics card: the five trained networks, the local API, and the job queue on a real PostgreSQL.
-    # Left out: browser tests, tests/test_parallel and tests marked `hardware` (they need this project's GPU laptop), and the lock-file test
+    # Left out: browser tests (the browser-tests job runs them), tests/test_parallel and tests marked `hardware` (they need this project's GPU laptop), and the lock-file test
     # (the lock names the CUDA build of PyTorch).
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -76,6 +76,40 @@ jobs:
           --ignore-glob="*e2e*" --ignore-glob="*_frontend*"
         env:
           THERMOSIM_TEST_POSTGRES_DSN: postgresql://postgres:ci-only@127.0.0.1:5432/postgres
+
+  browser-tests:
+    # The files that networks-and-backend ignores by name: browser tests (each builds the frontend and starts its own API) and the worker
+    # tests in test_hybrid_worker_e2e.py. The patterns pick up new files by themselves.
+    # Left out: test_network_separated_pg_e2e.py, which asserts a CUDA worker and starts its own PostgreSQL (GPU laptop only).
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: pip install torch==2.14.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -r infra/requirements-cloud.txt matplotlib pytest pytest-asyncio playwright==1.63.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Run browser tests (a skipped test fails the job)
+        shell: bash # pipefail: tee must not hide a pytest failure
+        env:
+          THERMOSIM_E2E_BROWSER_CHANNEL: chromium # the default is Edge, which only Windows has
+        run: |
+          PYTHONPATH=src:. python -m pytest -rfEs --durations=0 \
+            tests/test_*e2e*.py tests/test_*frontend*.py tests/test_hybrid/test_*e2e*.py \
+            --deselect tests/test_hybrid/test_network_separated_pg_e2e.py \
+            | tee "$RUNNER_TEMP/browser.txt"
+          if grep -qE '[0-9]+ skipped' "$RUNNER_TEMP/browser.txt"; then
+            echo "::error::Browser tests were skipped"; exit 1
+          fi
 
   frontend-build-and-test:
     runs-on: ubuntu-latest

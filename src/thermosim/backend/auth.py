@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import hashlib
-import hmac
 import time
 from typing import Any, Callable, Iterable
 
@@ -253,8 +252,3 @@ class WorkerSignatureVerifier:
             raise BackendError(401, "worker_replay_detected", "Worker request nonce already consumed.")
 
         return AuthenticatedWorker(worker_id=worker_id, status=status)
-
-
-def constant_time_equal_sha256(a: str, b: str) -> bool:
-    """Compare lowercase SHA-256 hex digests in constant time."""
-    return hmac.compare_digest(a.lower(), b.lower())

@@ -213,6 +213,20 @@ describe("App 30 s worker-health refresh", () => {
     }
   });
 
+  it("does not load the case again on a refresh, which would reset what the user typed in the form", async () => {
+    const setIntervalSpy = vi.spyOn(window, "setInterval");
+    vi.spyOn(apiClient, "getSystemInfo").mockResolvedValue(systemInfo("hybrid_api"));
+    vi.spyOn(apiClient, "getHealth").mockImplementation(async () => hybrid("online"));
+
+    render(<App />);
+    await waitFor(() => expect(idleRefreshCallbacks(setIntervalSpy)).toHaveLength(1));
+    await waitFor(() => expect(apiClient.getCaseDetail).toHaveBeenCalledTimes(1));
+    const tick = idleRefreshCallbacks(setIntervalSpy)[0][0] as () => void;
+    await act(async () => tick());
+    await act(async () => tick());
+    expect(apiClient.getCaseDetail).toHaveBeenCalledTimes(1);
+  });
+
   it("registers no idle refresh and makes no extra health requests in local mode", async () => {
     const setIntervalSpy = vi.spyOn(window, "setInterval");
     vi.spyOn(apiClient, "getSystemInfo").mockResolvedValue(systemInfo("local"));

@@ -33,35 +33,22 @@ from .schemas import ErrorDetail, ErrorResponse
 log = logging.getLogger("thermosim.backend")
 
 
-_MAX_PENDING_ORPHANS = 1024
+def _reap_and_delete_leftovers(repo: Any, art_store: Any) -> None:
+    """Reap expired jobs, then delete uploads of runs that did not complete.
 
-
-def _reap_with_orphan_retry(
-    repo: Any,
-    art_store: Any,
-    pending_orphans: dict[str, None],
-    *,
-    max_pending: int = _MAX_PENDING_ORPHANS,
-) -> None:
-    """Reap expired jobs and retry deleting any previously failed orphan object keys."""
-    reap_res = repo.reap_expired()
-    candidates = list(pending_orphans.keys())
-    for key in reap_res.get("orphan_object_keys", ()):
-        k = str(key)
-        if k not in pending_orphans:
-            candidates.append(k)
-    for orphan_key in candidates:
+    The job row names the file until it is gone, so a failed deletion is tried again on a later pass, also after a restart.
+    """
+    leftovers = repo.reap_expired()["leftover_objects"]
+    failed = 0
+    for simulation_id, object_key in leftovers:
         try:
-            art_store.delete_object(orphan_key)
-            pending_orphans.pop(orphan_key, None)
-        except Exception:
-            if orphan_key not in pending_orphans:
-                if len(pending_orphans) >= max_pending:
-                    evicted = next(iter(pending_orphans))
-                    pending_orphans.pop(evicted, None)
-                    log.warning("hybrid_orphan_cleanup_evicted object_key=%s", evicted)
-                pending_orphans[orphan_key] = None
-            log.warning("hybrid_orphan_cleanup_failed object_key=%s", orphan_key)
+            art_store.delete_object(object_key)
+            repo.clear_leftover_object_key(simulation_id, object_key)
+        except Exception as exc:
+            failed += 1
+            log.warning("hybrid_orphan_cleanup_failed object_key=%s err=%s", object_key, type(exc).__name__)
+    if leftovers:
+        log.info("hybrid_orphan_cleanup deleted=%d failed=%d", len(leftovers) - failed, failed)
 
 
 def _detect_uvicorn_server_config() -> Any | None:
@@ -200,10 +187,6 @@ def create_app(
             app_inst.state.hybrid_service = svc
 
             stop_reaper = asyncio.Event()
-            pending_orphans: dict[str, None] = {}
-
-            def _reap_once() -> None:
-                _reap_with_orphan_retry(repo, art_store, pending_orphans)
 
             async def _reaper_loop() -> None:
                 while not stop_reaper.is_set():
@@ -213,7 +196,7 @@ def create_app(
                     except asyncio.TimeoutError:
                         try:
                             # Blocking DB + object-store I/O: keep it off the event loop.
-                            await asyncio.to_thread(_reap_once)
+                            await asyncio.to_thread(_reap_and_delete_leftovers, repo, art_store)
                             svc.server_solver.wake()  # runs left over from a restart
                         except Exception:
                             log.exception("hybrid_reaper_error")

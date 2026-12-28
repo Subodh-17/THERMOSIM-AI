@@ -1,4 +1,4 @@
-"""Torch-free regression tests for orphan cleanup retry, bounded rate limiter, and queue_expired stage."""
+"""Torch-free regression tests for the bounded rate limiter and the queue_expired stage."""
 
 from __future__ import annotations
 
@@ -8,56 +8,12 @@ import pytest
 
 from fastapi.testclient import TestClient
 
-from thermosim.backend.app import _reap_with_orphan_retry
 from thermosim.backend.auth import AuthenticatedUser
 from thermosim.backend.core import BackendError
 from thermosim.backend.hybrid_repo import SQLiteHybridRepository
 from thermosim.backend.hybrid_service import HybridSimulationService
 
 from .hybrid_helpers import make_hybrid_harness
-
-
-def test_reap_orphan_cleanup_retries_and_bounds_pending() -> None:
-    """Failed orphan object deletions are retained, retried on next tick, and bounded by max_pending."""
-
-    class _FakeRepo:
-        def __init__(self, batches: list[list[str]]) -> None:
-            self._batches = list(batches)
-
-        def reap_expired(self) -> dict[str, object]:
-            keys = self._batches.pop(0) if self._batches else []
-            return {"orphan_object_keys": keys}
-
-    class _FakeStore:
-        def __init__(self) -> None:
-            self.fail_keys: set[str] = {"k1"}
-            self.deleted: list[str] = []
-
-        def delete_object(self, key: str) -> None:
-            if key in self.fail_keys:
-                raise RuntimeError("transient S3 503")
-            self.deleted.append(key)
-
-    repo = _FakeRepo([["k1", "k2"], []])
-    store = _FakeStore()
-    pending: dict[str, None] = {}
-
-    # Tick 1: k1 fails and is kept; k2 succeeds.
-    _reap_with_orphan_retry(repo, store, pending, max_pending=2)
-    assert list(pending.keys()) == ["k1"]
-    assert store.deleted == ["k2"]
-
-    # Tick 2: k1 succeeds on retry and is cleared from pending.
-    store.fail_keys.clear()
-    _reap_with_orphan_retry(repo, store, pending, max_pending=2)
-    assert pending == {}
-    assert store.deleted == ["k2", "k1"]
-
-    # Cap enforcement: oldest failed key is evicted when max_pending is exceeded.
-    store.fail_keys = {"a", "b", "c"}
-    repo_cap = _FakeRepo([["a", "b", "c"]])
-    _reap_with_orphan_retry(repo_cap, store, pending, max_pending=2)
-    assert list(pending.keys()) == ["b", "c"]
 
 
 def test_rate_limiter_prunes_expired_caps_keys_and_limits_reads(

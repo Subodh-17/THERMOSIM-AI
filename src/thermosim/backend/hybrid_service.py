@@ -664,6 +664,8 @@ class HybridSimulationService:
             # Execute external object deletion OUTSIDE the DB lock; if it fails, deletion_requested_at stays set
             # and storage quota keeps accounting for the artifact so retrying DELETE is completely safe.
             try:
+                for attempt in range(1, int(prep["row"]["attempt"])):  # normally gone already
+                    self.artifact_store.delete_object(build_attempt_object_key(user.sub, simulation_id, attempt))
                 self.artifact_store.delete_object(str(object_key))
             except BackendError as exc:
                 if exc.code == "artifact_store_auth_error":
@@ -1142,6 +1144,13 @@ class HybridSimulationService:
         if job_row is None:
             raise BackendError(409, "lease_lost", "Worker does not hold active lease for simulation.")
         obj_key = build_attempt_object_key(str(job_row["owner_sub"]), simulation_id, payload.attempt)
+        earlier = job_row.get("result_object_key")
+        if earlier and earlier != obj_key:
+            # The row can name one file only: remove the lost attempt's upload before this one takes its place.
+            try:
+                self.artifact_store.delete_object(str(earlier))
+            except Exception:
+                log.warning("orphan_artifact_cleanup_failed object_key=%s", earlier)  # delete_simulation removes it later
         self.repo.mark_uploading(
             simulation_id=simulation_id,
             worker_id=worker.worker_id,
@@ -1256,7 +1265,7 @@ class HybridSimulationService:
                 try:
                     self.artifact_store.delete_object(obj_key)
                     if exc.code == "simulation_cancelled":
-                        self.repo.clear_failed_object_key(simulation_id, obj_key)
+                        self.repo.clear_leftover_object_key(simulation_id, obj_key)
                     elif exc.code == "storage_quota_exceeded":
                         self.repo.release_upload_reservation(
                             simulation_id=simulation_id,
@@ -1288,7 +1297,7 @@ class HybridSimulationService:
         if obj_key:
             try:
                 self.artifact_store.delete_object(str(obj_key))
-                self.repo.clear_failed_object_key(simulation_id, str(obj_key))
+                self.repo.clear_leftover_object_key(simulation_id, str(obj_key))
                 row = {**row, "result_object_key": None, "reserved_upload_bytes": 0}
             except Exception:
                 # Keep result_object_key & reserved bytes counted in storage quota until deletion succeeds.

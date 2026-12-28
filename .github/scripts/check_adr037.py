@@ -7,18 +7,37 @@ import re
 import subprocess
 import sys
 
-AI_COAUTHOR_PATTERN = re.compile(
-    r"^\s*co-authored-by\s*:.*("
-    r"anthropic|claude|openai|chatgpt|codex|copilot|gemini|antigravity|cursor|"
-    r"devin|windsurf|codeium|cody|sourcegraph|noreply@anthropic\.com|"
-    r"users\.noreply\.github\.com.*bot|ai[-_\s]?assistant"
-    r")",
+AI_COAUTHOR_EMAIL_PATTERN = re.compile(
+    r"^\s*co-authored-by\s*:.*<\s*("
+    r"[^>]*(?:anthropic\.com|openai\.com|cursor\.sh|codeium\.com|devin\.ai|cognition\.ai|"
+    r"windsurf\.com|sourcegraph\.com|github\.copilot)"
+    r"|(?:copilot|claude|gemini|codex|cursor|devin|windsurf|codeium|cody|ai-assistant)"
+    r"(?:\[bot\])?@[^>]*"
+    r"|\d+\+(?:copilot|claude|gemini|codex|cursoragent|devin-ai-integration|coderabbitai)"
+    r"(?:\[bot\])?@users\.noreply\.github\.com"
+    r"|[^>]*(?:claude|copilot|chatgpt|codex|antigravity|gemini|ai[-_\s]?assistant)\[bot\]"
+    r"[^>]*)\s*>",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+AI_COAUTHOR_NAME_PATTERN = re.compile(
+    r"^\s*co-authored-by\s*:\s*("
+    r"claude(?:\s+(?:opus|sonnet|haiku|code|\d[\d.]*))?"
+    r"|github\s+copilot(?:\s+agent)?"
+    r"|chatgpt|openai\s+codex|google\s+gemini|antigravity"
+    r"|cursor\s+agent|devin\s+ai|windsurf|codeium|sourcegraph\s+cody"
+    r"|ai[-_\s]?assistant"
+    r")\s*<",
     re.IGNORECASE | re.MULTILINE,
 )
 
 
 def check_message(message: str, label: str = "<message>") -> list[str]:
-    return [f"{label}: {line.strip()}" for line in message.splitlines() if AI_COAUTHOR_PATTERN.search(line)]
+    return [
+        f"{label}: {line.strip()}"
+        for line in message.splitlines()
+        if AI_COAUTHOR_EMAIL_PATTERN.search(line) or AI_COAUTHOR_NAME_PATTERN.search(line)
+    ]
 
 
 def check_git_range(rev_range: str) -> list[str]:

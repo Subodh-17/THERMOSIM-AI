@@ -142,9 +142,6 @@ class DomainDecomposedHeatPINN(nn.Module):
         self.k_sub = [float(problem.material.k)] * config.n_subdomains
         self.k_ref = max(max(self.k_sub), 1e-12)
 
-    def _to_theta(self, T_si: np.ndarray | torch.Tensor) -> np.ndarray | torch.Tensor:
-        return (T_si - float(self.scaling.T_ref)) / float(self.scaling.Delta_T_ref)
-
     def _to_T(self, theta: np.ndarray | torch.Tensor) -> np.ndarray | torch.Tensor:
         return float(self.scaling.T_ref) + float(self.scaling.Delta_T_ref) * theta
 

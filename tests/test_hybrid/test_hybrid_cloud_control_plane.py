@@ -630,10 +630,10 @@ def test_hardening_orphan_cleanup_idempotent_complete_and_rate_limit(tmp_path: P
         with pytest.raises(Exception, match="not found"):
             art.head_object_length(up1["object_key"])
 
-        # Lease expiry on Job 1 reports orphan_object_keys cleanly to reaper
+        # Lease expiry on Job 1 hands its upload to the clean-up
         h["clock"].advance(35.0)
         reap_res = repo.reap_expired()
-        assert up1["object_key"] in reap_res["orphan_object_keys"]
+        assert (sids[1], up1["object_key"]) in reap_res["leftover_objects"]
 
 
 def test_hybrid_health_reports_real_queue_counts(tmp_path: Path) -> None:

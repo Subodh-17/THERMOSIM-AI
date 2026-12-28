@@ -251,6 +251,8 @@ def test_package2r_frontend_badges_polling_race_and_csv_provenance() -> None:
             page2.wait_for_timeout(180)  # allow first poll fetch to enter flight
             page2.locator("button", has_text="Cancel (").click()
             page2.get_by_test_id("workspace-terminal-status").wait_for(timeout=5000)
+            page2.wait_for_timeout(600)  # the server state is refreshed after a cancel
+            assert page2.get_by_label("Time steps nt (odd)").input_value() == "17", "the refresh reset the form"
 
             # Submit simB while simA's delayed running poll arrives late; wait past 0.5s
             page2.get_by_label("Time steps nt (odd)").fill("19")

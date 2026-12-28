@@ -21,7 +21,7 @@ jobs:
           python-version: "3.11"
       - run: pip install -q torch==2.14.0 --index-url https://download.pytorch.org/whl/cpu
       - run: pip install -q -r infra/requirements-cloud.txt matplotlib
-      - run: sudo apt-get install -y -qq gdb >/dev/null && sudo mkdir -m 777 /cores && sudo sysctl -w kernel.core_pattern=/cores/core.%p
+      - run: (sudo apt-get update -qq && sudo apt-get install -y -qq gdb) >/dev/null || echo NO_GDB; sudo mkdir -m 777 /cores && sudo sysctl -w kernel.core_pattern=/cores/core.%p
       - name: Stress
         env:
           PYTHONPATH: src

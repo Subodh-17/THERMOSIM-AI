@@ -12,8 +12,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [fast, spawn]
-        n: [1, 2, 3]
+        code: [old, new]
+        n: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,9 +28,10 @@ jobs:
           OMP_NUM_THREADS: "1"
         run: |
           ulimit -c unlimited
-          if [ ${{ matrix.mode }} = fast ]; then python .github/diag/ddp_fast.py 150 4 2>err.txt
-          else for i in 1 2; do python .github/diag/ddp_spawn.py 150 2>err$i.txt & done; wait; cat err?.txt > err.txt; fi
+          if [ ${{ matrix.code }} = new ]; then cp .github/diag/training_new.py src/thermosim/parallel/training.py; fi
+          git diff --stat
+          SNAP=1 python .github/diag/ddp_spawn.py 5 2>snap.txt; grep SNAP snap.txt | sort | uniq -c
+          for i in 1 2 3; do SWITCH=20 python .github/diag/ddp_spawn.py 170 2>err$i.txt & done; wait; cat err?.txt > err.txt
           echo "terminate lines: $(grep -c 'terminate called' err.txt)"
-          grep -v '^$' err.txt | sort | uniq -c | sort -rn | head -20 | cut -c1-250
-          ls /cores | wc -l
-          for c in $(ls -S /cores/* 2>/dev/null | tail -3); do echo "=== $c"; gdb -batch -ex "thread apply all bt 45" $(which python) $c 2>/dev/null | grep -E "^(Thread|#)" | cut -c1-260 | head -140; done
+          grep -v '^$' err.txt | sort | uniq -c | sort -rn | head -5 | cut -c1-250
+          for c in $(ls /cores/* 2>/dev/null | head -4); do echo "=== $c"; gdb -batch -ex "bt 30" $(which python) $c 2>/dev/null | grep -E "^#" | grep -oE "c10d::[A-Za-z:~]+|gloo::[a-zA-Z:]+|take_gil|std::terminate|PyThread_exit_thread" | uniq | tr '\n' ' '; done

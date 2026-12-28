@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import socket
 import subprocess
 import sys
 import textwrap
@@ -27,6 +28,7 @@ from _e2e_support import (
     assert_not_historical,
     new_run_dir,
     prune_runs,
+    wait_port_free,
 )
 
 # Child that starts a grandchild, reports both pids, then lives until killed.
@@ -182,6 +184,18 @@ def test_missing_frontend_dependencies_fail_with_actionable_message(monkeypatch:
     monkeypatch.setattr(_e2e_support, "FRONTEND_DIR", tmp_path)
     with pytest.raises(AssertionError, match=r"Prerequisite missing: .*vite\.js not found.*npm ci"):
         _e2e_support.vite_entry()
+
+
+def test_port_check_ignores_closed_connections_but_not_a_live_server() -> None:
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        port = server.getsockname()[1]
+        with socket.create_connection(("127.0.0.1", port)) as client:
+            conn, _ = server.accept()
+            conn.close()  # the server closes first, so Linux keeps its side of the connection for 60 s
+            assert client.recv(1) == b""
+        with pytest.raises(AssertionError, match="still in use"):
+            wait_port_free(port, timeout=0.3)
+    wait_port_free(port, timeout=1.0)
 
 
 def test_started_processes_use_this_checkout():

@@ -49,7 +49,7 @@
     outline-offset: 2px;
   }
 
-  /* Locked canonical parameters must look locked (TASK 011 A-L-2). */
+  /* Locked canonical parameters must look locked. */
   input:disabled,
   select:disabled,
   textarea:disabled {

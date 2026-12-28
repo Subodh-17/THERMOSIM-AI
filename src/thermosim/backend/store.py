@@ -487,7 +487,7 @@ class JobStore:
         results_evicted = 0
         rows_deleted = 0
         # Unlink only after COMMIT: a crash mid-eviction then leaves orphan files (swept by recover()),
-        # never committed rows that point at deleted files (TASK 011 / Package 3 L-5).
+        # never committed rows that point at deleted files.
         doomed: list[str] = []
         evicted_ids: list[str] = []
         with self._lock:

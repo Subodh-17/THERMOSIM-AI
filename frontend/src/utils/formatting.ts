@@ -70,7 +70,7 @@ export function isCaseDimensionless(unitsText: string | undefined | null): boole
   return Boolean(unitsText && unitsText.toLowerCase().startsWith("dimensionless"));
 }
 
-// TASK 011 A-L-1: human-readable labels for backend enums. The raw value stays in data, exports and tooltips.
+// Human-readable labels for backend enums. The raw value stays in data, exports and tooltips.
 const EXECUTION_MODE_LABELS: Record<string, string> = {
   pinn: "PINN",
   pinn_pretrained: "Pretrained PINN",

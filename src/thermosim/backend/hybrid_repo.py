@@ -1046,13 +1046,13 @@ class PostgresHybridRepository:
             cur.execute(
                 """
                 UPDATE jobs
-                SET status = 'failed', stage = 'worker_lost', completed_at_utc = %s,
+                SET status = 'failed', stage = 'queue_expired', completed_at_utc = %s,
                     validation_status = 'fail', validation_label = 'Not Validated (Execution Failed)',
                     scientifically_validated = FALSE, error_json = %s::jsonb
                 WHERE status = 'queued' AND claimed_by_worker_id IS NULL AND created_at_utc < %s
                 RETURNING simulation_id
                 """,
-                (now, json.dumps({"code": "worker_lost", "message": _QUEUE_EXPIRED_MESSAGE}), now - _QUEUE_MAX_AGE),
+                (now, json.dumps({"code": "queue_expired", "message": _QUEUE_EXPIRED_MESSAGE}), now - _QUEUE_MAX_AGE),
             )
             for row in cur.fetchall():
                 failed_lost += 1
@@ -2037,12 +2037,12 @@ class SQLiteHybridRepository:
                     self._conn.execute(
                         """
                         UPDATE jobs
-                        SET status = 'failed', stage = 'worker_lost', completed_at_utc = ?,
+                        SET status = 'failed', stage = 'queue_expired', completed_at_utc = ?,
                             validation_status = 'fail', validation_label = 'Not Validated (Execution Failed)',
                             scientifically_validated = 0, error_json = ?
                         WHERE simulation_id = ? AND status = 'queued' AND claimed_by_worker_id IS NULL
                         """,
-                        (now_s, json.dumps({"code": "worker_lost", "message": _QUEUE_EXPIRED_MESSAGE}), row["simulation_id"]),
+                        (now_s, json.dumps({"code": "queue_expired", "message": _QUEUE_EXPIRED_MESSAGE}), row["simulation_id"]),
                     )
                     failed_lost += 1
                     self._audit("system", "reaper", "queue_expired", row["simulation_id"], "failed", {})

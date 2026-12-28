@@ -59,7 +59,16 @@ class BoundaryCondition(BaseModel):
             res = np.asarray(self.fn(coords, t), dtype=np.float64)
             if res.ndim == 0:
                 return np.full(coords.shape[0], float(res), dtype=np.float64)
-            return res.reshape(-1).astype(np.float64)
+            if res.ndim > 2 or (res.ndim == 2 and res.shape[1] != 1):
+                raise ValueError(
+                    f"BoundaryCondition fn returned invalid shape {res.shape} for {coords.shape[0]} boundary points."
+                )
+            flat = res.reshape(-1)
+            if flat.shape[0] != coords.shape[0]:
+                raise ValueError(
+                    f"BoundaryCondition fn returned {flat.shape[0]} values for {coords.shape[0]} boundary points."
+                )
+            return flat.astype(np.float64)
         scalar = self.t_inf if self.kind == "robin" else self.value
         assert scalar is not None
         return np.full(coords.shape[0], float(scalar), dtype=np.float64)

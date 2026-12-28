@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 import time
-from typing import Any
+from typing import Any, Callable
 
 import numpy as np
 import torch
@@ -254,6 +254,7 @@ def train_domain_decomposed_pinn(
     *,
     nx_eval: int = 101,
     nt_eval: int = 101,
+    cancel_check: Callable[[], bool] | None = None,
 ) -> tuple[DomainDecomposedHeatPINN, SubdomainMetrics]:
     """Train a 1D spatial XPINN/cPINN with Adam + float64 L-BFGS polish and validate."""
     enforce_tf32_off()
@@ -341,6 +342,8 @@ def train_domain_decomposed_pinn(
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=config.adam_steps, eta_min=1e-4)
     final_loss_val = float("nan")
     for _ in range(config.adam_steps):
+        if cancel_check is not None and cancel_check():
+            raise InterruptedError("Simulation cancelled by request.")
         opt.zero_grad(set_to_none=True)
         loss = _compute_total_loss()
         loss.backward()
@@ -350,6 +353,8 @@ def train_domain_decomposed_pinn(
         final_loss_val = float(loss.detach().cpu().item())
 
     if config.lbfgs_max_iter > 0:
+        if cancel_check is not None and cancel_check():
+            raise InterruptedError("Simulation cancelled by request.")
         lbfgs = torch.optim.LBFGS(
             model.parameters(),
             lr=1.0,
@@ -359,6 +364,8 @@ def train_domain_decomposed_pinn(
         )
 
         def _closure() -> torch.Tensor:
+            if cancel_check is not None and cancel_check():
+                raise InterruptedError("Simulation cancelled by request.")
             lbfgs.zero_grad(set_to_none=True)
             loss_v = _compute_total_loss()
             loss_v.backward()

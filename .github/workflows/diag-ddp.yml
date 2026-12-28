@@ -8,12 +8,12 @@ permissions:
 jobs:
   stress:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         code: [old, new]
-        n: [1, 2, 3, 4, 5]
+        n: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -31,7 +31,7 @@ jobs:
           if [ ${{ matrix.code }} = new ]; then cp .github/diag/training_new.py src/thermosim/parallel/training.py; fi
           git diff --stat
           SNAP=1 python .github/diag/ddp_spawn.py 5 2>snap.txt; grep SNAP snap.txt | sort | uniq -c
-          for i in 1 2 3; do SWITCH=20 python .github/diag/ddp_spawn.py 170 2>err$i.txt & done; wait; cat err?.txt > err.txt
+          for i in 1 2 3; do SWITCH=20 python .github/diag/ddp_spawn.py 400 2>err$i.txt & done; wait; cat err?.txt > err.txt
           echo "terminate lines: $(grep -c 'terminate called' err.txt)"
           grep -v '^$' err.txt | sort | uniq -c | sort -rn | head -5 | cut -c1-250
           for c in $(ls /cores/* 2>/dev/null | head -4); do echo "=== $c"; gdb -batch -ex "bt 30" $(which python) $c 2>/dev/null | grep -E "^#" | grep -oE "c10d::[A-Za-z:~]+|gloo::[a-zA-Z:]+|take_gil|std::terminate|PyThread_exit_thread" | uniq | tr '\n' ' '; done

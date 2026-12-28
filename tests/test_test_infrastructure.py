@@ -182,3 +182,8 @@ def test_missing_frontend_dependencies_fail_with_actionable_message(monkeypatch:
     monkeypatch.setattr(_e2e_support, "FRONTEND_DIR", tmp_path)
     with pytest.raises(AssertionError, match=r"Prerequisite missing: .*vite\.js not found.*npm ci"):
         _e2e_support.vite_entry()
+
+
+def test_started_processes_use_this_checkout():
+    out = subprocess.run([sys.executable, "-c", "import thermosim; print(thermosim.__file__)"], capture_output=True, text=True, check=True).stdout
+    assert Path(out.strip()).resolve().is_relative_to(Path(__file__).resolve().parents[1])

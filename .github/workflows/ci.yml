@@ -7,6 +7,31 @@ on:
     branches: [master]
 
 jobs:
+  adr-037-commit-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Check commit messages for prohibited AI Co-Authored-By trailers (ADR-037)
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            RANGE="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+          else
+            BEFORE="${{ github.event.before }}"
+            if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+              RANGE="HEAD~1..HEAD"
+            else
+              RANGE="${BEFORE}..${{ github.sha }}"
+            fi
+          fi
+          echo "Checking commit range: $RANGE"
+          python .github/scripts/check_adr037.py "$RANGE"
+
   cloud-api-torch-free:
     runs-on: ubuntu-latest
     steps:

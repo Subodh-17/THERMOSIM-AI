@@ -86,6 +86,25 @@ def test_boundary_condition_eval_value_validates_callable_shape() -> None:
         bc_wrong_shape.eval_value(coords, t)
 
 
+@pytest.mark.parametrize(
+    "bad_fn",
+    [
+        lambda c, _t: float("nan"),
+        lambda c, _t: float("inf"),
+        lambda c, _t: float("-inf"),
+        lambda c, _t: np.array([300.0, np.nan, 300.0, 300.0, 300.0]),
+        lambda c, _t: np.array([300.0, 300.0, np.inf, 300.0, 300.0]),
+        lambda c, _t: np.full((5, 1), -np.inf),
+    ],
+)
+def test_boundary_condition_eval_value_rejects_non_finite_callable(bad_fn) -> None:
+    coords = np.zeros((5, 2), dtype=np.float64)
+    t = np.zeros((5,), dtype=np.float64)
+    bc = BoundaryCondition(kind="dirichlet", fn=bad_fn)
+    with pytest.raises(ValueError, match="non-finite"):
+        bc.eval_value(coords, t)
+
+
 def test_evaluate_analytical_rejects_callable_bc_fn_clearly() -> None:
     x = np.linspace(0.0, 0.1, 5)
     t = np.linspace(0.0, 1.0, 3)

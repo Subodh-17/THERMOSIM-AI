@@ -58,6 +58,10 @@ class BoundaryCondition(BaseModel):
         if self.fn is not None:
             res = np.asarray(self.fn(coords, t), dtype=np.float64)
             if res.ndim == 0:
+                if not np.isfinite(res):
+                    raise ValueError(
+                        f"BoundaryCondition fn returned non-finite value {float(res)!r}."
+                    )
                 return np.full(coords.shape[0], float(res), dtype=np.float64)
             if res.ndim > 2 or (res.ndim == 2 and res.shape[1] != 1):
                 raise ValueError(
@@ -68,6 +72,8 @@ class BoundaryCondition(BaseModel):
                 raise ValueError(
                     f"BoundaryCondition fn returned {flat.shape[0]} values for {coords.shape[0]} boundary points."
                 )
+            if not np.all(np.isfinite(flat)):
+                raise ValueError("BoundaryCondition fn returned non-finite values.")
             return flat.astype(np.float64)
         scalar = self.t_inf if self.kind == "robin" else self.value
         assert scalar is not None

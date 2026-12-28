@@ -320,10 +320,10 @@ class HybridSimulationService:
         self._rate_last_prune = time.monotonic()
 
     def _check_rate_limit(self, owner_sub: str, action: str) -> None:
-        now_m = time.monotonic()
-        cutoff = now_m - 60.0
         key = (owner_sub, action)
         with self._rate_lock:
+            now_m = time.monotonic()
+            cutoff = now_m - 60.0
             if (now_m - self._rate_last_prune) >= 60.0 or now_m < self._rate_last_prune:
                 stale = [k for k, dq in self._rate_buckets.items() if not dq or dq[-1] <= cutoff]
                 for k in stale:

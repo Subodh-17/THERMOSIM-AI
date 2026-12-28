@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections import defaultdict, deque
+from collections import OrderedDict, deque
 from datetime import datetime, timezone
 import hmac
 import json
@@ -314,16 +314,39 @@ class HybridSimulationService:
         self._canonical_hashes = self._load_expected_checkpoint_hashes()
         self.server_solver = ServerSolver(self)
         self._rate_lock = threading.Lock()
-        self._rate_buckets: dict[tuple[str, str], deque[float]] = defaultdict(deque)
+        self._rate_buckets: OrderedDict[tuple[str, str], deque[float]] = OrderedDict()
         self._rate_limit_per_min = max(1, int(os.environ.get("THERMOSIM_RATE_LIMIT_PER_MIN", "60")))
+        self._rate_max_keys = max(1, int(os.environ.get("THERMOSIM_RATE_MAX_KEYS", "10000")))
+        self._rate_last_prune = time.monotonic()
 
     def _check_rate_limit(self, owner_sub: str, action: str) -> None:
-        now_m = time.monotonic()
         key = (owner_sub, action)
         with self._rate_lock:
-            q = self._rate_buckets[key]
-            while q and (now_m - q[0]) > 60.0:
-                q.popleft()
+            now_m = time.monotonic()
+            cutoff = now_m - 60.0
+            if (now_m - self._rate_last_prune) >= 60.0 or now_m < self._rate_last_prune:
+                stale = [k for k, dq in self._rate_buckets.items() if not dq or dq[-1] <= cutoff]
+                for k in stale:
+                    self._rate_buckets.pop(k, None)
+                self._rate_last_prune = now_m
+            q = self._rate_buckets.get(key)
+            if q is not None:
+                while q and q[0] <= cutoff:
+                    q.popleft()
+                if not q:
+                    self._rate_buckets.pop(key, None)
+                    q = None
+            if q is None:
+                if len(self._rate_buckets) >= self._rate_max_keys:
+                    stale = [k for k, dq in self._rate_buckets.items() if not dq or dq[-1] <= cutoff]
+                    for k in stale:
+                        self._rate_buckets.pop(k, None)
+                    while len(self._rate_buckets) >= self._rate_max_keys:
+                        self._rate_buckets.popitem(last=False)
+                q = deque()
+                self._rate_buckets[key] = q
+            else:
+                self._rate_buckets.move_to_end(key)
             if len(q) >= self._rate_limit_per_min:
                 raise BackendError(
                     429,
@@ -541,6 +564,7 @@ class HybridSimulationService:
 
     def list_simulations(self, user: AuthenticatedUser, *, limit: int = 25, offset: int = 0) -> SimulationListResponse:
         require_role(user, ("viewer", "runner", "admin"))
+        self._check_rate_limit(user.sub, "list")
         rows, total = self.repo.list_jobs_for_owner(user.sub, limit=limit, offset=offset)
         items: list[SimulationHistoryItem] = []
         for row in rows:
@@ -779,6 +803,7 @@ class HybridSimulationService:
         auto_downsample: bool = False,
     ) -> SimulationResultsResponse:
         require_role(user, ("viewer", "runner", "admin"))
+        self._check_rate_limit(user.sub, "results")
         row = self._require_owner_job(simulation_id, user)
         resp, _T_sl = self._prepare_results_payload(
             row,
@@ -800,6 +825,7 @@ class HybridSimulationService:
         dtype: DTypeName = "float64",
     ) -> bytes:
         require_role(user, ("viewer", "runner", "admin"))
+        self._check_rate_limit(user.sub, "results")
         row = self._require_owner_job(simulation_id, user)
         max_binary = max(self.settings.max_response_points, self.settings.max_canonical_2d_grid_points)
         resp, T_sl = self._prepare_results_payload(

@@ -134,6 +134,10 @@ def evaluate_analytical(
         return solve_case_0_analytical(x, t, alpha=alpha)
     if cid == "Case-1A":
         rb = problem.bcs["right"]
+        if rb.fn is not None or rb.t_inf is None:
+            raise ValueError(
+                "evaluate_analytical('Case-1A') requires a constant scalar Robin t_inf; callable bc.fn is not supported."
+            )
         return solve_case_1a_analytical(
             x,
             t,
@@ -147,14 +151,20 @@ def evaluate_analytical(
     if cid == "Case-1B":
         return solve_case_1b_analytical(x, t, L=problem.Lx, alpha=alpha)
     if cid == "Case-1C":
+        lb = problem.bcs["left"]
+        rb = problem.bcs["right"]
+        if lb.fn is not None or rb.fn is not None or lb.value is None or rb.value is None:
+            raise ValueError(
+                "evaluate_analytical('Case-1C') requires constant scalar Dirichlet boundary values; callable bc.fn is not supported."
+            )
         return solve_case_1c_analytical(
             x,
             t,
             L=problem.Lx,
             alpha=alpha,
             T0=float(problem.eval_ic(np.array([0.0]))[0]),
-            TL=float(problem.bcs["left"].value),
-            TR=float(problem.bcs["right"].value),
+            TL=float(lb.value),
+            TR=float(rb.value),
         )
     if cid == "Case-2A":
         assert y is not None and problem.Ly is not None

@@ -136,6 +136,8 @@ def train_pinn(
 
     lbfgs_elapsed = 0.0
     if run_lbfgs:
+        if cancel_check is not None and cancel_check():
+            raise InterruptedError("Simulation cancelled by request.")
         _sync_if_cuda(device)
         t_lbfgs = time.perf_counter()
         model = model.to(dtype=torch.float64)
@@ -152,6 +154,8 @@ def train_pinn(
         lbfgs_evals = [0]
 
         def closure() -> torch.Tensor:
+            if cancel_check is not None and cancel_check():
+                raise InterruptedError("Simulation cancelled by request.")
             lbfgs.zero_grad(set_to_none=True)
             loss_val, _ = compute_pinn_losses(model, batch_lbfgs, scaling.Fo_max, cfg)
             if not torch.isfinite(loss_val):

@@ -2040,7 +2040,7 @@ class SQLiteHybridRepository:
                         SET status = 'failed', stage = 'worker_lost', completed_at_utc = ?,
                             validation_status = 'fail', validation_label = 'Not Validated (Execution Failed)',
                             scientifically_validated = 0, error_json = ?
-                        WHERE simulation_id = ?
+                        WHERE simulation_id = ? AND status = 'queued' AND claimed_by_worker_id IS NULL
                         """,
                         (now_s, json.dumps({"code": "worker_lost", "message": _QUEUE_EXPIRED_MESSAGE}), row["simulation_id"]),
                     )

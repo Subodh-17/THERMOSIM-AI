@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any, Iterator, Literal
 import uuid
 
 import numpy as np
+from pydantic import ValidationError
 from scipy.interpolate import RegularGridInterpolator
 
 from thermosim.physics import (
@@ -1469,7 +1470,7 @@ class SimulationManager:
                 prob, _is_canon = self.problem_resolver.build_problem_spec(req_orig)
         except BackendError:
             raise
-        except Exception as exc:
+        except (ValidationError, ValueError, TypeError, KeyError) as exc:
             raise BackendError(
                 409,
                 "simulation_results_corrupt",

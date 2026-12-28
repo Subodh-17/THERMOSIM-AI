@@ -1356,7 +1356,7 @@ class SQLiteHybridRepository(_BaseHybridRepository):
             with self._lock:
                 self._conn.execute("SELECT 1").fetchone()
             return True
-        except Exception:
+        except sqlite3.Error:
             return False
 
     @staticmethod

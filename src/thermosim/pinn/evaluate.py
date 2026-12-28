@@ -49,7 +49,7 @@ class PINNEvaluationResult:
     post_step_energy_balance: EnergyBalanceResult | None = None
     q_bdry_by_face: dict[str, float] = field(default_factory=dict)
     full_interval_q_bdry_by_face: dict[str, float] = field(default_factory=dict)
-    # Quadrature-robust diagnostics (audit F-03): fixed E_scale denominator, and stored energy vs reference
+    # Quadrature-robust diagnostics: fixed E_scale denominator, and stored energy vs reference
     energy_imbalance_fixed_scale_max: float | None = None
     delta_u_vs_ref_max_rel: float | None = None
 

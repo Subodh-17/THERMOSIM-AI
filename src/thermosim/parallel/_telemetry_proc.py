@@ -1,4 +1,4 @@
-"""Out-of-process telemetry sampler (audit F-07).
+"""Out-of-process telemetry sampler.
 
 Run as a plain script (`python -P _telemetry_proc.py <pid> <interval_s> <gpu 0|1> <cpu_id>`): it imports
 neither torch nor thermosim, pins itself to its own logical CPU, and samples the target process tree so the

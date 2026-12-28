@@ -34,7 +34,7 @@ class WorkerConfig:
 
     def __post_init__(self) -> None:
         if self.max_concurrent_jobs != 1:
-            raise ValueError("TASK 018 enforces max_concurrent_jobs=1 on initial local GPU worker.")
+            raise ValueError("The GPU worker runs one job at a time: max_concurrent_jobs must be 1.")
         if self.heartbeat_interval_s <= 0 or self.poll_interval_s <= 0:
             raise ValueError("Intervals must be > 0.")
 
@@ -231,7 +231,7 @@ class WorkerRunner:
                         pass
 
             # Keep heartbeating (lease renewal) through serialization, upload and /complete: a 32 MiB upload on a
-            # home uplink can outlast the 30 s lease (TASK 020 R1-ARCH-1). The `finally` below stops it.
+            # home uplink can outlast the 30 s lease. The `finally` below stops it.
             with self._active_lock:
                 self._active_local_id = None
                 self._active_stage = "uploading"

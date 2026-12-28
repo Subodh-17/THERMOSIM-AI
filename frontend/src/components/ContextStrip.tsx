@@ -35,7 +35,7 @@ const STATUS_COLOR: Record<string, string> = {
   cancelled: "var(--text-secondary)",
 };
 
-/** TASK 011 A-L-4: always-visible session context (active case, run state, validation), derived only from existing state. */
+/** Always-visible session context (active case, run state, validation), derived only from existing state. */
 export function ContextStrip({
   selectedCaseId,
   activeJob,

@@ -46,7 +46,7 @@ def _monitor_cpu_id() -> int:
 
 
 class TelemetryMonitor:
-    """Resource monitor running in a separate OS process pinned to its own logical CPU (audit F-07).
+    """Resource monitor running in a separate OS process pinned to its own logical CPU.
 
     CPU % is process-tree CPU time over wall time (100 = one logical core), not host-wide load.
     GPU % is NVML "utilization.gpu", i.e. the fraction of time a kernel was running (busy %), not SM occupancy.

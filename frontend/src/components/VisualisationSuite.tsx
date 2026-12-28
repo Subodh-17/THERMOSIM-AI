@@ -271,7 +271,7 @@ export function VisualisationSuite({
     <div className="space-y-5">
       {/* Header Summary & Validation Banner */}
       <section className="rounded-lg border p-4" style={cardStyle}>
-        {/* Tabs sit beside the title only from 2xl: at 1440 px they wrapped to two rows (TASK 020 UI audit). */}
+        {/* Tabs sit beside the title only from 2xl: at 1440 px they wrapped to two rows. */}
         <div className="flex flex-col justify-between gap-3 2xl:flex-row 2xl:items-center">
           <div>
             <div className="flex flex-wrap items-center gap-2">

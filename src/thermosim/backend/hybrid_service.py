@@ -1236,9 +1236,9 @@ class HybridSimulationService:
                 max_user_storage_bytes=self.settings.max_user_storage_bytes,
             )
             return self._row_to_status(row)
-        except Exception as exc:
+        except BackendError as exc:
             # Clean up uncommitted/invalid/cancelled attempt artifact so poisoned blobs never linger in R2
-            if isinstance(exc, BackendError) and exc.code in {
+            if exc.code in {
                 "artifact_size_mismatch",
                 "artifact_checksum_mismatch",
                 "artifact_size_invalid",

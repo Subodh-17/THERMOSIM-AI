@@ -14,6 +14,10 @@ from typing import Any
 
 import torch
 import torch.distributed as dist
+# Must be loaded before a process group exists. Otherwise DDP loads it, and its functions then keep the group as a default
+# argument for good: its Gloo threads outlive destroy_process_group(), and one that is still cleaning up when Python shuts
+# down aborts the process (exit code -6).
+import torch.distributed.nn  # noqa: F401
 import torch.nn as nn
 
 from thermosim.physics.problem import ProblemSpec

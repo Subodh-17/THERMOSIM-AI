@@ -215,8 +215,9 @@ class WorkerRunner:
                             except Exception:
                                 pass
                             break
-                    except Exception:
-                        pass
+                        log.warning("worker_heartbeat_rejected job_id=%s status=%d", remote_id, api_err.status_code)
+                    except Exception as exc:  # the next beat tries again; three missed beats lose the lease
+                        log.warning("worker_heartbeat_failed job_id=%s err=%s", remote_id, type(exc).__name__)
 
             hb_thread = threading.Thread(target=_hb_loop, name=f"worker-hb-{remote_id}", daemon=True)
             hb_thread.start()

@@ -33,6 +33,7 @@ from _e2e_support import (
     FRONTEND_DIR,
     ManagedProcess,
     free_port,
+    new_run_dir,
     node_executable,
     vite_entry,
     wait_http_ok,
@@ -601,8 +602,7 @@ def test_network_separated_pg_cloud_api_outbound_rtx5070_worker_and_browser_e2e(
                 browser.close()
 
             # Write verifiable integration evidence artifact
-            ev_dir = repo_root() / "reports" / "task019_evidence"
-            ev_dir.mkdir(parents=True, exist_ok=True)
+            ev_dir = new_run_dir("pg-e2e")
             (ev_dir / "pg_rtx5070_e2e.json").write_text(
                 json.dumps(
                     {

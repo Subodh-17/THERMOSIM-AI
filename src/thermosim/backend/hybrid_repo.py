@@ -20,6 +20,7 @@ SERVER_WORKER_ID = "server-cpu"
 _SERVER_LOST_MESSAGE = "The server restarted or stopped twice while solving this run. Start it again."
 _WORKER_LOST_MESSAGE = "GPU worker lease expired (workstation offline or slept)."
 _QUEUE_MAX_AGE = timedelta(hours=24)
+_LEFTOVERS_PER_PASS = 20  # picked at random, so files that cannot be deleted do not keep the others waiting
 _QUEUE_EXPIRED_MESSAGE = "No GPU workstation took this run within 24 hours. Start it again when the workstation is online."
 
 
@@ -158,8 +159,8 @@ class HybridJobRepository(Protocol):
         cancelled: bool = False,
         clear_object_key: bool = True,
     ) -> dict[str, Any]: ...
-    def clear_failed_object_key(self, simulation_id: str, object_key: str) -> None: ...
-    def reap_expired(self) -> dict[str, int]: ...
+    def clear_leftover_object_key(self, simulation_id: str, object_key: str) -> None: ...
+    def reap_expired(self) -> dict[str, Any]: ...
     def list_audit_events(self, *, target_id: str | None = None, limit: int = 100) -> list[dict[str, Any]]: ...
 
 
@@ -1073,14 +1074,14 @@ class PostgresHybridRepository(_BaseHybridRepository):
             self._audit(cur, "worker", worker_id, "job_failed", simulation_id, status, {"code": error_code})
             return updated
 
-    def clear_failed_object_key(self, simulation_id: str, object_key: str) -> None:
+    def clear_leftover_object_key(self, simulation_id: str, object_key: str) -> None:
         with self._tx() as cur:
             cur.execute(
                 """
                 UPDATE jobs
                 SET result_object_key = NULL, reserved_upload_bytes = 0
                 WHERE simulation_id = %s
-                  AND status IN ('failed', 'cancelled')
+                  AND status NOT IN ('completed', 'uploading')
                   AND result_object_key = %s
                 """,
                 (simulation_id, object_key),
@@ -1091,7 +1092,6 @@ class PostgresHybridRepository(_BaseHybridRepository):
         requeued = 0
         failed_lost = 0
         cancelled = 0
-        orphan_object_keys: list[str] = []
         with self._tx() as cur:
             cur.execute("DELETE FROM worker_nonces WHERE expires_at < %s", (now,))
             nonces_purged = max(0, int(cur.rowcount))
@@ -1108,9 +1108,6 @@ class PostgresHybridRepository(_BaseHybridRepository):
             for row in expired:
                 sid = row["simulation_id"]
                 wid = row["claimed_by_worker_id"]
-                obj_key = row.get("result_object_key")
-                if obj_key:
-                    orphan_object_keys.append(str(obj_key))
                 if row["cancel_requested_at"] is not None:
                     err_json = json.dumps({"code": "simulation_cancelled", "message": "Simulation cancelled while worker lease expired."})
                     cur.execute(
@@ -1118,8 +1115,7 @@ class PostgresHybridRepository(_BaseHybridRepository):
                         UPDATE jobs
                         SET status = 'cancelled', stage = 'cancelled', completed_at_utc = %s,
                             validation_status = 'fail', validation_label = 'Not Validated (Execution Cancelled)',
-                            scientifically_validated = FALSE, error_json = %s::jsonb, result_object_key = NULL,
-                            reserved_upload_bytes = 0
+                            scientifically_validated = FALSE, error_json = %s::jsonb
                         WHERE simulation_id = %s
                         """,
                         (now, err_json, sid),
@@ -1130,11 +1126,10 @@ class PostgresHybridRepository(_BaseHybridRepository):
                         """
                         UPDATE jobs
                         SET status = 'queued', stage = 'queued', claimed_by_worker_id = %s,
-                            lease_expires_at = NULL, heartbeat_at = NULL, result_object_key = NULL,
-                            reserved_upload_bytes = 0
+                            lease_expires_at = NULL, heartbeat_at = %s
                         WHERE simulation_id = %s
                         """,
-                        (wid if wid == SERVER_WORKER_ID else None, sid),
+                        (wid if wid == SERVER_WORKER_ID else None, now, sid),
                     )
                     requeued += 1
                     self._audit(cur, "system", "reaper", "lease_requeued", sid, "queued", {"attempt": row["attempt"]})
@@ -1145,8 +1140,7 @@ class PostgresHybridRepository(_BaseHybridRepository):
                         UPDATE jobs
                         SET status = 'failed', stage = 'worker_lost', completed_at_utc = %s,
                             validation_status = 'fail', validation_label = 'Not Validated (Execution Failed)',
-                            scientifically_validated = FALSE, error_json = %s::jsonb, result_object_key = NULL,
-                            reserved_upload_bytes = 0
+                            scientifically_validated = FALSE, error_json = %s::jsonb
                         WHERE simulation_id = %s
                         """,
                         (now, err_json, sid),
@@ -1155,14 +1149,15 @@ class PostgresHybridRepository(_BaseHybridRepository):
                     self._audit(cur, "system", "reaper", "lease_expired", sid, "failed", {"worker_id": wid})
                 if wid:
                     cur.execute("UPDATE workers SET active_job_id = NULL WHERE worker_id = %s AND active_job_id = %s", (wid, sid))
-            # A run no workstation has taken: it would hold one of its owner's slots for ever.
+            # A run no workstation has taken: it would hold one of its owner's slots for ever. A requeued run waits from its requeue (heartbeat_at).
             cur.execute(
                 """
                 UPDATE jobs
                 SET status = 'failed', stage = 'queue_expired', completed_at_utc = %s,
                     validation_status = 'fail', validation_label = 'Not Validated (Execution Failed)',
                     scientifically_validated = FALSE, error_json = %s::jsonb
-                WHERE status = 'queued' AND claimed_by_worker_id IS NULL AND created_at_utc < %s
+                WHERE status = 'queued' AND claimed_by_worker_id IS NULL
+                  AND GREATEST(created_at_utc, heartbeat_at) < %s
                 RETURNING simulation_id
                 """,
                 (now, json.dumps({"code": "queue_expired", "message": _QUEUE_EXPIRED_MESSAGE}), now - _QUEUE_MAX_AGE),
@@ -1170,12 +1165,22 @@ class PostgresHybridRepository(_BaseHybridRepository):
             for row in cur.fetchall():
                 failed_lost += 1
                 self._audit(cur, "system", "reaper", "queue_expired", row["simulation_id"], "failed", {})
+            # Uploads whose run did not complete. The row keeps the name, and the space it holds, until the file is gone.
+            cur.execute(
+                f"""
+                SELECT simulation_id, result_object_key FROM jobs
+                WHERE result_object_key IS NOT NULL AND status NOT IN ('completed', 'uploading')
+                  AND results_expired = FALSE
+                ORDER BY random() LIMIT {_LEFTOVERS_PER_PASS}
+                """
+            )
+            leftovers = [(str(row["simulation_id"]), str(row["result_object_key"])) for row in cur.fetchall()]
         return {
             "nonces_purged": nonces_purged,
             "requeued": requeued,
             "failed_lost": failed_lost,
             "cancelled": cancelled,
-            "orphan_object_keys": orphan_object_keys,
+            "leftover_objects": leftovers,
         }
 
     def list_audit_events(self, *, target_id: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
@@ -2002,7 +2007,7 @@ class SQLiteHybridRepository(_BaseHybridRepository):
                 assert updated is not None
                 return updated
 
-    def clear_failed_object_key(self, simulation_id: str, object_key: str) -> None:
+    def clear_leftover_object_key(self, simulation_id: str, object_key: str) -> None:
         with self._lock:
             with self._conn:
                 self._conn.execute(
@@ -2010,7 +2015,7 @@ class SQLiteHybridRepository(_BaseHybridRepository):
                     UPDATE jobs
                     SET result_object_key = NULL, reserved_upload_bytes = 0
                     WHERE simulation_id = ?
-                      AND status IN ('failed', 'cancelled')
+                      AND status NOT IN ('completed', 'uploading')
                       AND result_object_key = ?
                     """,
                     (simulation_id, object_key),
@@ -2022,7 +2027,6 @@ class SQLiteHybridRepository(_BaseHybridRepository):
         requeued = 0
         failed_lost = 0
         cancelled = 0
-        orphan_object_keys: list[str] = []
         with self._lock:
             with self._conn:
                 all_nonces = self._conn.execute("SELECT worker_id, nonce, expires_at FROM worker_nonces").fetchall()
@@ -2042,8 +2046,6 @@ class SQLiteHybridRepository(_BaseHybridRepository):
                         continue
                     sid = row["simulation_id"]
                     wid = row["claimed_by_worker_id"]
-                    if row["result_object_key"]:
-                        orphan_object_keys.append(str(row["result_object_key"]))
                     if row["cancel_requested_at"] is not None:
                         err_json = json.dumps({"code": "simulation_cancelled", "message": "Simulation cancelled while worker lease expired."})
                         self._conn.execute(
@@ -2051,8 +2053,7 @@ class SQLiteHybridRepository(_BaseHybridRepository):
                             UPDATE jobs
                             SET status = 'cancelled', stage = 'cancelled', completed_at_utc = ?,
                                 validation_status = 'fail', validation_label = 'Not Validated (Execution Cancelled)',
-                                scientifically_validated = 0, error_json = ?, result_object_key = NULL,
-                                reserved_upload_bytes = 0
+                                scientifically_validated = 0, error_json = ?
                             WHERE simulation_id = ?
                             """,
                             (now_s, err_json, sid),
@@ -2063,11 +2064,10 @@ class SQLiteHybridRepository(_BaseHybridRepository):
                             """
                             UPDATE jobs
                             SET status = 'queued', stage = 'queued', claimed_by_worker_id = ?,
-                                lease_expires_at = NULL, heartbeat_at = NULL, result_object_key = NULL,
-                                reserved_upload_bytes = 0
+                                lease_expires_at = NULL, heartbeat_at = ?
                             WHERE simulation_id = ?
                             """,
-                            (wid if wid == SERVER_WORKER_ID else None, sid),
+                            (wid if wid == SERVER_WORKER_ID else None, now_s, sid),
                         )
                         requeued += 1
                         self._audit("system", "reaper", "lease_requeued", sid, "queued", {"attempt": row["attempt"]})
@@ -2078,8 +2078,7 @@ class SQLiteHybridRepository(_BaseHybridRepository):
                             UPDATE jobs
                             SET status = 'failed', stage = 'worker_lost', completed_at_utc = ?,
                                 validation_status = 'fail', validation_label = 'Not Validated (Execution Failed)',
-                                scientifically_validated = 0, error_json = ?, result_object_key = NULL,
-                                reserved_upload_bytes = 0
+                                scientifically_validated = 0, error_json = ?
                             WHERE simulation_id = ?
                             """,
                             (now_s, err_json, sid),
@@ -2088,12 +2087,12 @@ class SQLiteHybridRepository(_BaseHybridRepository):
                         self._audit("system", "reaper", "lease_expired", sid, "failed", {"worker_id": wid})
                     if wid:
                         self._conn.execute("UPDATE workers SET active_job_id = NULL WHERE worker_id = ? AND active_job_id = ?", (wid, sid))
-                # A run no workstation has taken: it would hold one of its owner's slots for ever.
+                # A run no workstation has taken: it would hold one of its owner's slots for ever. A requeued run waits from its requeue (heartbeat_at).
                 for row in self._conn.execute(
-                    "SELECT simulation_id, created_at_utc FROM jobs WHERE status = 'queued' AND claimed_by_worker_id IS NULL"
+                    "SELECT simulation_id, created_at_utc, heartbeat_at FROM jobs WHERE status = 'queued' AND claimed_by_worker_id IS NULL"
                 ).fetchall():
-                    created = _parse_iso(row["created_at_utc"])
-                    if created is None or created >= now - _QUEUE_MAX_AGE:
+                    waiting_since = _parse_iso(row["heartbeat_at"] or row["created_at_utc"])
+                    if waiting_since is None or waiting_since >= now - _QUEUE_MAX_AGE:
                         continue
                     self._conn.execute(
                         """
@@ -2107,12 +2106,24 @@ class SQLiteHybridRepository(_BaseHybridRepository):
                     )
                     failed_lost += 1
                     self._audit("system", "reaper", "queue_expired", row["simulation_id"], "failed", {})
+                # Uploads whose run did not complete. The row keeps the name, and the space it holds, until the file is gone.
+                leftovers = [
+                    (str(row["simulation_id"]), str(row["result_object_key"]))
+                    for row in self._conn.execute(
+                        f"""
+                        SELECT simulation_id, result_object_key FROM jobs
+                        WHERE result_object_key IS NOT NULL AND status NOT IN ('completed', 'uploading')
+                          AND results_expired = 0
+                        ORDER BY random() LIMIT {_LEFTOVERS_PER_PASS}
+                        """
+                    ).fetchall()
+                ]
         return {
             "nonces_purged": nonces_purged,
             "requeued": requeued,
             "failed_lost": failed_lost,
             "cancelled": cancelled,
-            "orphan_object_keys": orphan_object_keys,
+            "leftover_objects": leftovers,
         }
 
     def list_audit_events(self, *, target_id: str | None = None, limit: int = 100) -> list[dict[str, Any]]:

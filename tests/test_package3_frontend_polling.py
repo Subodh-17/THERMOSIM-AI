@@ -31,9 +31,6 @@ BROWSER_CHANNEL = os.environ.get("THERMOSIM_E2E_BROWSER_CHANNEL", "msedge")
 
 def _spawn_backend(api_port: int, fe_port: int, runs_dir, log_path) -> ManagedProcess:
     env_be = os.environ.copy()
-    src_path = str(REPO_ROOT / "src")
-    existing_pp = env_be.get("PYTHONPATH", "")
-    env_be["PYTHONPATH"] = f"{src_path}{os.pathsep}{existing_pp}" if existing_pp else src_path
     env_be["THERMOSIM_RUNS_DIR"] = str(runs_dir)
     env_be["THERMOSIM_CORS_ORIGINS"] = f"http://127.0.0.1:{fe_port},http://localhost:{fe_port}"
     env_be["PYTHONUNBUFFERED"] = "1"
@@ -554,8 +551,8 @@ def test_m3_frontend_truthful_polling_restart_20s_failure_reconnect_and_run_swit
                 page.get_by_role("button", name="Run Simulation").wait_for(timeout=5000)
 
                 page.get_by_role("button", name="Run Simulation").click()
-                page.locator('[data-testid="workspace-terminal-status"]').wait_for(timeout=6000)
-                assert sim_b in page.locator('[data-testid="workspace-terminal-status"]').inner_text()
+                # The line names job A until the server has answered for B.
+                page.locator('[data-testid="workspace-terminal-status"]', has_text=sim_b).wait_for(timeout=6000)
 
                 # Release Run A's stale HTTP request AFTER Run B became active
                 release_stale_a.set()
@@ -683,8 +680,8 @@ def test_m3_frontend_truthful_polling_restart_20s_failure_reconnect_and_run_swit
                 page.get_by_role("button", name="Cancel (", exact=False).click()
                 page.get_by_role("button", name="Run Simulation").wait_for(timeout=5000)
                 page.get_by_role("button", name="Run Simulation").click()
-                page.locator('[data-testid="workspace-terminal-status"]').wait_for(timeout=6000)
-                assert sim_d in page.locator('[data-testid="workspace-terminal-status"]').inner_text()
+                # The line names job C until the server has answered for D.
+                page.locator('[data-testid="workspace-terminal-status"]', has_text=sim_d).wait_for(timeout=6000)
                 # Actually settle the delayed fetch response for sim_c AFTER sim_d is active
                 page.evaluate("() => window.__resolveStaleCPoll && window.__resolveStaleCPoll()")
                 page.wait_for_timeout(300)

@@ -21,7 +21,7 @@ from thermosim.backend.artifacts import (
     map_storage_http_error,
     serialize_npz_uncompressed_bytes,
 )
-from thermosim.backend.auth import WorkerSignatureVerifier
+from thermosim.backend.auth import AuthenticatedUser, WorkerSignatureVerifier
 from thermosim.backend.core import DEFAULT_MAX_STORAGE_BYTES, BackendError, BackendSettings
 from thermosim.backend.hybrid_repo import PostgresHybridRepository, SQLiteHybridRepository
 from .hybrid_helpers import (
@@ -560,3 +560,43 @@ def test_cors_preflight_allows_delete_only_for_trusted_origin(tmp_path: Path) ->
         assert preflight_bad.status_code == 400
     finally:
         h.close()
+
+
+def test_a_second_attempts_upload_and_the_owners_deletion_remove_the_lost_attempts_file(tmp_path: Path) -> None:
+    """The job row can name one file, so attempt 1's upload goes before attempt 2 takes its place, or at the latest with the run."""
+    _raw, sha, nbytes, _meta, _snap = _sample_npz()
+    h = _Harness(tmp_path, max_storage_bytes=10 * nbytes)
+    try:
+        for storage_down in (False, True):
+            sid = h.submit("user_1").json()["simulation_id"]
+            keys = []
+            for attempt in (1, 2):
+                assert h.worker_post("/api/internal/workers/jobs/claim", {}).json()["job"]["attempt"] == attempt
+                if storage_down and attempt == 2:
+                    delete, h.store.delete_object = h.store.delete_object, _refuse
+                up = h.worker_post(f"/api/internal/workers/jobs/{sid}/upload-url", {"attempt": attempt, "result_bytes": nbytes, "result_sha256": sha})
+                assert up.status_code == 200
+                keys.append(up.json()["object_key"])
+                h.store.write_direct(keys[-1], b"x")
+                if attempt == 1:
+                    h.clock.advance(60.0)
+                    assert h.repo.reap_expired()["requeued"] == 1  # the clean-up itself has not run yet
+            if storage_down:
+                h.store.delete_object = delete
+            assert _stored(h, keys) == ([True, True] if storage_down else [False, True])
+            row = h.repo.get_job_for_owner(sid, "user_1")
+            h.repo.complete_job(simulation_id=sid, worker_id=h.worker_id, attempt=2, object_key=keys[1], result_sha256=sha, result_bytes=nbytes, execution_time_s=1.0,
+                                validation_status="pass", validation_label="x", scientifically_validated=False, metadata_json={}, snapshot_json={})
+            assert row["result_object_key"] == keys[1]
+            h.app.state.hybrid_service.delete_simulation(sid, AuthenticatedUser(sub="user_1", role="runner"))
+            assert _stored(h, keys) == [False, False]
+    finally:
+        h.close()
+
+
+def _refuse(_key: str) -> None:
+    raise BackendError(502, "artifact_store_unreachable", "down")
+
+
+def _stored(h: _Harness, keys: list[str]) -> list[bool]:
+    return [h.store._safe_path(k).exists() for k in keys]

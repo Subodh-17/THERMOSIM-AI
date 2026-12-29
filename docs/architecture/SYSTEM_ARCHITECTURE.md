@@ -94,7 +94,7 @@
 
 ### 2.7 Frontend (`frontend/`)
 - **Responsibility:** React + TypeScript + Vite single-page scientific workbench using Tailwind CSS and shadcn/ui:
-  - **Simulation Workspace:** Config selector (1D rod, 2D plate, multi-BC), interactive parameter controls ($k, \rho, c_p, T_0$, BC type/values, $t_{\max}$), and Run/Mode selector.
+  - **Simulation page:** Config selector (1D rod, 2D plate, multi-BC), interactive parameter controls ($k, \rho, c_p, T_0$, BC type/values, $t_{\max}$), and Run/Mode selector.
   - **Comparison & Validation Panel:** Live KPI cards ($L_2$ relative error, RMSE, energy balance drift, compute time) and side-by-side PINN vs Reference views.
   - **Parallel Benchmark Dashboard:** Speedup, execution time breakdown, CPU/GPU resource utilization, and accuracy-parity charts.
   - Responsive layout, keyboard-accessible controls, clear loading/error states, and strict SI unit labeling.

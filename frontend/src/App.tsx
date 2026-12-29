@@ -157,6 +157,10 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>(
     () => readStoredActiveTab(ALLOWED_TABS) ?? "overview",
   );
+  // A new view starts at its top, not at the scroll position of the old one.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [activeTab]);
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [systemInfo, setSystemInfo] = useState<SystemInfoResponse | null>(null);
   const [cases, setCases] = useState<CaseSummaryResponse[]>([]);
@@ -1428,8 +1432,8 @@ export default function App() {
         )}
 
         {activeTab === "results" && results && (
-          <PanelErrorBoundary title="Results & Visualisation" resetKey={`${results.simulation_id}-${theme}`}>
-            <Suspense fallback={<PanelLoadingFallback label="Results & Visualisation Suite" />}>
+          <PanelErrorBoundary title="Results" resetKey={`${results.simulation_id}-${theme}`}>
+            <Suspense fallback={<PanelLoadingFallback label="results" />}>
               <LazyVisualisationSuite
                 results={results}
                 comparison={comparison}
@@ -1444,8 +1448,8 @@ export default function App() {
         )}
 
         {activeTab === "benchmarks" && (
-          <PanelErrorBoundary title="Parallel Benchmark Lab" resetKey={`${activeTab}-${theme}`}>
-            <Suspense fallback={<PanelLoadingFallback label="Parallel Benchmark Lab" />}>
+          <PanelErrorBoundary title="Benchmarks" resetKey={`${activeTab}-${theme}`}>
+            <Suspense fallback={<PanelLoadingFallback label="benchmarks" />}>
               <LazyBenchmarkLab
                 cases={cases}
                 health={health}

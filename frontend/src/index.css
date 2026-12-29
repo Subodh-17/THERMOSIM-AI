@@ -5,13 +5,17 @@
 @theme {
   --radius-md: 0.25rem;
   --radius-lg: 0.3125rem;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5;
   --font-sans: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
 }
 
 @layer base {
   body {
     font-family: var(--font-sans);
-    font-size: 14px;
+    font-size: 15px;
     line-height: 1.55;
     background-color: var(--bg-canvas);
     color: var(--text-primary);
@@ -56,6 +60,7 @@
     background-color: var(--bg-subtle) !important;
     border-style: dashed !important;
     color: var(--text-secondary) !important;
+    -webkit-text-fill-color: var(--text-secondary);
     cursor: not-allowed;
     opacity: 1;
   }

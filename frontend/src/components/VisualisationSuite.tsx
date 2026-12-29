@@ -154,7 +154,7 @@ export function VisualisationSuite({
           },
         ],
         primaryLayout: {
-          title: { text: `1D Spatial Temperature Profile (${tLabel})`, font: { size: 13 } },
+          title: { text: `Temperature along x (${tLabel})`, font: { size: 15 } },
           xaxis: { title: { text: `x [${spaceU}]` } },
           yaxis: {
             title: { text: `Temperature [${tempU}]` },
@@ -181,7 +181,7 @@ export function VisualisationSuite({
           },
         ],
         spaceTimeLayout: {
-          title: { text: "Spatiotemporal Evolution T(x, t)", font: { size: 13 } },
+          title: { text: "Temperature over position and time", font: { size: 15 } },
           xaxis: { title: { text: `x [${spaceU}]` } },
           yaxis: { title: { text: `t [${timeU}]` } },
           shapes: [
@@ -214,7 +214,7 @@ export function VisualisationSuite({
           },
         ],
         primaryLayout: {
-          title: { text: `3D Temperature Surface T(x, y, ${tLabel})`, font: { size: 13 } },
+          title: { text: `Temperature surface (${tLabel})`, font: { size: 15 } },
           scene: {
             xaxis: { title: { text: `x [${spaceU}]` } },
             yaxis: { title: { text: `y [${spaceU}]` } },
@@ -245,7 +245,7 @@ export function VisualisationSuite({
         },
       ],
       primaryLayout: {
-        title: { text: `2D Temperature Heatmap (${tLabel})`, font: { size: 13 } },
+        title: { text: `Temperature (${tLabel})`, font: { size: 15 } },
         xaxis: {
           title: { text: `x [${spaceU}]` },
           range: [coordinates.x[0], coordinates.x[nx - 1]],
@@ -279,7 +279,7 @@ export function VisualisationSuite({
                 {metadata.case_id}
               </h1>
               <span
-                className="rounded border px-2 py-0.5 text-[11px]"
+                className="rounded border px-2 py-0.5 text-xs"
                 style={{
                   backgroundColor: "var(--bg-subtle)",
                   borderColor: "var(--border-subtle)",
@@ -291,14 +291,14 @@ export function VisualisationSuite({
               <span
                 data-testid="overall-validation-badge"
                 data-validation-tone={overallToneCode}
-                className="rounded border px-2 py-0.5 text-[11px] font-medium"
+                className="rounded border px-2 py-0.5 text-xs font-medium"
                 style={badgeStyleForTone(overallToneCode)}
               >
                 {activeAssessment?.overall_label ?? metadata.validation_disclaimer ?? "Insufficient Validation Evidence"}
               </span>
             </div>
             <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
-              {activeAssessment?.historical_vs_live_note ?? metadata.validation_disclaimer} &bull; Sim ID:{" "}
+              {activeAssessment?.historical_vs_live_note ?? metadata.validation_disclaimer} &bull; Run:{" "}
               <span className="mono-num" style={{ color: "var(--text-primary)" }}>
                 {results.simulation_id}
               </span>{" "}
@@ -336,7 +336,7 @@ export function VisualisationSuite({
                         className="ml-1 underline"
                         style={{ color: "var(--accent-fg)" }}
                       >
-                        Load Full Resolution
+                        Load full resolution
                       </button>
                     </>
                   )}
@@ -354,7 +354,7 @@ export function VisualisationSuite({
                       className="ml-1 underline"
                       style={{ color: "var(--accent-fg)" }}
                     >
-                      Load Lossless float64
+                      Load exact values (float64)
                     </button>
                   </>
                 )}
@@ -364,10 +364,10 @@ export function VisualisationSuite({
           <div role="tablist" aria-label="Results view modes" className="flex flex-wrap gap-1.5 2xl:shrink-0">
             {(
               [
-                ["field", "Heatmap & Animation"],
-                ["charts", "Scientific Charts"],
-                ["compare", "PINN vs Reference"],
-                ["provenance", "Metadata & Export"],
+                ["field", "Temperature"],
+                ["charts", "Charts"],
+                ["compare", "Compare"],
+                ["provenance", "Details and export"],
               ] as [VizSubTab, string][]
             ).map(([id, label]) => (
               <button
@@ -397,7 +397,6 @@ export function VisualisationSuite({
           </div>
         </div>
 
-        {activeAssessment && <ValidationAssessmentPanel assessment={activeAssessment} />}
       </section>
 
       {subTab !== "provenance" && (
@@ -441,32 +440,32 @@ export function VisualisationSuite({
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded border p-3" style={cardStyle}>
-              <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                Frame Min T
+              <div className="text-xs" style={{ color: "var(--text-muted)" }}>
+                Lowest temperature
               </div>
               <div className="mono-num mt-1 text-sm font-semibold" style={{ color: "var(--accent-fg)" }}>
                 {currentFrameStats.min.toFixed(2)} {tempU}
               </div>
             </div>
             <div className="rounded border p-3" style={cardStyle}>
-              <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                Frame Max T
+              <div className="text-xs" style={{ color: "var(--text-muted)" }}>
+                Highest temperature
               </div>
               <div className="mono-num mt-1 text-sm font-semibold" style={{ color: "var(--warn-fg)" }}>
                 {currentFrameStats.max.toFixed(2)} {tempU}
               </div>
             </div>
             <div className="rounded border p-3" style={cardStyle}>
-              <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                Center Probe T
+              <div className="text-xs" style={{ color: "var(--text-muted)" }}>
+                Temperature at the centre
               </div>
               <div className="mono-num mt-1 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
                 {currentFrameStats.center.toFixed(2)} {tempU}
               </div>
             </div>
             <div className="rounded border p-3" style={cardStyle}>
-              <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                Energy Imbalance max ε_E
+              <div className="text-xs" style={{ color: "var(--text-muted)" }}>
+                Largest energy imbalance ε_E
               </div>
               <div className="mono-num mt-1 text-sm font-semibold" style={{ color: "var(--pass-fg)" }}>
                 {(energy_metrics.max_imbalance * 100).toFixed(3)}%
@@ -514,11 +513,11 @@ export function VisualisationSuite({
                 theme={theme}
                 data={[
                   { type: "scatter", mode: "lines", name: "Domain Max T", x: coordinates.t, y: tempEvolution.maxs, line: { color: palette.lineRef, width: 2 } },
-                  { type: "scatter", mode: "lines", name: "Center Probe T", x: coordinates.t, y: tempEvolution.centers, line: { color: palette.linePrimary, width: 2.2 } },
+                  { type: "scatter", mode: "lines", name: "Centre", x: coordinates.t, y: tempEvolution.centers, line: { color: palette.linePrimary, width: 2.2 } },
                   { type: "scatter", mode: "lines", name: "Domain Min T", x: coordinates.t, y: tempEvolution.mins, line: { color: palette.lineMuted, width: 1.8, dash: "dot" } },
                 ]}
                 layout={{
-                  title: { text: "Temperature Evolution T(t)", font: { size: 13 } },
+                  title: { text: "Temperature over time", font: { size: 15 } },
                   xaxis: { title: { text: `t [${timeU}]` } },
                   yaxis: { title: { text: `Temperature [${tempU}]` } },
                   legend: { orientation: "h", y: -0.2 },
@@ -592,7 +591,7 @@ export function VisualisationSuite({
                       },
                     ]}
                     layout={{
-                      title: { text: `2D Line-Cut Profiles (t = ${currentTime.toFixed(2)} ${timeU})`, font: { size: 13 } },
+                      title: { text: `2D Line-Cut Profiles (t = ${currentTime.toFixed(2)} ${timeU})`, font: { size: 15 } },
                       xaxis: { title: { text: `Coordinate [${spaceU}]` } },
                       yaxis: { title: { text: `Temperature [${tempU}]` } },
                       legend: { orientation: "h", y: -0.22 },
@@ -634,7 +633,7 @@ export function VisualisationSuite({
                   },
                 ]}
                 layout={{
-                  title: { text: `First-Law Energy Balance (${energy_metrics.window_note})`, font: { size: 12 } },
+                  title: { text: `Energy balance<br><sup>${energy_metrics.window_note}</sup>`, font: { size: 15 } },
                   xaxis: { title: { text: `t [${timeU}]` } },
                   yaxis: { title: { text: `Energy [${energyUnit}]` } },
                   legend: { orientation: "h", y: -0.22 },
@@ -659,7 +658,7 @@ export function VisualisationSuite({
                     },
                   ]}
                   layout={{
-                    title: { text: "Boundary Flux Residual RMSE by Face", font: { size: 13 } },
+                    title: { text: "Boundary flux error (RMSE) by side", font: { size: 15 } },
                     xaxis: { title: { text: "Boundary Face" } },
                     yaxis: {
                       title: { text: `Flux RMSE [${fluxUnit}]` },
@@ -683,7 +682,7 @@ export function VisualisationSuite({
                     },
                   ]}
                   layout={{
-                    title: { text: energyFallbackTitle, font: { size: 12 } },
+                    title: { text: energyFallbackTitle, font: { size: 15 } },
                     xaxis: { title: { text: `t [${timeU}]` } },
                     yaxis: { title: { text: "Imbalance [%]" } },
                   }}
@@ -713,6 +712,8 @@ export function VisualisationSuite({
       {subTab === "provenance" && (
         <ProvenancePanel results={results} comparison={comparison} safeFrame={safeFrame} />
       )}
+
+      {activeAssessment && <ValidationAssessmentPanel assessment={activeAssessment} />}
     </div>
   );
 }

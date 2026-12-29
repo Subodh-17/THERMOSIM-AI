@@ -70,8 +70,8 @@ FETCH_GATE_INIT_SCRIPT = """
 
 
 def _extract_sim_id(page) -> str:
-    txt = page.locator("p:has-text('Sim ID:')").inner_text()
-    m = re.search(r"Sim ID:\s*([0-9a-f]+)", txt)
+    txt = page.locator("p:has-text('Run:')").inner_text()
+    m = re.search(r"Run:\s*([0-9a-f]+)", txt)
     assert m is not None, f"Could not extract Sim ID from {txt!r}"
     return m.group(1)
 
@@ -137,25 +137,25 @@ def test_package2s_cross_run_compare_race_and_l1_l5_isolation() -> None:
             # ------------------------------------------------------------------
             page.locator("article", has=page.get_by_role("heading", name="Case-1B", exact=True)).get_by_role("button", name="Configure").click()
             page.get_by_text("Case-1B:").wait_for(timeout=5000)
-            page.get_by_role("button", name="Use Validated Grid").click()
-            assert page.get_by_label("Time steps nt (odd)").input_value() == "201"
-            page.get_by_role("button", name="Run Simulation").click()
+            page.get_by_role("button", name="Use validated grid").click()
+            assert page.get_by_label("Time steps (odd)").input_value() == "201"
+            page.get_by_role("button", name="Run simulation").click()
             page.get_by_test_id("primary-temperature-plot").wait_for(timeout=30000)
             sim_a = _extract_sim_id(page)
             badge_a = page.get_by_test_id("overall-validation-badge")
             assert "Canonical Validated" in badge_a.inner_text()
 
             # Arm deterministic compare gate for Run A, click Compare, wait until fetch is in flight
-            page.get_by_role("tab", name="PINN vs Reference").click()
+            page.get_by_role("tab", name="Compare").click()
             page.evaluate(f"window.__holdNext('/api/simulations/{sim_a}/compare')")
-            page.get_by_role("button", name="Run Reference Comparison").click()
+            page.get_by_role("button", name="Compare with the reference").click()
             page.wait_for_function(f"() => window.__heldTriggered.includes('/api/simulations/{sim_a}/compare')")
 
             # Switch to Run B: Case-0 (101x21 preview grid -> pass_with_limitations)
-            page.get_by_role("button", name="Simulation Workspace").click()
-            page.get_by_label("Canonical Benchmark Preset").select_option("Case-0")
+            page.get_by_role("button", name="Simulation", exact=True).click()
+            page.get_by_label("Case", exact=True).select_option("Case-0")
             page.get_by_text("Case-0:").wait_for(timeout=5000)
-            page.get_by_role("button", name="Run Simulation").click()
+            page.get_by_role("button", name="Run simulation").click()
             page.get_by_test_id("primary-temperature-plot").wait_for(timeout=30000)
             sim_b = _extract_sim_id(page)
             assert sim_b != sim_a
@@ -170,17 +170,17 @@ def test_package2s_cross_run_compare_race_and_l1_l5_isolation() -> None:
 
             assert _extract_sim_id(page) == sim_b
             assert "Canonical Gates Passed (With Disclosed Limitations)" in badge_b.inner_text()
-            assert "101x21" in page.locator("p:has-text('Sim ID:')").inner_text()
+            assert "101x21" in page.locator("p:has-text('Run:')").inner_text()
             assert page.get_by_text("Canonical Validated — All Gates & Diagnostics Clean").count() == 0
             assert page.get_by_text("Case-1B", exact=False).count() == 0
 
             # Compare tab for B must still be empty (not populated by A's comparison)
-            page.get_by_role("tab", name="PINN vs Reference").click()
-            page.get_by_text("compute pointwise errors").wait_for(timeout=5000)
+            page.get_by_role("tab", name="Compare").click()
+            page.get_by_text("to calculate the errors").wait_for(timeout=5000)
             assert page.get_by_test_id("canonical-baseline-panel").count() == 0
 
             # Both CSV and JSON exports must contain strictly B's data, status, and null comparison
-            page.get_by_role("tab", name="Metadata & Export").click()
+            page.get_by_role("tab", name="Details and export").click()
             with page.expect_download() as dl_csv:
                 page.locator("button", has_text="Export Frame").click()
             csv_lines = [ln for ln in open(dl_csv.value.path(), encoding="utf-8").read().splitlines() if ln.strip()]
@@ -189,7 +189,7 @@ def test_package2s_cross_run_compare_race_and_l1_l5_isolation() -> None:
             assert "scientifically_validated=true" in csv_lines[1]
 
             with page.expect_download() as dl_json:
-                page.get_by_role("button", name="Export Full JSON").click()
+                page.get_by_role("button", name="Export JSON").click()
             exported_b = json.load(open(dl_json.value.path(), encoding="utf-8"))
             assert exported_b["provenance"]["case_id"] == "Case-0"
             assert exported_b["provenance"]["simulation_id"] == sim_b
@@ -200,24 +200,24 @@ def test_package2s_cross_run_compare_race_and_l1_l5_isolation() -> None:
             # ------------------------------------------------------------------
             # Scenario 2: Same-case switching between two distinct Case-1B simulation IDs
             # ------------------------------------------------------------------
-            page.get_by_role("button", name="Simulation Workspace").click()
-            page.get_by_label("Canonical Benchmark Preset").select_option("Case-1B")
+            page.get_by_role("button", name="Simulation", exact=True).click()
+            page.get_by_label("Case", exact=True).select_option("Case-1B")
             page.get_by_text("Case-1B:").wait_for(timeout=5000)
-            page.get_by_label("Spatial nx (odd)").fill("21")
-            page.get_by_label("Time steps nt (odd)").fill("11")
-            page.get_by_role("button", name="Run Simulation").click()
+            page.get_by_label("Points in x (odd)").fill("21")
+            page.get_by_label("Time steps (odd)").fill("11")
+            page.get_by_role("button", name="Run simulation").click()
             page.get_by_test_id("primary-temperature-plot").wait_for(timeout=30000)
             sim_c1 = _extract_sim_id(page)
 
-            page.get_by_role("tab", name="PINN vs Reference").click()
+            page.get_by_role("tab", name="Compare").click()
             page.evaluate(f"window.__holdNext('/api/simulations/{sim_c1}/compare')")
-            page.get_by_role("button", name="Run Reference Comparison").click()
+            page.get_by_role("button", name="Compare with the reference").click()
             page.wait_for_function(f"() => window.__heldTriggered.includes('/api/simulations/{sim_c1}/compare')")
 
-            page.get_by_role("button", name="Simulation Workspace").click()
-            page.get_by_label("Spatial nx (odd)").fill("51")
-            page.get_by_label("Time steps nt (odd)").fill("21")
-            page.get_by_role("button", name="Run Simulation").click()
+            page.get_by_role("button", name="Simulation", exact=True).click()
+            page.get_by_label("Points in x (odd)").fill("51")
+            page.get_by_label("Time steps (odd)").fill("21")
+            page.get_by_role("button", name="Run simulation").click()
             page.get_by_test_id("primary-temperature-plot").wait_for(timeout=30000)
             sim_c2 = _extract_sim_id(page)
             assert sim_c2 != sim_c1
@@ -225,27 +225,27 @@ def test_package2s_cross_run_compare_race_and_l1_l5_isolation() -> None:
             page.evaluate(f"window.__releaseHeld('/api/simulations/{sim_c1}/compare')")
             page.wait_for_timeout(150)
             assert _extract_sim_id(page) == sim_c2
-            assert "51x21" in page.locator("p:has-text('Sim ID:')").inner_text()
-            page.get_by_role("tab", name="PINN vs Reference").click()
+            assert "51x21" in page.locator("p:has-text('Run:')").inner_text()
+            page.get_by_role("tab", name="Compare").click()
             assert page.get_by_test_id("canonical-baseline-panel").count() == 0
 
             # ------------------------------------------------------------------
             # Scenario 3 (F-L1 + F-L5): Coarse compare keeps Case-0 stored clean pass,
             # results-load race discards delayed sim_b, and bootstrap error clears stale badges
             # ------------------------------------------------------------------
-            page.get_by_role("button", name="Simulation Workspace").click()
-            page.get_by_label("Canonical Benchmark Preset").select_option("Case-0")
+            page.get_by_role("button", name="Simulation", exact=True).click()
+            page.get_by_label("Case", exact=True).select_option("Case-0")
             page.get_by_text("Case-0:").wait_for(timeout=5000)
-            page.get_by_role("button", name="Use Validated Grid").click()
-            assert page.get_by_label("Time steps nt (odd)").input_value() == "201"
-            page.get_by_role("button", name="Run Simulation").click()
+            page.get_by_role("button", name="Use validated grid").click()
+            assert page.get_by_label("Time steps (odd)").input_value() == "201"
+            page.get_by_role("button", name="Run simulation").click()
             page.get_by_test_id("primary-temperature-plot").wait_for(timeout=30000)
             sim_c0 = _extract_sim_id(page)
             assert "Canonical Validated — All Gates & Diagnostics Clean" in page.get_by_test_id("overall-validation-badge").inner_text()
 
-            page.get_by_role("tab", name="PINN vs Reference").click()
+            page.get_by_role("tab", name="Compare").click()
             page.locator("#cmp-solver").select_option("crank_nicolson")
-            page.get_by_role("button", name="Run Reference Comparison").click()
+            page.get_by_role("button", name="Compare with the reference").click()
             page.get_by_test_id("comparison-scope-assessment").wait_for(timeout=15000)
             assert "Coarse On-Grid CN Parity" in page.get_by_test_id("comparison-scope-assessment").inner_text()
             assert "Non-Authoritative Comparison Reference:" in page.locator("body").inner_text()
@@ -269,7 +269,7 @@ def test_package2s_cross_run_compare_race_and_l1_l5_isolation() -> None:
             # F-L5: Failed bootstrap clears stale green catalog cards
             page.get_by_role("button", name="Overview").click()
             page.evaluate("window.__failBootstrap = true")
-            page.get_by_title("Refresh backend connectivity status").click()
+            page.get_by_title("Check the server connection again").click()
             page.wait_for_timeout(150)
             assert page.locator("article").count() == 0
 

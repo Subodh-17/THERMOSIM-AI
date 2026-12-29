@@ -122,7 +122,7 @@ export function ContextStrip({
             {/* R1-UI-8: say why Results is disabled instead of implying they are on screen. */}
             {activeJob.status === "completed" && !resultsLoaded && (
               <span data-testid="context-strip-results-note" style={{ color: "var(--text-muted)" }}>
-                Results not loaded · open this run from Session History
+                Results not loaded · open this run from your simulation history
               </span>
             )}
           </>

@@ -589,11 +589,11 @@ def test_network_separated_pg_cloud_api_outbound_rtx5070_worker_and_browser_e2e(
                 assert "rtx-demo@example.com" in page.get_by_test_id("auth-user-badge").inner_text()
 
                 # Navigate to Simulation Workspace & launch real RTX 5070 GPU execution
-                page.get_by_role("button", name="Simulation Workspace", exact=True).click()
-                run_btn = page.get_by_role("button", name="Run Simulation", exact=True)
+                page.get_by_role("button", name="Simulation", exact=True).click()
+                run_btn = page.get_by_role("button", name="Run simulation", exact=True)
                 run_btn.wait_for(state="visible", timeout=15000)
                 run_btn.click()
-                res_tab = page.get_by_role("button", name="Results & Visualisation", exact=True)
+                res_tab = page.get_by_role("button", name="Results", exact=True)
                 playwright.expect(res_tab).to_be_enabled(timeout=45000)
 
                 # Sign out wipes session cleanly

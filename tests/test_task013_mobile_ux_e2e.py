@@ -166,7 +166,7 @@ def test_task013_mobile_nav_affordances_themes_and_benchmark_context_sync() -> N
             page.keyboard.press("ArrowRight")
             page.keyboard.press("ArrowRight")
             page.keyboard.press("Enter")
-            page.get_by_role("button", name="Run Live Benchmark").wait_for(timeout=10000)
+            page.get_by_role("button", name="Run benchmark").wait_for(timeout=10000)
             page.wait_for_timeout(300)
 
             bench_box = page.get_by_role("button", name="Benchmarks", exact=True).bounding_box()
@@ -176,7 +176,7 @@ def test_task013_mobile_nav_affordances_themes_and_benchmark_context_sync() -> N
             page.screenshot(path=str(shot_dir / "mobile_390_light_benchmarks.png"))
 
             # 3. Run live BenchmarkLab suite -> ContextStrip updates live & syncs into Recent Runs
-            page.get_by_role("button", name="Run Live Benchmark").click()
+            page.get_by_role("button", name="Run benchmark").click()
             page.get_by_text("Completed live comparison across").wait_for(timeout=60000)
 
             strip_text = page.get_by_test_id("context-strip").inner_text()

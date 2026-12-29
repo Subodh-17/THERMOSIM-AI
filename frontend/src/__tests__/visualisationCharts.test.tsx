@@ -146,7 +146,7 @@ describe("VisualisationSuite Scientific Charts boundary-flux vs ε_E(t) fallback
         onRunComparison={vi.fn()}
       />,
     );
-    fireEvent.click(screen.getByRole("tab", { name: "Scientific Charts" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Charts" }));
     return reactSpy;
   }
 
@@ -163,8 +163,8 @@ describe("VisualisationSuite Scientific Charts boundary-flux vs ε_E(t) fallback
         compareBlocked="This account can view results."
       />,
     );
-    fireEvent.click(screen.getByRole("tab", { name: "PINN vs Reference" }));
-    const button = screen.getByRole("button", { name: "Run Reference Comparison" });
+    fireEvent.click(screen.getByRole("tab", { name: "Compare" }));
+    const button = screen.getByRole("button", { name: "Compare with the reference" });
     expect(button).toBeDisabled();
     expect(button).toHaveAccessibleDescription("This account can view results.");
     expect(screen.queryByText(/above to compute pointwise errors/)).not.toBeInTheDocument();

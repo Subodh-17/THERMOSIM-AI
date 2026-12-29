@@ -114,7 +114,7 @@ export function SimulationTimelineBar({
           max={Math.max(0, nt - 1)}
           value={safeFrame}
           onChange={(e) => onSeekFrame(Number(e.target.value))}
-          className="h-1.5 w-full cursor-pointer accent-[var(--accent-solid)]"
+          className="h-6 w-full cursor-pointer accent-[var(--accent-solid)]"
         />
       </div>
 
@@ -141,7 +141,7 @@ export function SimulationTimelineBar({
           </select>
         </label>
         <label className="flex items-center gap-1.5" style={{ color: "var(--text-muted)" }}>
-          <span>Scale:</span>
+          <span>Colours:</span>
           <select
             id="colormap-select"
             aria-label="Thermal colormap"
@@ -151,7 +151,7 @@ export function SimulationTimelineBar({
             style={controlStyle}
           >
             <option value="inferno">Inferno</option>
-            <option value="cividis">Cividis (CVD-Safe)</option>
+            <option value="cividis">Cividis (colour-blind safe)</option>
             <option value="viridis">Viridis</option>
           </select>
         </label>
@@ -162,7 +162,7 @@ export function SimulationTimelineBar({
             className="rounded border px-2.5 py-1 text-xs font-medium"
             style={controlStyle}
           >
-            {view3D ? "Switch to 2D Heatmap" : "Switch to 3D Surface"}
+            {view3D ? "Show 2D map" : "Show 3D surface"}
           </button>
         )}
       </div>

@@ -67,7 +67,7 @@ export function PlotlyChart({
       } else if (themed.legend && themed.showlegend !== false) {
         // Paper-relative legends overlapped the x-axis title on short phone plots (R2-04): pin to the container bottom.
         mergedLayout.legend = { ...(themed.legend as Record<string, unknown>), yref: "container", y: 0, yanchor: "bottom" };
-        margin.b = Math.max(Number(margin.b ?? 0), 96);
+        margin.b = Math.max(Number(margin.b ?? 0), 60 + 22 * data.length);
       }
     }
 

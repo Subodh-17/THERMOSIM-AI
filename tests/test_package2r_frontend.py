@@ -87,13 +87,13 @@ def test_package2r_frontend_badges_polling_race_and_csv_provenance() -> None:
             page.goto(fe_url, wait_until="networkidle")
             case2b_card = page.locator("article", has=page.get_by_role("heading", name="Case-2B", exact=True))
             case2b_card.get_by_role("button", name="Configure").click()
-            page.get_by_role("button", name="Use Validated Grid").click()
-            page.get_by_role("button", name="Run Simulation").click()
+            page.get_by_role("button", name="Use validated grid").click()
+            page.get_by_role("button", name="Run simulation").click()
             page.get_by_test_id("primary-temperature-plot").wait_for(timeout=30000)
 
             # Advance one frame -> frame index 1 -> original_time_index = 2 (t = 20 s)
             page.get_by_role("button", name="Next time frame").click()
-            page.get_by_role("tab", name="Metadata & Export").click()
+            page.get_by_role("tab", name="Details and export").click()
             with page.expect_download() as dl_ds:
                 page.locator("button", has_text="Export Frame").click()
             csv_ds_lines = [ln for ln in open(dl_ds.value.path(), encoding="utf-8").read().splitlines() if ln.strip()]
@@ -245,18 +245,18 @@ def test_package2r_frontend_badges_polling_race_and_csv_provenance() -> None:
 
             c2b_p2 = page2.locator("article", has=page2.get_by_role("heading", name="Case-2B", exact=True))
             c2b_p2.get_by_role("button", name="Configure").click()
-            page2.get_by_label("Time steps nt (odd)").fill("17")
-            page2.get_by_role("button", name="Run Simulation").click()
+            page2.get_by_label("Time steps (odd)").fill("17")
+            page2.get_by_role("button", name="Run simulation").click()
             page2.locator("button", has_text="Cancel (").wait_for(timeout=5000)
             page2.wait_for_timeout(180)  # allow first poll fetch to enter flight
             page2.locator("button", has_text="Cancel (").click()
             page2.get_by_test_id("workspace-terminal-status").wait_for(timeout=5000)
             page2.wait_for_timeout(600)  # the server state is refreshed after a cancel
-            assert page2.get_by_label("Time steps nt (odd)").input_value() == "17", "the refresh reset the form"
+            assert page2.get_by_label("Time steps (odd)").input_value() == "17", "the refresh reset the form"
 
             # Submit simB while simA's delayed running poll arrives late; wait past 0.5s
-            page2.get_by_label("Time steps nt (odd)").fill("19")
-            page2.get_by_role("button", name="Run Simulation").click()
+            page2.get_by_label("Time steps (odd)").fill("19")
+            page2.get_by_role("button", name="Run simulation").click()
             page2.wait_for_timeout(600)
 
             page2.get_by_role("button", name="Overview").click()
@@ -415,9 +415,9 @@ def test_package2r_frontend_badges_polling_race_and_csv_provenance() -> None:
                 page3.route(f"**/api/simulations/{sid_key}/results**", _make_res_handler(payload_obj))
                 page3.goto(fe_url, wait_until="networkidle")
                 page3.locator("article", has=page3.get_by_role("heading", name="Case-2B", exact=True)).get_by_role("button", name="Configure").click()
-                page3.get_by_role("button", name="Run Simulation").click()
+                page3.get_by_role("button", name="Run simulation").click()
                 page3.get_by_test_id("primary-temperature-plot").wait_for(timeout=15000)
-                page3.get_by_role("tab", name="Metadata & Export").click()
+                page3.get_by_role("tab", name="Details and export").click()
                 with page3.expect_download() as dl_edge:
                     page3.locator("button", has_text="Export Frame").click()
                 edge_lines = [ln for ln in open(dl_edge.value.path(), encoding="utf-8").read().splitlines() if ln.strip()]

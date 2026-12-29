@@ -27,7 +27,7 @@ describe("public sample result", () => {
   it("plays from the home page while signed out with the API unreachable", async () => {
     serveOnlyTheSample();
     render(<App />);
-    const heroButtons = screen.getByRole("region", { name: "THERMOSIM AI" }).querySelectorAll("button");
+    const heroButtons = screen.getByRole("region", { name: "See how heat moves through metal" }).querySelectorAll("button");
     expect(heroButtons[0]).toHaveTextContent("View sample result");
     fireEvent.click(heroButtons[0]);
 

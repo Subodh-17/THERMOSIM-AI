@@ -130,11 +130,11 @@ describe("the server's own reference solver", () => {
   it("a viewer with the worker offline switches to the reference solver and runs it", async () => {
     const run = vi.spyOn(apiClient, "runSimulation").mockRejectedValue(new ApiClientError(429, "user_quota_exceeded", "One at a time"));
     renderApp(withSolver("offline"), session("viewer"));
-    await waitFor(() => expect(screen.getByRole("button", { name: "New Simulation" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "New simulation" })).toBeEnabled());
     expect(screen.getByTestId("context-strip-worker-note")).toHaveTextContent("only the reference solver can run");
-    fireEvent.click(screen.getByRole("button", { name: "New Simulation" }));
+    fireEvent.click(screen.getByRole("button", { name: "New simulation" }));
 
-    const runBtn = screen.getByRole("button", { name: "Run Simulation" });
+    const runBtn = screen.getByRole("button", { name: "Run simulation" });
     expect(runBtn).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Use the reference solver" }));
     await waitFor(() => expect(runBtn).toBeEnabled()); // the case details may still be loading
@@ -160,34 +160,34 @@ describe("run buttons follow role and worker state", () => {
     ["signed out", null, "online", /sign in/i],
     ["viewer", session("viewer"), "online", /can view .* but not run/i],
     ["runner with the worker offline", session("runner"), "offline", /GPU worker is offline/i],
-  ])("%s: New Simulation, Run Simulation and Run Live Benchmark are disabled with the reason", async (_name, s, worker, reason) => {
+  ])("%s: New simulation, Run simulation and Run benchmark are disabled with the reason", async (_name, s, worker, reason) => {
     const run = vi.spyOn(apiClient, "runSimulation");
     renderApp(hybrid(worker as string), s as AuthSession | null);
-    await waitFor(() => expect(screen.getByRole("button", { name: "New Simulation" })).toHaveAccessibleDescription(reason as RegExp));
-    expect(screen.getByRole("button", { name: "New Simulation" })).toBeDisabled();
+    await waitFor(() => expect(screen.getByRole("button", { name: "New simulation" })).toHaveAccessibleDescription(reason as RegExp));
+    expect(screen.getByRole("button", { name: "New simulation" })).toBeDisabled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Simulation Workspace" }));
-    const runBtn = screen.getByRole("button", { name: "Run Simulation" });
+    fireEvent.click(screen.getByRole("button", { name: "Simulation" }));
+    const runBtn = screen.getByRole("button", { name: "Run simulation" });
     expect(runBtn).toBeDisabled();
     expect(runBtn).toHaveAccessibleDescription(reason as RegExp);
     fireEvent.submit(runBtn.closest("form")!);
     expect(run).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Benchmarks" }));
-    const benchBtn = await screen.findByRole("button", { name: "Run Live Benchmark" }, { timeout: 15000 });
+    const benchBtn = await screen.findByRole("button", { name: "Run benchmark" }, { timeout: 15000 });
     expect(benchBtn).toBeDisabled();
     expect(benchBtn).toHaveAccessibleDescription(reason as RegExp);
   }, 30000); // first use loads the lazy Benchmarks chunk, slow on a busy machine
 
   it("a runner with the worker online can start", async () => {
     renderApp(hybrid("online"), session("runner"));
-    await waitFor(() => expect(screen.getByRole("button", { name: "New Simulation" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "New simulation" })).toBeEnabled());
   });
 
   it("the workspace offers the sample when a run cannot start", async () => {
     renderApp(hybrid("offline"), session("runner"));
     await screen.findByText(/API v0\.2\.0/i);
-    fireEvent.click(screen.getByRole("button", { name: "Simulation Workspace" }));
+    fireEvent.click(screen.getByRole("button", { name: "Simulation" }));
     expect(screen.getByRole("button", { name: "View sample result" })).toBeEnabled();
   });
 });
@@ -199,6 +199,6 @@ describe("simulation history while signed out", () => {
     expect(apiClient.listSimulations).not.toHaveBeenCalled();
     expect(screen.queryByText(/temporarily unavailable/i)).toBeNull();
     expect(screen.queryByText(/backend connectivity/i)).toBeNull();
-    expect(screen.queryByRole("button", { name: /Retry History/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Try again/i })).toBeNull();
   });
 });

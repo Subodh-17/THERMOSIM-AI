@@ -12,12 +12,12 @@ export function ValidationAssessmentPanel({ assessment }: ValidationAssessmentPa
   const [expanded, setExpanded] = useState(false);
 
   const axes: [string, ValidationAxisStatus][] = [
-    ["Model Validation", assessment.model_validation],
-    ["Initial Condition", assessment.initial_condition_compliance],
-    ["Boundary Condition", assessment.boundary_condition_compliance],
+    ["Model", assessment.model_validation],
+    ["Initial condition", assessment.initial_condition_compliance],
+    ["Boundary conditions", assessment.boundary_condition_compliance],
     ["PDE Residual", assessment.pde_residual_compliance],
-    ["Energy Conservation", assessment.energy_conservation_compliance],
-    ["Ref Comparison", assessment.reference_comparison_quality],
+    ["Energy conservation", assessment.energy_conservation_compliance],
+    ["Comparison with reference", assessment.reference_comparison_quality],
     ["Configuration", assessment.configuration_validity],
     ["Execution", assessment.execution_status],
   ];
@@ -25,25 +25,25 @@ export function ValidationAssessmentPanel({ assessment }: ValidationAssessmentPa
   return (
     <div
       data-testid="validation-assessment-panel"
-      className="mt-3 border-t pt-3"
-      style={{ borderColor: "var(--border-subtle)" }}
+      className="rounded-lg border p-4"
+      style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
     >
       <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-[11px] font-medium" style={{ color: "var(--text-muted)" }}>
-          8-Axis Scientific Validation Diagnostics
-        </span>
+        <h2 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+          Validation checks
+        </h2>
         <button
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
-          className="inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium"
+          className="inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-medium"
           style={{
             backgroundColor: "var(--bg-subtle)",
             borderColor: "var(--border-subtle)",
             color: "var(--text-secondary)",
           }}
         >
-          <span>{expanded ? "Compact View" : "Inspect Axis Details"}</span>
+          <span>{expanded ? "Hide details" : "Show details"}</span>
           {expanded ? <ChevronUp className="h-3 w-3" aria-hidden="true" /> : <ChevronDown className="h-3 w-3" aria-hidden="true" />}
         </button>
       </div>
@@ -58,7 +58,7 @@ export function ValidationAssessmentPanel({ assessment }: ValidationAssessmentPa
               key={title}
               title={`${axis.summary}\nEvidence scope: ${evidenceScopeLabel(axis.evidence_scope)}`}
               data-validation-tone={tone}
-              className="rounded border px-2.5 py-2 text-[11px]"
+              className="rounded border px-2.5 py-2 text-xs"
               style={{
                 backgroundColor: "var(--bg-subtle)",
                 borderColor: "var(--border-subtle)",
@@ -66,7 +66,7 @@ export function ValidationAssessmentPanel({ assessment }: ValidationAssessmentPa
                 borderLeftWidth: 3,
               }}
             >
-              <div className="flex items-center justify-between gap-1 text-[11px]" style={{ color: "var(--text-secondary)" }}>
+              <div className="flex items-center justify-between gap-1 text-xs" style={{ color: "var(--text-secondary)" }}>
                 <span className="font-medium">{title}</span>
                 {/* Scope stays one click (or hover) away so the field itself is above the fold. */}
                 {expanded && <span title={`Evidence scope: ${axis.evidence_scope}`}>{evidenceScopeLabel(axis.evidence_scope)}</span>}
@@ -76,7 +76,7 @@ export function ValidationAssessmentPanel({ assessment }: ValidationAssessmentPa
               </div>
               {expanded && (
                 <p
-                  className="mt-1 border-t pt-1 text-[11px] leading-snug"
+                  className="mt-1 border-t pt-1 text-xs leading-snug"
                   style={{ borderColor: "var(--border-subtle)", color: "var(--text-secondary)" }}
                 >
                   {axis.summary}
@@ -88,7 +88,7 @@ export function ValidationAssessmentPanel({ assessment }: ValidationAssessmentPa
       </div>
 
       {assessment.disclosed_limitations.length > 0 && (
-        <ul className="mt-2.5 list-disc space-y-0.5 pl-4 text-[11px]" style={{ color: "var(--warn-fg)" }}>
+        <ul className="mt-2.5 list-disc space-y-0.5 pl-4 text-xs" style={{ color: "var(--warn-fg)" }}>
           {assessment.disclosed_limitations.map((lim) => (
             <li key={lim}>{lim}</li>
           ))}

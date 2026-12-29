@@ -293,7 +293,7 @@ describe("Package 5 history helpers & UI hydration", () => {
         onViewSample={vi.fn()}
       />,
     );
-    expect(screen.getByText(/Loading persistent simulation history/i)).toBeInTheDocument();
+    expect(screen.getByText(/Loading simulation history/i)).toBeInTheDocument();
 
     rerender(
       <OverviewDashboard
@@ -325,7 +325,7 @@ describe("Package 5 history helpers & UI hydration", () => {
     expect(screen.getByLabelText(/sim_corrupt unavailable/i)).toBeDisabled();
     expect(screen.getByLabelText(/sim_interrupted unavailable/i)).toBeDisabled();
 
-    fireEvent.click(screen.getByRole("button", { name: /Retry History/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Try again/i }));
     expect(onRetryHistory).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
@@ -358,7 +358,7 @@ describe("Package 5 history helpers & UI hydration", () => {
 
     const { unmount } = render(<App />);
     // Trigger manual refresh before the slow first history request resolves -> must ignore slow stale response
-    fireEvent.click(screen.getByTitle("Refresh backend connectivity status"));
+    fireEvent.click(screen.getByTitle("Check the server connection again"));
 
     resolveFirst({
       items: [makeHistoryItem({ simulation_id: "stale_sim_old" })],
@@ -441,7 +441,7 @@ describe("Package 5 history helpers & UI hydration", () => {
       expect(screen.getByText(/Reconnecting to backend history store/i)).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByTitle("Refresh backend connectivity status"));
+    fireEvent.click(screen.getByTitle("Check the server connection again"));
     await waitFor(() => {
       expect(screen.getByText("reconnected_01")).toBeInTheDocument();
     });
@@ -513,7 +513,7 @@ describe("Package 5 history helpers & UI hydration", () => {
     });
 
     // Refresh history -> server still reports available without hashing, yet UI preserves Corrupt sticky state
-    fireEvent.click(screen.getByTitle("Refresh backend connectivity status"));
+    fireEvent.click(screen.getByTitle("Check the server connection again"));
     await waitFor(() => {
       expect(screen.getByLabelText(/page1_corrupt_check unavailable \(corrupt\)/i)).toBeDisabled();
     });

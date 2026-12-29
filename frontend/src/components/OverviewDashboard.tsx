@@ -37,6 +37,18 @@ interface OverviewDashboardProps {
   runBlocked?: string | null;
 }
 
+/** Written by scripts/export_sample_fields.py from the recorded Case-2B run. */
+const HERO_FRAMES = [0, 100, 400];
+
+const CASE_TITLES: Record<string, string> = {
+  "Case-0": "Heat equation without units",
+  "Case-1A": "Steel slab cooled on one side",
+  "Case-1B": "Insulated steel rod",
+  "Case-1C": "Copper rod heated at one end",
+  "Case-2A": "Steel plate with cold edges",
+  "Case-2B": "Steel plate with a hot spot",
+};
+
 export function OverviewDashboard({
   health,
   connectionState,
@@ -66,7 +78,6 @@ export function OverviewDashboard({
 
   return (
     <div className="space-y-6">
-      {/* Asymmetric Hero Workbench + Live Telemetry Strip */}
       <section
         aria-labelledby="overview-portal-heading"
         className="rounded-lg border p-5 sm:p-6"
@@ -75,27 +86,23 @@ export function OverviewDashboard({
           borderColor: "var(--border-subtle)",
         }}
       >
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-          <div className="space-y-3.5 lg:col-span-7">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
+          <div className="space-y-4 lg:col-span-6">
             <h1
               id="overview-portal-heading"
-              className="text-2xl font-semibold tracking-tight sm:text-3xl"
+              className="max-w-xl text-2xl font-semibold tracking-tight sm:text-4xl"
               style={{ color: "var(--text-primary)" }}
             >
-              THERMOSIM AI
+              See how heat moves through metal
             </h1>
 
-            <p className="text-base font-medium leading-snug" style={{ color: "var(--accent-fg)" }}>
-              Physics-informed temperature prediction and heat-transfer simulation.
+            <p className="max-w-xl text-base leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              Predict temperatures over time with a physics-informed neural network (PINN), and check them against a
+              numerical or exact solution.
             </p>
 
-            <p className="max-w-3xl text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-              Simulate transient heat conduction, predict temperature distributions and evaluate physical consistency
-              using PINNs and numerical reference solvers.
-            </p>
-
-            <div className="mono-num text-xs" style={{ color: "var(--text-muted)" }}>
-              Governing equation: ρ · cₚ · ∂T/∂t = ∇·(k ∇T) + q‴
+            <div className="mono-num text-sm" style={{ color: "var(--text-muted)" }}>
+              Solves ρ · cₚ · ∂T/∂t = ∇·(k ∇T) + q‴
             </div>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -112,20 +119,20 @@ export function OverviewDashboard({
                 onClick={onGoToWorkspace}
                 disabled={runBlocked !== null}
                 aria-describedby={runBlocked ? "overview-run-blocked" : undefined}
-                className="inline-flex items-center gap-2 rounded-md border px-3.5 py-2 text-xs font-medium transition-colors disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-md border px-3.5 py-2 text-sm font-medium transition-colors disabled:opacity-60"
                 style={{
                   backgroundColor: "var(--bg-subtle)",
                   borderColor: "var(--border-subtle)",
                   color: "var(--text-secondary)",
                 }}
               >
-                <span>New Simulation</span>
+                <span>New simulation</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={onGoToBenchmarks}
-                className="inline-flex items-center gap-2 rounded-md border px-3.5 py-2 text-xs font-medium transition-colors"
+                className="inline-flex items-center gap-2 rounded-md border px-3.5 py-2 text-sm font-medium transition-colors"
                 style={{
                   backgroundColor: "var(--bg-subtle)",
                   borderColor: "var(--border-subtle)",
@@ -133,153 +140,50 @@ export function OverviewDashboard({
                 }}
               >
                 <Gauge className="h-4 w-4" aria-hidden="true" />
-                <span>Performance Benchmarks</span>
+                <span>See benchmarks</span>
               </button>
             </div>
             {runBlocked && <RunBlockedNotice id="overview-run-blocked" reason={runBlocked} />}
           </div>
 
-          {/* Right Compact System & Compute Details Panel */}
-          <aside
-            aria-label="System and compute details"
-            aria-live="polite"
-            className="space-y-2.5 lg:col-span-5"
-          >
-            <div className="flex items-center justify-between text-xs font-medium" style={{ color: "var(--text-muted)" }}>
-              <span>System &amp; Compute Details</span>
-            </div>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <div
-                className="rounded-md border p-3.5"
-                style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}
-              >
-                <div className="flex items-center justify-between text-xs" style={{ color: "var(--text-muted)" }}>
-                  <span>Backend Connection</span>
-                  <Server className="h-3.5 w-3.5" style={{ color: "var(--accent-fg)" }} aria-hidden="true" />
-                </div>
-                <div className="mt-1.5 flex items-baseline gap-2">
-                  <span
-                    className="text-sm font-semibold"
-                    style={{
-                      color: health
-                        ? "var(--pass-fg)"
-                        : connectionState === "connecting" || connectionState === "waking" || connectionState === "reconnecting"
-                          ? "var(--warn-fg)"
-                          : "var(--fail-fg)",
-                    }}
-                  >
-                    {health
-                      ? "Connected"
-                      : connectionState === "waking"
-                        ? "Waking server…"
-                        : connectionState === "connecting"
-                          ? "Connecting…"
-                          : connectionState === "reconnecting"
-                            ? "Reconnecting…"
-                            : "Unavailable"}
-                  </span>
-                  {health && (
-                    <span className="mono-num text-xs" style={{ color: "var(--text-secondary)" }}>
-                      {health.active_jobs} active · {health.queued_jobs} queued
-                    </span>
-                  )}
-                </div>
-                {health?.store && (
-                  <div className="mono-num mt-1 text-[11px]" style={{ color: "var(--text-muted)" }}>
-                    {health.deployment_mode === "hybrid_api"
-                      ? `API live · worker ${health.worker_status ?? "offline"} · store ${health.store}`
-                      : `Store: ${health.store}`}
-                    {health.recovered_interrupted_jobs ? ` (recovered ${health.recovered_interrupted_jobs})` : ""}
+          <figure className="lg:col-span-6">
+            <div className="grid grid-cols-3 gap-2">
+              {HERO_FRAMES.map((t) => (
+                <div key={t}>
+                  <img
+                    src={`${import.meta.env.BASE_URL}samples/plate-${t}s.webp`}
+                    width={400}
+                    height={300}
+                    alt={`Temperature of the plate after ${t} seconds`}
+                    className="w-full rounded"
+                  />
+                  <div className="mono-num mt-1 text-xs" style={{ color: "var(--text-secondary)" }}>
+                    {t} s
                   </div>
-                )}
-              </div>
-
-              <div
-                className="rounded-md border p-3.5"
-                style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}
-              >
-                <div className="flex items-center justify-between text-xs" style={{ color: "var(--text-muted)" }}>
-                  <span>Compute Device</span>
-                  <Cpu className="h-3.5 w-3.5" style={{ color: "var(--accent-fg)" }} aria-hidden="true" />
                 </div>
-                <div className="mt-1.5 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-                  {systemInfo
-                    ? systemInfo.cuda_available
-                      ? systemInfo.cuda_device_name ?? "CUDA GPU Ready"
-                      : systemInfo.deployment_mode === "hybrid_api"
-                        ? "CPU Ref Only (No GPU)"
-                        : `${systemInfo.cpu_physical_cores}C CPU Mode`
-                    : health
-                      ? "Detecting..."
-                      : "—"}
-                </div>
-                <div className="mono-num mt-1 text-[11px]" style={{ color: "var(--text-muted)" }}>
-                  {systemInfo
-                    ? `${systemInfo.torch_version ? `PyTorch ${systemInfo.torch_version}` : "Control Plane"} · ${systemInfo.cpu_physical_cores}P / ${systemInfo.cpu_logical_cores}T`
-                    : health
-                      ? "Querying hardware"
-                      : connectionState === "connecting" || connectionState === "waking" || connectionState === "reconnecting"
-                        ? "Waiting for backend to wake"
-                        : "Not reported (backend unavailable)"}
-                </div>
-              </div>
-
-              <div
-                className="rounded-md border p-3.5"
-                style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}
-              >
-                <div className="flex items-center justify-between text-xs" style={{ color: "var(--text-muted)" }}>
-                  <span>Model Architectures</span>
-                  <Database className="h-3.5 w-3.5" style={{ color: "var(--accent-fg)" }} aria-hidden="true" />
-                </div>
-                <div className="mono-num mt-1.5 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-                  {systemInfo ? systemInfo.supported_model_types.join(", ") : "—"}
-                </div>
-                <div className="mt-1 text-[11px]" style={{ color: "var(--text-muted)" }}>
-                  {systemInfo
-                    ? `FP32 precision (allow_tf32=${String(systemInfo.allow_tf32)})`
-                    : "Precision policy unavailable"}
-                </div>
-              </div>
-
-              <div
-                className="rounded-md border p-3.5"
-                style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}
-              >
-                <div className="flex items-center justify-between text-xs" style={{ color: "var(--text-muted)" }}>
-                  <span>Grid &amp; Resource Limits</span>
-                  <ShieldCheck className="h-3.5 w-3.5" style={{ color: "var(--pass-fg)" }} aria-hidden="true" />
-                </div>
-                {/* Limits come from the live backend only: offline, show nothing rather than defaults that look live. */}
-                <div className="mono-num mt-1.5 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-                  {systemInfo ? `${formatIntEn(maxDefaultGrid)} pts max` : "—"}
-                </div>
-                <div className="mono-num mt-1 text-[11px]" style={{ color: "var(--text-muted)" }}>
-                  {systemInfo ? (
-                    <>
-                      2D preset {formatIntEn(maxCanon2DGrid)} · timeout {systemInfo.resource_limits.job_timeout_s}s · train
-                      &le; {formatIntEn(maxAdamSteps)}
-                    </>
-                  ) : (
-                    "Not reported (backend unavailable)"
-                  )}
-                </div>
-              </div>
+              ))}
             </div>
-          </aside>
+            <div className="mt-2 flex items-center gap-2 text-xs" style={{ color: "var(--text-secondary)" }}>
+              <span className="mono-num">300 K</span>
+              <span className="h-2 flex-1 rounded-sm" style={{ background: "var(--thermal-scale)" }} aria-hidden="true" />
+              <span className="mono-num">400 K</span>
+            </div>
+            <figcaption className="mt-2 text-xs" style={{ color: "var(--text-muted)" }}>
+              A hot spot spreading through a steel plate. Recorded prediction of the neural network for Case-2B, largest
+              error {formatLargestError("Case-2B")}.
+            </figcaption>
+          </figure>
         </div>
       </section>
 
-      {/* Canonical Problem Configurations */}
       <section aria-labelledby="overview-cases-heading" className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <h2 id="overview-cases-heading" className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>
-              Physical Benchmark Configurations
+            <h2 id="overview-cases-heading" className="text-xl font-semibold" style={{ color: "var(--text-primary)" }}>
+              Cases
             </h2>
             <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-              Validated transient heat-conduction setups with material properties, boundary conditions, and checkpoint
-              provenance.
+              Heat-conduction problems. Choose one to run, or change its values.
             </p>
           </div>
         </div>
@@ -294,10 +198,10 @@ export function OverviewDashboard({
             }}
           >
             {health
-              ? "Loading canonical benchmark specifications..."
+              ? "Loading cases…"
               : connectionState === "waking" || connectionState === "connecting" || connectionState === "reconnecting"
-                ? "Connecting to backend to load canonical benchmark specifications (free-tier servers can take ~30–60s to wake)."
-                : "Canonical presets unavailable while backend is offline."}
+                ? "Waking the server. This can take 30 to 60 seconds."
+                : "The cases cannot be loaded while the server is offline."}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -329,7 +233,7 @@ export function OverviewDashboard({
                           {c.case_id}
                         </h3>
                         <span
-                          className="rounded border px-1.5 py-0.5 text-[10px] font-medium"
+                          className="rounded border px-1.5 py-0.5 text-xs font-medium"
                           style={{
                             backgroundColor: "var(--bg-subtle)",
                             borderColor: "var(--border-subtle)",
@@ -342,16 +246,23 @@ export function OverviewDashboard({
                       <span
                         title={badge.title}
                         data-validation-tone={badge.tone}
-                        className="rounded border px-2 py-0.5 text-[11px] font-medium"
+                        className="rounded border px-2 py-0.5 text-xs font-medium"
                         style={badgeStyleForTone(badge.tone)}
                       >
                         {badge.label}
                       </span>
                     </div>
 
-                    <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-                      {c.description}
-                    </p>
+                    <div>
+                      {CASE_TITLES[c.case_id] && (
+                        <p className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>
+                          {CASE_TITLES[c.case_id]}
+                        </p>
+                      )}
+                      <p className="mt-1 text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                        {c.description}
+                      </p>
+                    </div>
 
                     <dl
                       className="grid grid-cols-2 gap-x-3 gap-y-2 rounded border p-2.5 text-xs"
@@ -361,7 +272,7 @@ export function OverviewDashboard({
                       }}
                     >
                       <div>
-                        <dt className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                        <dt className="text-xs" style={{ color: "var(--text-muted)" }}>
                           Material
                         </dt>
                         <dd className="mono-num break-words" style={{ color: "var(--text-primary)" }}>
@@ -369,7 +280,7 @@ export function OverviewDashboard({
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                        <dt className="text-xs" style={{ color: "var(--text-muted)" }}>
                           Units
                         </dt>
                         <dd className="mono-num break-words" style={{ color: "var(--text-primary)" }}>
@@ -377,7 +288,7 @@ export function OverviewDashboard({
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                        <dt className="text-xs" style={{ color: "var(--text-muted)" }}>
                           Domain
                         </dt>
                         <dd className="mono-num" style={{ color: "var(--text-primary)" }}>
@@ -387,8 +298,8 @@ export function OverviewDashboard({
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                          Duration t_max
+                        <dt className="text-xs" style={{ color: "var(--text-muted)" }}>
+                          Duration
                         </dt>
                         <dd className="mono-num" style={{ color: "var(--text-primary)" }}>
                           {c.t_max}
@@ -397,8 +308,8 @@ export function OverviewDashboard({
                       </div>
                       {accuracy && (
                         <div className="col-span-2">
-                          <dt className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                            Recorded PINN error
+                          <dt className="text-xs" style={{ color: "var(--text-muted)" }}>
+                            Recorded error of the neural network
                           </dt>
                           <dd className="mono-num" style={{ color: "var(--text-primary)" }}>
                             {(accuracy.relative_l2_delta_t * 100).toFixed(3)}% relative L2; largest {formatLargestError(c.case_id)}
@@ -412,8 +323,8 @@ export function OverviewDashboard({
                     className="mt-4 flex items-center justify-between gap-3 border-t pt-3"
                     style={{ borderColor: "var(--border-subtle)" }}
                   >
-                    <span className="mono-num min-w-0 text-[11px]" style={{ color: "var(--text-muted)" }}>
-                      Modes: {c.supported_execution_modes.map(executionModeLabel).join(" · ")}
+                    <span className="mono-num min-w-0 text-xs" style={{ color: "var(--text-muted)" }}>
+                      {c.supported_execution_modes.map(executionModeLabel).join(" · ")}
                     </span>
                     <button
                       type="button"
@@ -436,7 +347,6 @@ export function OverviewDashboard({
         )}
       </section>
 
-      {/* Session Simulation History */}
       <section
         aria-labelledby="overview-history-heading"
         className="rounded-lg border p-5"
@@ -448,16 +358,16 @@ export function OverviewDashboard({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 id="overview-history-heading" className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>
-              Session Simulation History
+              Simulation history
             </h2>
             <p className="text-xs" style={{ color: "var(--text-muted)" }}>
               {historyStore === "disabled"
                 ? "Runs from this session only, held in memory (persistent storage is disabled)."
-                : "Simulation runs recorded and persisted by the backend."}
+                : "Runs stored on the server."}
             </p>
           </div>
           {typeof historyTotal === "number" && historyTotal > 0 && (
-            <span className="mono-num text-[11px]" style={{ color: "var(--text-muted)" }}>
+            <span className="mono-num text-xs" style={{ color: "var(--text-muted)" }}>
               Showing {historyOffset + 1}–{Math.min(historyOffset + recentRuns.length, historyTotal)} of {formatIntEn(historyTotal)}
             </span>
           )}
@@ -485,7 +395,7 @@ export function OverviewDashboard({
               <button
                 type="button"
                 onClick={onRetryHistory}
-                className="inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium"
+                className="inline-flex items-center gap-1 rounded border px-2 py-1 text-xs font-medium"
                 style={{
                   backgroundColor: "var(--bg-surface)",
                   borderColor: "var(--border-subtle)",
@@ -493,7 +403,7 @@ export function OverviewDashboard({
                 }}
               >
                 <RefreshCw className="h-3 w-3" aria-hidden="true" />
-                Retry History
+                Try again
               </button>
             )}
           </div>
@@ -510,7 +420,7 @@ export function OverviewDashboard({
               color: "var(--text-muted)",
             }}
           >
-            Loading persistent simulation history...
+            Loading simulation history…
           </div>
         ) : recentRuns.length === 0 ? (
           <div
@@ -525,13 +435,13 @@ export function OverviewDashboard({
               ? "Sign in to see your simulation history. Runs are private to each account."
               : historyState && historyState.phase !== "ready"
               ? "No cached simulation runs loaded yet. Retry once backend connectivity is restored."
-              : "No simulations executed yet. Select a canonical preset above or open the Simulation Workspace to run a PINN or reference simulation."}
+              : "No simulations yet. Choose a case above to run one."}
           </div>
         ) : (
           <div className="mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Simulation history table (scrolls horizontally)">
             <table className="w-full min-w-[860px] whitespace-nowrap text-left text-xs">
               <thead>
-                <tr className="border-b text-[11px] uppercase tracking-wider" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
+                <tr className="border-b text-xs" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
                   <th className="py-2 pr-3">ID</th>
                   <th className="py-2 pr-3">Case</th>
                   <th className="py-2 pr-3">Mode</th>
@@ -584,7 +494,7 @@ export function OverviewDashboard({
                         <span
                           title={run.validation_label}
                           data-validation-tone={rb.tone}
-                          className="inline-block rounded border px-1.5 py-0.5 text-[10px] font-medium"
+                          className="inline-block rounded border px-1.5 py-0.5 text-xs font-medium"
                           style={badgeStyleForTone(rb.tone)}
                         >
                           {rb.label}
@@ -715,6 +625,134 @@ export function OverviewDashboard({
           </div>
         )}
       </section>
+
+      <aside
+        aria-label="System and compute details"
+        aria-live="polite"
+        className="space-y-3"
+      >
+        <h2 className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>
+          System
+        </h2>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div
+            className="rounded-md border p-3.5"
+            style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
+          >
+            <div className="flex items-center justify-between text-xs" style={{ color: "var(--text-muted)" }}>
+              <span>Server</span>
+              <Server className="h-3.5 w-3.5" style={{ color: "var(--accent-fg)" }} aria-hidden="true" />
+            </div>
+            <div className="mt-1.5 flex items-baseline gap-2">
+              <span
+                className="text-sm font-semibold"
+                style={{
+                  color: health
+                    ? "var(--pass-fg)"
+                    : connectionState === "connecting" || connectionState === "waking" || connectionState === "reconnecting"
+                      ? "var(--warn-fg)"
+                      : "var(--fail-fg)",
+                }}
+              >
+                {health
+                  ? "Connected"
+                  : connectionState === "waking"
+                    ? "Waking server…"
+                    : connectionState === "connecting"
+                      ? "Connecting…"
+                      : connectionState === "reconnecting"
+                        ? "Reconnecting…"
+                        : "Unavailable"}
+              </span>
+              {health && (
+                <span className="mono-num text-xs" style={{ color: "var(--text-secondary)" }}>
+                  {health.active_jobs} active · {health.queued_jobs} queued
+                </span>
+              )}
+            </div>
+            {health?.store && (
+              <div className="mono-num mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+                {health.deployment_mode === "hybrid_api"
+                  ? `API live · worker ${health.worker_status ?? "offline"} · store ${health.store}`
+                  : `Store: ${health.store}`}
+                {health.recovered_interrupted_jobs ? ` (recovered ${health.recovered_interrupted_jobs})` : ""}
+              </div>
+            )}
+          </div>
+
+          <div
+            className="rounded-md border p-3.5"
+            style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
+          >
+            <div className="flex items-center justify-between text-xs" style={{ color: "var(--text-muted)" }}>
+              <span>Compute device</span>
+              <Cpu className="h-3.5 w-3.5" style={{ color: "var(--accent-fg)" }} aria-hidden="true" />
+            </div>
+            <div className="mt-1.5 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+              {systemInfo
+                ? systemInfo.cuda_available
+                  ? systemInfo.cuda_device_name ?? "CUDA GPU Ready"
+                  : systemInfo.deployment_mode === "hybrid_api"
+                    ? "CPU Ref Only (No GPU)"
+                    : `${systemInfo.cpu_physical_cores}C CPU Mode`
+                : health
+                  ? "Detecting..."
+                  : "—"}
+            </div>
+            <div className="mono-num mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+              {systemInfo
+                ? `${systemInfo.torch_version ? `PyTorch ${systemInfo.torch_version}` : "Control Plane"} · ${systemInfo.cpu_physical_cores}P / ${systemInfo.cpu_logical_cores}T`
+                : health
+                  ? "Querying hardware"
+                  : connectionState === "connecting" || connectionState === "waking" || connectionState === "reconnecting"
+                    ? "Waiting for backend to wake"
+                    : "Not reported (backend unavailable)"}
+            </div>
+          </div>
+
+          <div
+            className="rounded-md border p-3.5"
+            style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
+          >
+            <div className="flex items-center justify-between text-xs" style={{ color: "var(--text-muted)" }}>
+              <span>Network types</span>
+              <Database className="h-3.5 w-3.5" style={{ color: "var(--accent-fg)" }} aria-hidden="true" />
+            </div>
+            <div className="mono-num mt-1.5 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+              {systemInfo ? systemInfo.supported_model_types.join(", ") : "—"}
+            </div>
+            <div className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+              {systemInfo
+                ? `FP32 precision (allow_tf32=${String(systemInfo.allow_tf32)})`
+                : "Precision policy unavailable"}
+            </div>
+          </div>
+
+          <div
+            className="rounded-md border p-3.5"
+            style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
+          >
+            <div className="flex items-center justify-between text-xs" style={{ color: "var(--text-muted)" }}>
+              <span>Limits</span>
+              <ShieldCheck className="h-3.5 w-3.5" style={{ color: "var(--pass-fg)" }} aria-hidden="true" />
+            </div>
+            {/* Limits come from the live backend only: offline, show nothing rather than defaults that look live. */}
+            <div className="mono-num mt-1.5 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+              {systemInfo ? `${formatIntEn(maxDefaultGrid)} pts max` : "—"}
+            </div>
+            <div className="mono-num mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+              {systemInfo ? (
+                <>
+                  2D preset {formatIntEn(maxCanon2DGrid)} · timeout {systemInfo.resource_limits.job_timeout_s}s · train
+                  &le; {formatIntEn(maxAdamSteps)}
+                </>
+              ) : (
+                "Not reported (backend unavailable)"
+              )}
+            </div>
+          </div>
+        </div>
+      </aside>
     </div>
   );
 }

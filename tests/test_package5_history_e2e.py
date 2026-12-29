@@ -119,12 +119,12 @@ def test_package5_persistent_history_browser_reload_and_backend_restart() -> Non
             # 1. Fresh overview shows empty state cleanly
             page.goto(fe_url, wait_until="networkidle")
             page.get_by_text("Connected").wait_for(timeout=10000)
-            page.get_by_text("No simulations executed yet.").wait_for(timeout=5000)
+            page.get_by_text("No simulations yet.").wait_for(timeout=5000)
 
             # 2. Submit Case-1A Pretrained PINN run
-            page.get_by_role("button", name="Simulation Workspace", exact=True).click()
+            page.get_by_role("button", name="Simulation", exact=True).click()
             page.locator("#case-select").select_option("Case-1A")
-            page.get_by_role("button", name="Run Simulation").click()
+            page.get_by_role("button", name="Run simulation").click()
             page.get_by_test_id("primary-temperature-plot").wait_for(timeout=60000)
 
             # 3. Reload browser while on Results -> active run & results survive reload cleanly

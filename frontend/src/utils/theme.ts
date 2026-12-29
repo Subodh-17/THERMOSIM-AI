@@ -86,7 +86,7 @@ function mergeAxis(
     gridcolor: palette.grid,
     zerolinecolor: palette.grid,
     linecolor: palette.grid,
-    tickfont: { color: palette.text, size: 10 },
+    tickfont: { color: palette.text, size: 12.5 },
     ...baseAxis,
   };
 }
@@ -112,12 +112,12 @@ export function mergePlotlyThemeLayout(
     font: {
       color: palette.text,
       family: '"Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif',
-      size: 11,
+      size: 13,
     },
     hoverlabel: {
       bgcolor: palette.hoverBg,
       bordercolor: palette.hoverBorder,
-      font: { color: palette.text, family: '"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif', size: 12 },
+      font: { color: palette.text, family: '"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif', size: 13 },
     },
     margin: { t: 44, r: 24, b: 54, l: 62 },
     ...layout,

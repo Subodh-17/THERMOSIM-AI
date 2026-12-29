@@ -121,7 +121,7 @@ export function SampleResult({ theme }: { theme: ThemeMode }) {
               { type: "scatter", mode: "lines", name: "Exact solution", x: sample.x_m, y: sample.T_ref_K[frame], line: { color: palette.lineRef, width: 2, dash: "dash" } },
             ]}
             layout={{
-              title: { text: `Temperature along the rod (t = ${time.toFixed(0)} s)`, font: { size: 13 } },
+              title: { text: `Temperature along the rod (t = ${time.toFixed(0)} s)`, font: { size: 15 } },
               xaxis: { title: { text: "Position [m]" } },
               yaxis: { title: { text: "Temperature [K]" }, range: [tMin - 5, tHigh + 5] },
               legend: { orientation: "h", y: -0.2 },
@@ -137,7 +137,7 @@ export function SampleResult({ theme }: { theme: ThemeMode }) {
               { type: "heatmap", x: sample.x_m, y: sample.t_s, z: sample.T_pinn_K, colorscale: THERMAL_COLORSCALES[colormap], zmin: tMin, zmax: tHigh, colorbar: { title: { text: "T [K]" } } },
             ]}
             layout={{
-              title: { text: "Neural network prediction over time", font: { size: 13 } },
+              title: { text: "Neural network prediction over time", font: { size: 15 } },
               xaxis: { title: { text: "Position [m]" } },
               yaxis: { title: { text: "Time [s]" } },
               shapes: [

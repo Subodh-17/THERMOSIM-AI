@@ -1,6 +1,6 @@
 {
   "checks": {
-    "has_wce_ps3_in_page": false,
+    "has_old_branding_in_page": false,
     "has_gpu_in_header": false,
     "has_new_sim_cta": true,
     "has_sys_panel": true,

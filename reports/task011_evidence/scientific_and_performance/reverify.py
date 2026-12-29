@@ -1,13 +1,13 @@
 """TASK 011 Phase E: read-only re-evaluation of canonical checkpoints vs recorded metrics.json (no writes to experiments/)."""
 import hashlib, json, sys, time
 from pathlib import Path
-sys.path.insert(0, r"F:/wce 2027 thermosim AI")
+sys.path.insert(0, r"<repo>")
 import numpy as np, torch
 from thermosim.physics import get_canonical_case
 from thermosim.pinn import PINNConfig, audit_pinn_energy_convergence, evaluate_pinn_against_reference, load_pinn_checkpoint
 from thermosim.pinn.config import resolve_device
 
-OUT = Path(r"F:/wce 2027 thermosim AI/experiments/pinn/outputs")
+OUT = Path(r"<repo>/experiments/pinn/outputs")
 GATES = {"Case-0": (0.01, 0.01), "Case-1A": (0.02, 0.01), "Case-1B": (0.02, 0.005), "Case-2A": (0.02, 0.01), "Case-2B": (0.03, 0.015)}
 rows = []
 for case_id, (g_l2, g_e) in GATES.items():

@@ -9,7 +9,7 @@
 
 ---
 
-## 1. Dual Organizer Objectives & Clean Mode Matrix
+## 1. Two Specification Objectives & Clean Mode Matrix
 
 To satisfy PDF Sections 3.3 and 3.4 without combinatorial benchmark bloat (`egm-zoom-out`), benchmark **3 primary execution modes** across **2 standardized single-domain workloads** (plus 1 optional decomposed XPINN comparison):
 

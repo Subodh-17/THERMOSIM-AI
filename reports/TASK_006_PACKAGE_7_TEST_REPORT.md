@@ -46,6 +46,6 @@
   - Executed **after** all Package 7 code, lockfile, test, and `README.md` edits completed:
   - Result: **`212 passed in 1272.83s (0:21:12)`** (`0` failed, `0` skipped, exit code `0`).
 - **Protected Assets & Hygiene:**
-  - `WCE_Hackathon_2027_PS3.pdf` SHA-256 unchanged: `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`.
+  - the project specification PDF SHA-256 unchanged: `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`.
   - `src/thermosim/{physics,pinn,reference,parallel}/` & `experiments/`: zero modifications.
   - Root `runs/` absent (`False`); zero leaked `uvicorn` or `vite` server processes.

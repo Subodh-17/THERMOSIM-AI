@@ -18,7 +18,7 @@
 
 ## 2. Repository Size, Large File & History Audit
 
-- **Organizer File Preservation:** `WCE_Hackathon_2027_PS3.pdf` unchanged (`SHA-256: 7011a8e7fc28b11e97426488b4785c0573d0dce86ccd58a3bd3d43033b7a35cf`).
+- **Specification file preservation:** the project specification PDF unchanged (`SHA-256: 7011a8e7fc28b11e97426488b4785c0573d0dce86ccd58a3bd3d43033b7a35cf`).
 - **Canonical Checkpoints Intact:**
   - `Case-0`: `ad97c249596f86f7` (`105,573` bytes)
   - `Case-1A`: `19023c61bb93d593` (`54,629` bytes)
@@ -28,7 +28,7 @@
 - **Files Exceeding `5 MiB` (Tracked or Unignored):**
   - `deliverables/THERMOSIM_AI_PPT_PREPARATION_KIT.zip` (`14.21 MB`, untracked deliverable — preserved per constraint; optionally exclude `.zip` from git push if keeping repo lean).
   - Canonical & candidate `fields.npz` files (`9.83 MB` – `11.60 MB` each, already committed cleanly on `master`).
-  - `deliverables/THERMOSIM_AI_WCE_2027_FINAL.pptx` (`1.52 MB`, well within GitHub limits).
+  - `deliverables/THERMOSIM_AI_FINAL.pptx` (`1.52 MB`, well within GitHub limits).
   - **Result:** Zero files exceed GitHub's `50 MiB` warning threshold or `100 MiB` hard rejection limit.
 
 ---

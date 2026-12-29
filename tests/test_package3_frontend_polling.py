@@ -154,7 +154,7 @@ def test_m3_frontend_truthful_polling_restart_20s_failure_reconnect_and_run_swit
 
             page.route("**/api/simulations/run", handle_run_1)
             page.route(f"**/api/simulations/{sim_id_1}/status", handle_status_1)
-            page.get_by_role("button", name="Run Simulation").click()
+            page.get_by_role("button", name="Run simulation").click()
             # Reconnecting chip must appear without any false red terminal 'failed' chip
             page.locator('[data-testid="workspace-polling-status"]').wait_for(timeout=5000)
             assert page.locator('[data-testid="workspace-terminal-status"]').count() == 0
@@ -174,7 +174,7 @@ def test_m3_frontend_truthful_polling_restart_20s_failure_reconnect_and_run_swit
             page.locator("#compute-device").select_option("cpu")
             page.locator("#train-steps").fill("2000")
             page.locator("#train-nint").fill("2048")
-            page.get_by_role("button", name="Run Simulation").click()
+            page.get_by_role("button", name="Run simulation").click()
 
             # Wait until live backend job is confirmed running
             page.get_by_role("button", name="Cancel (", exact=False).wait_for(timeout=10000)
@@ -259,7 +259,7 @@ def test_m3_frontend_truthful_polling_restart_20s_failure_reconnect_and_run_swit
                     ),
                 ),
             )
-            page.get_by_role("button", name="Run Simulation").click()
+            page.get_by_role("button", name="Run simulation").click()
             page.get_by_text("execution_failed:", exact=False).wait_for(timeout=6000)
             assert "failed" in page.locator('[data-testid="workspace-terminal-status"]').inner_text().lower()
             page.unroute("**/api/simulations/run")
@@ -304,7 +304,7 @@ def test_m3_frontend_truthful_polling_restart_20s_failure_reconnect_and_run_swit
                 )
 
             page.route(f"**/api/simulations/{sim_id_404}/status", handle_404)
-            page.get_by_role("button", name="Run Simulation").click()
+            page.get_by_role("button", name="Run simulation").click()
             page.locator('[data-testid="workspace-polling-status"]').wait_for(timeout=6000)
             page.wait_for_timeout(400)
             assert poll_404["n"] == 1
@@ -314,7 +314,7 @@ def test_m3_frontend_truthful_polling_restart_20s_failure_reconnect_and_run_swit
             # Crucially: NO false red terminal 'failed' chip!
             assert page.locator('[data-testid="workspace-terminal-status"]').count() == 0
             # Run Simulation button must not remain locked out
-            assert not page.get_by_role("button", name="Run Simulation").is_disabled()
+            assert not page.get_by_role("button", name="Run simulation").is_disabled()
             page.unroute("**/api/simulations/run")
             page.unroute(f"**/api/simulations/{sim_id_404}/status")
 
@@ -322,7 +322,7 @@ def test_m3_frontend_truthful_polling_restart_20s_failure_reconnect_and_run_swit
             page.get_by_role("button", name="Overview").click()
             page.locator('[title="Status Unavailable (Not Found on Backend)"]').wait_for(timeout=3000)
             page.get_by_text("running (unavailable)", exact=False).wait_for(timeout=3000)
-            page.get_by_role("button", name="Simulation Workspace", exact=True).click()
+            page.get_by_role("button", name="Simulation", exact=True).click()
 
             # 4b. Retry exhaustion -> status unavailable -> Check status / auto-health reconnect recovers real status
             sim_id_rec = "m3reconnect00005"
@@ -388,7 +388,7 @@ def test_m3_frontend_truthful_polling_restart_20s_failure_reconnect_and_run_swit
 
             page.route(f"**/api/simulations/{sim_id_rec}/status", handle_status_rec)
             page.route("**/api/health", handle_health_rec)
-            page.get_by_role("button", name="Run Simulation").click()
+            page.get_by_role("button", name="Run simulation").click()
 
             # Exhaust the ~31.75s backoff budget cleanly -> enters status unavailable (never false failed)
             page.get_by_text("Status unavailable for job", exact=False).wait_for(timeout=45000)
@@ -540,7 +540,7 @@ def test_m3_frontend_truthful_polling_restart_20s_failure_reconnect_and_run_swit
                 )
 
                 # Submit Run A -> wait until its in-flight /status poll reaches our delayed HTTP server
-                page.get_by_role("button", name="Run Simulation").click()
+                page.get_by_role("button", name="Run simulation").click()
                 dl_a = time.monotonic() + 8.0
                 while not a_poll_started.is_set() and time.monotonic() < dl_a:
                     page.wait_for_timeout(50)
@@ -548,9 +548,9 @@ def test_m3_frontend_truthful_polling_restart_20s_failure_reconnect_and_run_swit
 
                 # Cancel Run A & immediately switch to Run B while Run A's slow /status response is still pending
                 page.get_by_role("button", name="Cancel (", exact=False).click()
-                page.get_by_role("button", name="Run Simulation").wait_for(timeout=5000)
+                page.get_by_role("button", name="Run simulation").wait_for(timeout=5000)
 
-                page.get_by_role("button", name="Run Simulation").click()
+                page.get_by_role("button", name="Run simulation").click()
                 # The line names job A until the server has answered for B.
                 page.locator('[data-testid="workspace-terminal-status"]', has_text=sim_b).wait_for(timeout=6000)
 
@@ -675,11 +675,11 @@ def test_m3_frontend_truthful_polling_restart_20s_failure_reconnect_and_run_swit
                     }""",
                     sim_c,
                 )
-                page.get_by_role("button", name="Run Simulation").click()
+                page.get_by_role("button", name="Run simulation").click()
                 page.wait_for_function("() => Boolean(window.__staleCPollStarted)", timeout=5000)
                 page.get_by_role("button", name="Cancel (", exact=False).click()
-                page.get_by_role("button", name="Run Simulation").wait_for(timeout=5000)
-                page.get_by_role("button", name="Run Simulation").click()
+                page.get_by_role("button", name="Run simulation").wait_for(timeout=5000)
+                page.get_by_role("button", name="Run simulation").click()
                 # The line names job C until the server has answered for D.
                 page.locator('[data-testid="workspace-terminal-status"]', has_text=sim_d).wait_for(timeout=6000)
                 # Actually settle the delayed fetch response for sim_c AFTER sim_d is active

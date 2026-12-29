@@ -3,7 +3,7 @@
 **Date:** 2026-12-16  
 **Branch / Baseline:** `master` (based on `3ae3b705ceea77ca347b57d1e6ac79a323c91f40`, uncommitted working tree pending final verification)  
 **Scope Closed:** Medium gap **G-11** (`GET /api/simulations` persistent history API + frontend hydration & session reload recovery)  
-**Out of Scope (Preserved Untouched):** `G-17` (not implemented; recommended future architecture documented in §6), `D-10`, `src/thermosim/{physics,pinn,reference,parallel}/`, `experiments/`, and `WCE_Hackathon_2027_PS3.pdf`.
+**Out of Scope (Preserved Untouched):** `G-17` (not implemented; recommended future architecture documented in §6), `D-10`, `src/thermosim/{physics,pinn,reference,parallel}/`, `experiments/`, and the project specification PDF.
 
 ---
 
@@ -58,7 +58,7 @@ Package 5 completes the durable end-to-end persistence loop without altering sci
 
 ## 4. Protected Boundary & File Hygiene Verification
 
-- `WCE_Hackathon_2027_PS3.pdf` SHA-256 unchanged: `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`
+- the project specification PDF SHA-256 unchanged: `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`
 - Repository-root `runs/` directory absent (`RUNS_EXISTS: False`)
 - `src/thermosim/{physics,pinn,reference,parallel}/` and `experiments/` untouched (`git status --short`)
 

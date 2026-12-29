@@ -16,7 +16,7 @@
 
 ## 2. Issue register
 
-Severity reflects impact at the expected load: one judging panel, a few users, and a single RTX 5070 worker.
+Severity reflects impact at the expected load: one review panel, a few users, and a single RTX 5070 worker.
 
 ### Fixed in this campaign
 

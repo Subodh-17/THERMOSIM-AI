@@ -51,5 +51,5 @@ Executed via `TestClient(create_app())` across `/api/simulations/cases`, `/run` 
 
 - **Git branch:** `master` (`git branch --show-current`)
 - **HEAD commit:** `17f40a498bea2a4e776cf219288caa1631394e9d` (`git rev-parse HEAD`)
-- **Problem Statement PDF SHA-256 (`WCE_Hackathon_2027_PS3.pdf`):** `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`
+- **Problem Statement PDF SHA-256 (the project specification PDF):** `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`
 - **Protected-path diff check:** `git diff --quiet 17f40a4 -- src/thermosim/physics src/thermosim/pinn src/thermosim/reference src/thermosim/parallel experiments docs` -> `protected_exit=0`

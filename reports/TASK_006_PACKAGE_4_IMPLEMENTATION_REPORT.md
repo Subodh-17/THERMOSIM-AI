@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-16  
 **Baseline Commit (`HEAD`):** `83331e26663882a623eb292201c674762bcf3af5` (`master`) — uncommitted Package 4 working tree ready for review  
-**Scope:** Transform the React/TypeScript/Plotly frontend (`frontend/`, `tests/test_package4_frontend_qa.py`) into the **"Precision Thermal Metrology Lab"** scientific workbench without modifying backend/physics (`src/thermosim/`, `experiments/`, `WCE_Hackathon_2027_PS3.pdf`).
+**Scope:** Transform the React/TypeScript/Plotly frontend (`frontend/`, `tests/test_package4_frontend_qa.py`) into the **"Precision Thermal Metrology Lab"** scientific workbench without modifying backend/physics (`src/thermosim/`, `experiments/`, the project specification PDF).
 
 ---
 
@@ -23,11 +23,11 @@
 
 ---
 
-## 2. New Domain Features Delivered (WCE PS3 Alignment)
+## 2. New Domain Features Delivered (project specification Alignment)
 
 1. **Interactive Physical Domain Schematic (`DomainSchematic.tsx`)**: Renders live 1D rod / 2D rectangular plate proportions, boundary condition color coding (Dirichlet, Neumann / Adiabatic, Robin convection), Gaussian hotspot `sigma` visualization or wave profile, live calculated thermal diffusivity `α = k/(ρ·cₚ)`, and truthful manifest IC metadata directly from `caseDetail.manifest.initial_temperature` (for example, live backend [`problem.py`](../src/thermosim/physics/problem.py#L251) supplies `"Spatially varying T_0 in [300, 400] K (1D Carbon Steel insulated rod cosine temperature redistribution (strict Delta U = 0))"` on canonical `Case-1B`, whereas the isolated Vitest unit-test fixture in [`components.test.tsx`](../frontend/src/__tests__/components.test.tsx) uses a synthetic mock expression `"350 + 50 cos(pi x / Lx) [300..400 K]"`).
 2. **Sequential-Only PINN Benchmark Lab (`BenchmarkLab.tsx`)**: Dispatches live full-grid evaluations (`autoDownsample: false`) strictly sequentially across `seq_cpu`, `thread_cpu`, and `cuda_gpu` (with live `/api/health` active-job pre-check and abort-safe cancellation during POST and polling), plots execution time vs speedup (`inference_solve - model_load`), computes full-grid `Rel L2` & `Max |ΔT|` numerical parity against `seq_cpu`, and exports JSON reports.
-3. **8-Axis Validation Diagnostics & Expanded Provenance (`ValidationAssessmentPanel.tsx`, `ProvenancePanel.tsx`)**: Collapsible per-axis inspection (`Model Validation`, `IC`, `BC`, `PDE Residual`, `Energy`, `Ref Comparison`, `Configuration`, `Execution`), complete PS3 §3.5 configuration disclosure (`governing_equation`, `material` + `α`, `geometry`, `initial_conditions`, `boundary_conditions`, `source_label`), and full-resolution `buildEnergyTimeAxis` alignment for downsampled 2D energy charts.
+3. **8-Axis Validation Diagnostics & Expanded Provenance (`ValidationAssessmentPanel.tsx`, `ProvenancePanel.tsx`)**: Collapsible per-axis inspection (`Model Validation`, `IC`, `BC`, `PDE Residual`, `Energy`, `Ref Comparison`, `Configuration`, `Execution`), complete specification §3.5 configuration disclosure (`governing_equation`, `material` + `α`, `geometry`, `initial_conditions`, `boundary_conditions`, `source_label`), and full-resolution `buildEnergyTimeAxis` alignment for downsampled 2D energy charts.
 
 ---
 
@@ -46,7 +46,7 @@ Verified after final Package 4 edits (`npm --prefix frontend run build`):
 
 ## 4. Protected Boundary Check
 
-- `WCE_Hackathon_2027_PS3.pdf` SHA-256 unchanged: `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`
-- `git diff --name-only HEAD -- src/ thermosim/ experiments/ docs/ WCE_Hackathon_2027_PS3.pdf`: **empty** (zero changes to physics, PINN, parallel, backend, canonical experiments, or PDF)
+- the project specification PDF SHA-256 unchanged: `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`
+- `git diff --name-only HEAD -- src/ thermosim/ experiments/ docs/ the project specification PDF: **empty** (zero changes to physics, PINN, parallel, backend, canonical experiments, or PDF)
 - `Test-Path runs`: `False` (zero leaked working-tree artifacts)
 - Branch & Commit state: On `master` at `83331e2` with zero new commits or pushes created.

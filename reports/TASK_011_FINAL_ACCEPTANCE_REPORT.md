@@ -68,7 +68,7 @@ Case-2A on a 101³ grid, backend job time (median of 3 warm runs): CPU 0.822 s, 
 
 ## 6. Limitations (carried into `LIMITATIONS_AND_FUTURE_WORK.md`)
 
-- PS3 domain decomposition (`PS3-3.3-GH-01`) is not demonstrated.
+- specification domain decomposition (`SPEC-3.3-GH-01`) is not demonstrated.
 - Case-1C has no PINN checkpoint (Reference-Only).
 - Custom and on-demand runs are bounded and unvalidated.
 - `THERMOSIM_ALLOW_REMOTE=1` provides no authentication or TLS; the API is for local use only.

@@ -36,7 +36,7 @@
 | Mobile and keyboard E2E (`test_task013_mobile_ux_e2e.py`) | passed |
 | UI capture, 6 viewport/theme combos × 5 screens | 0 axe A/AA nodes, 0 px overflow, 0 console errors |
 | Checkpoint re-verification | 5/5 SHA match, \|Δ rel-L2\| ≤ 7.2e-9, all gates pass |
-| Protected evidence | Organizer PDF `7011a8e7…` and `pg_rtx5070_e2e.json` `2526cd6e…` unchanged |
+| Protected evidence | Specification PDF `7011a8e7…` and `pg_rtx5070_e2e.json` `2526cd6e…` unchanged |
 
 ## 4. Deployment impact (what a push would do)
 
@@ -94,7 +94,7 @@ This report does not claim zero bugs.
 | Hybrid suite | 61 passed |
 | Vitest / tsc / build | 78/78 · clean · OK |
 | Checkpoints | 5/5 SHA-256 match; outputs unchanged in git; CUDA available on the RTX 5070 Laptop GPU |
-| Protected evidence | Organizer PDF and `pg_rtx5070_e2e.json` unchanged |
+| Protected evidence | Specification PDF and `pg_rtx5070_e2e.json` unchanged |
 | Security | Secret scan clean on the pushed range and on the local changes; `npm audit --omit=dev` 0 vulnerabilities; `pip-audit` not run (not installed) |
 | Git review | 5 pushed + 1 local code commit, each one concern. No `.env*`, keys, `runs/`, `.claude/` (untracked; `launch.json` untouched) or protected files. Review patches exclude author email. |
 | Independent review package | `INDEPENDENT_REVIEW_PACKAGE.md` and `review_package/` (range patch, commit patch, SHA-256 manifest). Prepared by the implementer, for Antigravity; not itself independent. |
@@ -128,7 +128,7 @@ The brief expected local `744b94e` ahead of `origin/master` `df0476c`. That push
 
 | Area | Verdict | Evidence |
 |---|---|---|
-| Push | **PASS** | Branch `master`, local = `origin/master` = `2becd42`. `db30f39`, `7c25d05`, `744b94e`, `2becd42` reachable remotely. GitHub activity shows plain `push` events (`df0476c→744b94e→2becd42`), no force push. Working tree: only the known untracked `.claude/` and `runs_live`/`bench_tmp` dirs. Secret scan of `df0476c..2becd42` clean. Organizer PDF `7011a8e7…` and `pg_rtx5070_e2e.json` `2526cd6e…` unchanged; checkpoints 5/5. |
+| Push | **PASS** | Branch `master`, local = `origin/master` = `2becd42`. `db30f39`, `7c25d05`, `744b94e`, `2becd42` reachable remotely. GitHub activity shows plain `push` events (`df0476c→744b94e→2becd42`), no force push. Working tree: only the known untracked `.claude/` and `runs_live`/`bench_tmp` dirs. Secret scan of `df0476c..2becd42` clean. Specification PDF `7011a8e7…` and `pg_rtx5070_e2e.json` `2526cd6e…` unchanged; checkpoints 5/5. |
 | CI | **PASS** | Run `50800170388` (the only workflow on `2becd42`): `frontend-build-and-test` success, `cloud-api-torch-free` success. `744b94e`: run `50799831692`, both success. |
 | Render | **PASS** | `dep-dckhldff3r2c739pbjs0`, commit `2becd42`, live. `https://thermosim-cloud-api-4dkc.onrender.com`: `/api/health/live` 200; `/api/health/ready` database `ok`, artifact store `ok`, `worker_status: online`, `active_workers: 1`; `worker_cuda_available: true`; `/api/system/info` `torch_version: null` (torch-free). |
 | Vercel | **PASS** | Production alias `thermosim-ai.vercel.app` → `dpl_ovZ6oeatidkHsxHw8Adokeoo7sxH` (commit `2becd42`, READY, target production). Serves `index-CRUpezxg.js` with the L3 strings. Headers: CSP, HSTS (1 year, subdomains), `X-Frame-Options: DENY`, `nosniff`, `strict-origin-when-cross-origin`, restrictive `Permissions-Policy`. |

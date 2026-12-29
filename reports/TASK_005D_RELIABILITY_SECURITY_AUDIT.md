@@ -22,4 +22,4 @@
 
 ## 2. Residual Operational Risks (Low / Known)
 1. **Single-Process In-Memory Job Registry (`max_stored_jobs = 64`):** Job history clears on backend restart and is not persisted across multiple Uvicorn worker processes (`--workers > 1` unsupported; documented for single-workstation local/demo execution per `ADR-026`).
-2. **Default Bound-To-Localhost Architecture:** Authentication/rate-limiting middleware is intentionally omitted for local hackathon workstation usage; external public internet hosting without a reverse proxy/auth gateway is out of scope (`TASKS 005C/005D` forbid external deployment).
+2. **Default Bound-To-Localhost Architecture:** Authentication/rate-limiting middleware is intentionally omitted for local project workstation usage; external public internet hosting without a reverse proxy/auth gateway is out of scope (`TASKS 005C/005D` forbid external deployment).

@@ -1,7 +1,7 @@
 """Keyboard-only probe: Tab order, visible focus, Enter activation, Run via keyboard. Usage: keyboard_probe.py <dist_dir> <out_json>"""
 import json, os, subprocess, sys
 from pathlib import Path
-sys.path.insert(0, r"F:/wce 2027 thermosim AI")
+sys.path.insert(0, r"<repo>")
 from tests._e2e_support import ManagedProcess, REPO_ROOT, FRONTEND_DIR, free_port, wait_http_ok
 from playwright.sync_api import sync_playwright
 

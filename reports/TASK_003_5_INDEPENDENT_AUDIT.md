@@ -43,4 +43,4 @@
 ## 4. Final Audit Gate Verdict
 
 **PASS — READY FOR TASK 004 AUTHORIZATION** (pending project-owner approval).  
-All Blockers and critical Majors from Audit A–D have been verified resolved with zero threshold weakening and an untouched organizer PDF ([WCE_Hackathon_2027_PS3.pdf](../WCE_Hackathon_2027_PS3.pdf)).
+All Blockers and critical Majors from Audit A–D have been verified resolved with zero threshold weakening and an untouched specification PDF (the project specification PDF).

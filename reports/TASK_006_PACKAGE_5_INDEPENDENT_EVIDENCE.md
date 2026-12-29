@@ -55,4 +55,4 @@ File: `test-artifacts/package5_history/20261216T052451Z-000003cf78e4c398/manifes
 PDF_SHA256: 7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF
 RUNS_EXISTS: False
 ```
-`git status --short` confirms zero changes in `src/thermosim/{physics,pinn,reference,parallel}/`, `experiments/`, or `WCE_Hackathon_2027_PS3.pdf`, and zero modifications implementing `G-17` or `D-10`.
+`git status --short` confirms zero changes in `src/thermosim/{physics,pinn,reference,parallel}/`, `experiments/`, or the project specification PDF, and zero modifications implementing `G-17` or `D-10`.

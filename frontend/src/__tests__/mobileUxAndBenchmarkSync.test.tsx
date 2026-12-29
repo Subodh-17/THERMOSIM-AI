@@ -287,7 +287,7 @@ describe("Package E F-UX-01: Mobile Navbar & BenchmarkLab -> ContextStrip Sync",
 
     // Keyboard roving focus skips disabled Results tab and reaches Benchmarks cleanly
     const overviewBtn = screen.getByRole("button", { name: /Overview/i });
-    const workspaceBtn = screen.getByRole("button", { name: /Simulation Workspace/i });
+    const workspaceBtn = screen.getByRole("button", { name: /^Simulation$/i });
     const benchmarksBtn = screen.getByRole("button", { name: /Benchmarks/i });
     overviewBtn.focus();
     fireEvent.keyDown(nav, { key: "ArrowRight" });
@@ -360,7 +360,7 @@ describe("Package E F-UX-01: Mobile Navbar & BenchmarkLab -> ContextStrip Sync",
     await screen.findByText(/API v0\.2\.0/i);
 
     fireEvent.click(screen.getByRole("button", { name: /^Benchmarks$/i }));
-    const runBtn = await screen.findByRole("button", { name: /Run Live Benchmark/i }, { timeout: 5000 });
+    const runBtn = await screen.findByRole("button", { name: /Run benchmark/i }, { timeout: 5000 });
     fireEvent.click(runBtn);
 
     await waitFor(() => {
@@ -440,7 +440,7 @@ describe("Package E F-UX-01: Mobile Navbar & BenchmarkLab -> ContextStrip Sync",
     render(<App />);
     await screen.findByText(/API v0\.2\.0/i);
     fireEvent.click(screen.getByRole("button", { name: /^Benchmarks$/i }));
-    fireEvent.click(await screen.findByRole("button", { name: /Run Live Benchmark/i }, { timeout: 5000 }));
+    fireEvent.click(await screen.findByRole("button", { name: /Run benchmark/i }, { timeout: 5000 }));
 
     await waitFor(() => {
       const strip = screen.getByTestId("context-strip");
@@ -448,7 +448,7 @@ describe("Package E F-UX-01: Mobile Navbar & BenchmarkLab -> ContextStrip Sync",
       expect(strip).toHaveTextContent("running · running_inference");
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /Stop Benchmark/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Stop/i }));
     await waitFor(() => {
       const strip = screen.getByTestId("context-strip");
       expect(strip).toHaveTextContent("cancelled");
@@ -535,12 +535,12 @@ describe("Package E F-UX-01: Mobile Navbar & BenchmarkLab -> ContextStrip Sync",
     const { unmount } = render(<App />);
     await screen.findByText(/API v0\.2\.0/i);
     fireEvent.click(screen.getByRole("button", { name: /^Benchmarks$/i }));
-    fireEvent.click(await screen.findByRole("button", { name: /Run Live Benchmark/i }, { timeout: 5000 }));
+    fireEvent.click(await screen.findByRole("button", { name: /Run benchmark/i }, { timeout: 5000 }));
     await waitFor(() => expect(screen.getByTestId("context-strip")).toHaveTextContent("bench_fi"));
 
     // Rapid Stop -> immediately restart before old 150ms timer resolves
-    fireEvent.click(screen.getByRole("button", { name: /Stop Benchmark/i }));
-    fireEvent.click(screen.getByRole("button", { name: /Run Live Benchmark/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Stop/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Run benchmark/i }));
     await waitFor(() => expect(runSpy).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.getByTestId("context-strip")).toHaveTextContent("bench_se"));
 

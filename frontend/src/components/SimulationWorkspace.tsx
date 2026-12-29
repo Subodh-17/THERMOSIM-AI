@@ -65,7 +65,7 @@ function ParamHelpButton({ text, topic }: { text: string; topic: string }) {
         title={text}
         onClick={() => setOpen((v) => !v)}
         onBlur={() => setOpen(false)}
-        className="inline-flex h-4 w-4 items-center justify-center rounded-full text-xs"
+        className="inline-flex h-6 w-6 items-center justify-center rounded-full text-xs"
         style={{ color: "var(--text-muted)" }}
       >
         <Info className="h-3.5 w-3.5" aria-hidden="true" />
@@ -74,7 +74,7 @@ function ParamHelpButton({ text, topic }: { text: string; topic: string }) {
         <span
           id={tipId}
           role="tooltip"
-          className="absolute left-0 top-5 z-20 w-64 rounded-md border p-2 text-[11px] leading-snug shadow-md"
+          className="absolute left-0 top-5 z-20 w-64 rounded-md border p-2 text-xs leading-snug shadow-md"
           style={{
             backgroundColor: "var(--bg-elevated)",
             borderColor: "var(--border-strong)",
@@ -328,10 +328,10 @@ export function SimulationWorkspace({
           <div className="min-w-0 max-w-full">
             {/* Page heading for the view (axe page-has-heading-one; R1-UI-7). */}
             <h1 className="mb-2 text-base font-semibold" style={{ color: "var(--text-primary)" }}>
-              Configure Simulation
+              Configure simulation
             </h1>
-            <label htmlFor="case-select" className="block text-[11px] font-medium" style={{ color: "var(--text-muted)" }}>
-              Canonical Benchmark Preset
+            <label htmlFor="case-select" className="block text-xs font-medium" style={{ color: "var(--text-muted)" }}>
+              Case
             </label>
             <select
               id="case-select"
@@ -382,12 +382,12 @@ export function SimulationWorkspace({
               {customMode ? (
                 <>
                   <Unlock className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Custom Overrides Active (Unvalidated)</span>
+                  <span>Custom values (not validated)</span>
                 </>
               ) : (
                 <>
                   <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Canonical Configuration (Locked)</span>
+                  <span>Preset values (locked)</span>
                 </>
               )}
             </button>
@@ -400,7 +400,7 @@ export function SimulationWorkspace({
                 style={inputStyle}
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Reset to Canonical</span>
+                <span>Reset to preset</span>
               </button>
             )}
           </div>
@@ -496,7 +496,7 @@ export function SimulationWorkspace({
             className="btn-primary inline-flex items-center gap-2 rounded px-4 py-2 text-sm font-medium disabled:cursor-not-allowed"
           >
             <Play className="h-4 w-4" aria-hidden="true" />
-            <span>{isRunning ? `Running (${activeJob?.stage})...` : isSubmitting ? "Submitting..." : "Run Simulation"}</span>
+            <span>{isRunning ? `Running (${activeJob?.stage})...` : isSubmitting ? "Submitting..." : "Run simulation"}</span>
           </button>
         </div>
       </div>
@@ -522,10 +522,8 @@ export function SimulationWorkspace({
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <div>
-            <strong>Custom Configuration Warning:</strong> Modifying material properties, geometry, initial temperature,
-            or boundary conditions isolates a custom <span className="mono-num">ProblemSpec</span> without altering
-            canonical checkpoints. Custom simulations are marked{" "}
-            <span className="mono-num">scientifically_validated: false</span>.
+            <strong>Custom values are not validated.</strong> The recorded accuracy applies only to the preset. Results from
+            custom values are marked as not scientifically validated.
           </div>
         </div>
       ) : isLoadingCaseDetail ? (
@@ -590,49 +588,48 @@ export function SimulationWorkspace({
           style={surfaceStyle}
         >
           <h2 id="ws-panel-1" className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-            1. Solver, Device &amp; Grid Resolution
+            1. Solver and grid
           </h2>
 
           <div>
             <div className="flex items-center gap-1.5">
               <label htmlFor="exec-mode" className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
-                Execution Mode
+                Method
               </label>
               <ParamHelpButton
-                topic="Execution Mode"
-                text="Canonical pretrained PINN uses validated checkpoints; Reference runs closed-form analytical or Crank-Nicolson; On-Demand PINN trains a fresh model within resource limits. For a single problem the Reference solver is the more accurate choice and needs no training; the Benchmarks page shows the comparison."
+                topic="Method"
+                text="The pretrained network (PINN) uses validated checkpoints; Reference runs closed-form analytical or Crank-Nicolson; On-Demand PINN trains a fresh model within resource limits. For a single problem the Reference solver is the more accurate choice and needs no training; the Benchmarks page shows the comparison."
               />
             </div>
             <select
               id="exec-mode"
               value={executionMode}
               onChange={(e) => setExecutionMode(e.target.value as ExecutionMode)}
-              className="mt-1 w-full rounded border px-2.5 py-1.5 text-xs"
+              className="mt-1 w-full rounded border px-2.5 py-1.5 text-sm"
               style={inputStyle}
             >
               <option
                 value="pinn_pretrained"
                 disabled={customMode || (caseDetail !== null && !caseDetail.checkpoint_available)}
               >
-                Canonical Pretrained PINN{" "}
-                {caseDetail?.model_type === "step_lifted" ? "(StepLiftedHeatPINN)" : "(HeatPINN)"}
+                Pretrained neural network
               </option>
-              <option value="reference">Reference Solver (Analytical / Crank&ndash;Nicolson)</option>
-              <option value="pinn_train">On-Demand PINN Training (Bounded)</option>
+              <option value="reference">Reference solver (analytical or Crank&ndash;Nicolson)</option>
+              <option value="pinn_train">Train a new network (limited steps)</option>
             </select>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="min-w-0">
               <label htmlFor="compute-device" className="block text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
-                Compute Device
+                Compute device
               </label>
               <select
                 id="compute-device"
                 value={executionMode === "reference" ? "cpu" : device}
                 disabled={executionMode === "reference"}
                 onChange={(e) => setDevice(e.target.value as ComputeDevice)}
-                className="mt-1 w-full max-w-full min-w-0 rounded border px-2.5 py-1.5 text-xs disabled:opacity-60"
+                className="mt-1 w-full max-w-full min-w-0 rounded border px-2.5 py-1.5 text-sm"
                 style={inputStyle}
               >
                 <option value="auto">Auto ({systemInfo?.cuda_available ? "CUDA" : "CPU"})</option>
@@ -645,14 +642,14 @@ export function SimulationWorkspace({
 
             <div className="min-w-0">
               <label htmlFor="parallel-backend" className="block text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
-                Parallel Backend
+                Parallel backend
               </label>
               <select
                 id="parallel-backend"
                 value={parallelBackend}
                 onChange={(e) => setParallelBackend(e.target.value as ParallelBackend)}
                 disabled={executionMode === "reference"}
-                className="mt-1 w-full max-w-full min-w-0 rounded border px-2.5 py-1.5 text-xs disabled:opacity-50"
+                className="mt-1 w-full max-w-full min-w-0 rounded border px-2.5 py-1.5 text-sm"
                 style={inputStyle}
               >
                 <option value="auto">Engine Native (Exact Dtype)</option>
@@ -668,13 +665,13 @@ export function SimulationWorkspace({
           {executionMode === "reference" && (
             <div>
               <label htmlFor="ref-solver-select" className="block text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
-                Reference Solver Method
+                Reference method
               </label>
               <select
                 id="ref-solver-select"
                 value={referenceSolver}
                 onChange={(e) => setReferenceSolver(e.target.value as ReferenceSolverChoice)}
-                className="mt-1 w-full rounded border px-2.5 py-1.5 text-xs"
+                className="mt-1 w-full rounded border px-2.5 py-1.5 text-sm"
                 style={inputStyle}
               >
                 <option value="auto">Auto (Analytical if available, else Crank&ndash;Nicolson)</option>
@@ -691,19 +688,19 @@ export function SimulationWorkspace({
               className="space-y-2.5 rounded border p-3"
               style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--accent-border)" }}
             >
-              <div className="text-[11px] font-semibold" style={{ color: "var(--accent-fg)" }}>
-                On-Demand PINN Training Options
+              <div className="text-xs font-semibold" style={{ color: "var(--accent-fg)" }}>
+                Training options
               </div>
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label htmlFor="train-arch" className="block text-[11px]" style={{ color: "var(--text-muted)" }}>
+                  <label htmlFor="train-arch" className="block text-xs" style={{ color: "var(--text-muted)" }}>
                     Architecture
                   </label>
                   <select
                     id="train-arch"
                     value={trainModelType}
                     onChange={(e) => setTrainModelType(e.target.value as "mlp" | "step_lifted")}
-                    className="mt-1 w-full rounded border px-2 py-1 text-xs"
+                    className="mt-1 w-full rounded border px-2 py-1 text-sm"
                     style={inputStyle}
                   >
                     <option value="mlp">HeatPINN (MLP)</option>
@@ -711,8 +708,8 @@ export function SimulationWorkspace({
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="train-steps" className="block text-[11px]" style={{ color: "var(--text-muted)" }}>
-                    Adam Steps
+                  <label htmlFor="train-steps" className="block text-xs" style={{ color: "var(--text-muted)" }}>
+                    Training steps (Adam)
                   </label>
                   <input
                     id="train-steps"
@@ -722,13 +719,13 @@ export function SimulationWorkspace({
                     value={adamStepsStr}
                     onChange={(e) => setAdamStepsStr(e.target.value)}
                     aria-describedby={validationErrors.length > 0 ? errorBoxId : undefined}
-                    className="mono-num mt-1 w-full rounded border px-2 py-1 text-xs"
+                    className="mono-num mt-1 w-full rounded border px-2 py-1 text-sm"
                     style={inputStyle}
                   />
                 </div>
                 <div>
-                  <label htmlFor="train-nint" className="block text-[11px]" style={{ color: "var(--text-muted)" }}>
-                    Interior Points
+                  <label htmlFor="train-nint" className="block text-xs" style={{ color: "var(--text-muted)" }}>
+                    Interior points
                   </label>
                   <input
                     id="train-nint"
@@ -738,13 +735,13 @@ export function SimulationWorkspace({
                     value={nInteriorStr}
                     onChange={(e) => setNInteriorStr(e.target.value)}
                     aria-describedby={validationErrors.length > 0 ? errorBoxId : undefined}
-                    className="mono-num mt-1 w-full rounded border px-2 py-1 text-xs"
+                    className="mono-num mt-1 w-full rounded border px-2 py-1 text-sm"
                     style={inputStyle}
                   />
                 </div>
                 <div>
-                  <label htmlFor="train-seed" className="block text-[11px]" style={{ color: "var(--text-muted)" }}>
-                    PRNG Seed
+                  <label htmlFor="train-seed" className="block text-xs" style={{ color: "var(--text-muted)" }}>
+                    Random seed
                   </label>
                   <input
                     id="train-seed"
@@ -754,7 +751,7 @@ export function SimulationWorkspace({
                     value={seedStr}
                     onChange={(e) => setSeedStr(e.target.value)}
                     aria-describedby={validationErrors.length > 0 ? errorBoxId : undefined}
-                    className="mono-num mt-1 w-full rounded border px-2 py-1 text-xs"
+                    className="mono-num mt-1 w-full rounded border px-2 py-1 text-sm"
                     style={inputStyle}
                   />
                 </div>
@@ -765,7 +762,7 @@ export function SimulationWorkspace({
           <div className="border-t pt-3" style={{ borderColor: "var(--border-subtle)" }}>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-medium" style={{ color: "var(--text-secondary)" }}>
-                Discretization &amp; Time Horizon
+                Grid and duration
               </span>
               <div className="flex items-center gap-2">
                 {!customMode && caseDetail?.validated_resolution && (
@@ -777,14 +774,14 @@ export function SimulationWorkspace({
                       if (vr.ny !== null) setNyStr(String(vr.ny));
                       setNtStr(String(vr.nt));
                     }}
-                    className="rounded border px-2 py-0.5 text-[10px] font-medium"
+                    className="rounded border px-2 py-0.5 text-xs font-medium"
                     style={{
                       backgroundColor: "var(--accent-bg)",
                       borderColor: "var(--accent-border)",
                       color: "var(--accent-fg)",
                     }}
                   >
-                    Use Validated Grid ({caseDetail.validated_resolution.nx}
+                    Use validated grid ({caseDetail.validated_resolution.nx}
                     {caseDetail.validated_resolution.ny ? `x${caseDetail.validated_resolution.ny}` : ""}x
                     {caseDetail.validated_resolution.nt})
                   </button>
@@ -797,8 +794,8 @@ export function SimulationWorkspace({
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="grid-nx" className="block text-[11px]" style={{ color: "var(--text-muted)" }}>
-                  Spatial nx (odd)
+                <label htmlFor="grid-nx" className="block text-xs" style={{ color: "var(--text-muted)" }}>
+                  Points in x (odd)
                 </label>
                 <input
                   id="grid-nx"
@@ -810,19 +807,19 @@ export function SimulationWorkspace({
                   aria-invalid={nxInvalid}
                   aria-describedby={nxInvalid ? errorBoxId : undefined}
                   onChange={(e) => setNxStr(e.target.value)}
-                  className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-xs"
+                  className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-sm"
                   style={inputStyle}
                 />
                 {nxInvalid && (
-                  <p className="mt-1 text-[11px]" style={{ color: "var(--fail-fg)" }}>
+                  <p className="mt-1 text-xs" style={{ color: "var(--fail-fg)" }}>
                     Enter an odd integer in [3, {maxSpatial}].
                   </p>
                 )}
               </div>
               {dim === 2 && (
                 <div>
-                  <label htmlFor="grid-ny" className="block text-[11px]" style={{ color: "var(--text-muted)" }}>
-                    Spatial ny (odd)
+                  <label htmlFor="grid-ny" className="block text-xs" style={{ color: "var(--text-muted)" }}>
+                    Points in y (odd)
                   </label>
                   <input
                     id="grid-ny"
@@ -834,19 +831,19 @@ export function SimulationWorkspace({
                     aria-invalid={nyInvalid}
                     aria-describedby={nyInvalid ? errorBoxId : undefined}
                     onChange={(e) => setNyStr(e.target.value)}
-                    className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-xs"
+                    className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-sm"
                     style={inputStyle}
                   />
                   {nyInvalid && (
-                    <p className="mt-1 text-[11px]" style={{ color: "var(--fail-fg)" }}>
+                    <p className="mt-1 text-xs" style={{ color: "var(--fail-fg)" }}>
                       Enter an odd integer in [3, {maxSpatial}].
                     </p>
                   )}
                 </div>
               )}
               <div>
-                <label htmlFor="grid-nt" className="block text-[11px]" style={{ color: "var(--text-muted)" }}>
-                  Time steps nt (odd)
+                <label htmlFor="grid-nt" className="block text-xs" style={{ color: "var(--text-muted)" }}>
+                  Time steps (odd)
                 </label>
                 <input
                   id="grid-nt"
@@ -858,17 +855,17 @@ export function SimulationWorkspace({
                   aria-invalid={ntInvalid}
                   aria-describedby={ntInvalid ? errorBoxId : undefined}
                   onChange={(e) => setNtStr(e.target.value)}
-                  className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-xs"
+                  className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-sm"
                   style={inputStyle}
                 />
                 {ntInvalid && (
-                  <p className="mt-1 text-[11px]" style={{ color: "var(--fail-fg)" }}>
+                  <p className="mt-1 text-xs" style={{ color: "var(--fail-fg)" }}>
                     Enter an odd integer in [3, {maxTime}].
                   </p>
                 )}
               </div>
               <div>
-                <label htmlFor="param-tmax" className="block text-[11px]" style={{ color: "var(--text-muted)" }}>
+                <label htmlFor="param-tmax" className="block text-xs" style={{ color: "var(--text-muted)" }}>
                   Duration [{unitLabels.time}]
                 </label>
                 <input
@@ -878,17 +875,17 @@ export function SimulationWorkspace({
                   disabled={!customMode}
                   value={tMaxStr}
                   onChange={(e) => setTMaxStr(e.target.value)}
-                  className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-xs disabled:opacity-60"
+                  className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-sm"
                   style={inputStyle}
                 />
               </div>
             </div>
-            <div aria-live="polite" className="mono-num mt-2 text-[11px]" style={{ color: "var(--text-muted)" }}>
-              Evaluation budget:{" "}
+            <div aria-live="polite" className="mono-num mt-2 text-xs" style={{ color: "var(--text-muted)" }}>
+              Grid size:{" "}
               <span style={{ color: totalEvalPoints > maxTotal ? "var(--fail-fg)" : "var(--accent-fg)" }}>
                 {formatIntEn(totalEvalPoints)}
               </span>{" "}
-              / {formatIntEn(maxTotal)} pts
+              / {formatIntEn(maxTotal)} points allowed
             </div>
           </div>
         </section>
@@ -901,10 +898,10 @@ export function SimulationWorkspace({
         >
           <div className="flex items-center justify-between">
             <h2 id="ws-panel-2" className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-              2. Material, Geometry &amp; Initial Field
+              2. Material, geometry and starting temperature
             </h2>
             {!customMode && (
-              <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+              <span className="ml-3 shrink-0 text-xs" style={{ color: "var(--text-muted)" }}>
                 Locked to preset
               </span>
             )}
@@ -912,8 +909,8 @@ export function SimulationWorkspace({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2">
-              <label htmlFor="mat-name" className="block text-[11px]" style={{ color: "var(--text-muted)" }}>
-                Material Identifier
+              <label htmlFor="mat-name" className="block text-xs" style={{ color: "var(--text-muted)" }}>
+                Material
               </label>
               <input
                 id="mat-name"
@@ -921,13 +918,13 @@ export function SimulationWorkspace({
                 disabled={!customMode}
                 value={matName}
                 onChange={(e) => setMatName(e.target.value)}
-                className="mt-1 w-full rounded border px-2.5 py-1.5 text-xs disabled:opacity-60"
+                className="mt-1 w-full rounded border px-2.5 py-1.5 text-sm"
                 style={inputStyle}
               />
             </div>
             <div>
-              <label htmlFor="mat-k" className="flex justify-between text-[11px]" style={{ color: "var(--text-muted)" }}>
-                <span>Thermal cond. k</span>
+              <label htmlFor="mat-k" className="flex justify-between text-xs" style={{ color: "var(--text-muted)" }}>
+                <span>Conductivity k</span>
                 <span className="mono-num">{unitLabels.k}</span>
               </label>
               <input
@@ -937,12 +934,12 @@ export function SimulationWorkspace({
                 disabled={!customMode}
                 value={kStr}
                 onChange={(e) => setKStr(e.target.value)}
-                className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-xs disabled:opacity-60"
+                className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-sm"
                 style={inputStyle}
               />
             </div>
             <div>
-              <label htmlFor="mat-rho" className="flex justify-between text-[11px]" style={{ color: "var(--text-muted)" }}>
+              <label htmlFor="mat-rho" className="flex justify-between text-xs" style={{ color: "var(--text-muted)" }}>
                 <span>Density ρ</span>
                 <span className="mono-num">{unitLabels.rho}</span>
               </label>
@@ -953,12 +950,12 @@ export function SimulationWorkspace({
                 disabled={!customMode}
                 value={rhoStr}
                 onChange={(e) => setRhoStr(e.target.value)}
-                className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-xs disabled:opacity-60"
+                className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-sm"
                 style={inputStyle}
               />
             </div>
             <div>
-              <label htmlFor="mat-cp" className="flex justify-between text-[11px]" style={{ color: "var(--text-muted)" }}>
+              <label htmlFor="mat-cp" className="flex justify-between text-xs" style={{ color: "var(--text-muted)" }}>
                 <span>Specific heat cₚ</span>
                 <span className="mono-num">{unitLabels.cp}</span>
               </label>
@@ -969,7 +966,7 @@ export function SimulationWorkspace({
                 disabled={!customMode}
                 value={cpStr}
                 onChange={(e) => setCpStr(e.target.value)}
-                className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-xs disabled:opacity-60"
+                className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-sm"
                 style={inputStyle}
               />
             </div>
@@ -977,7 +974,7 @@ export function SimulationWorkspace({
               className="flex flex-col justify-center rounded border px-2.5 py-1.5"
               style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}
             >
-              <span className="text-[10px]" style={{ color: "var(--text-muted)" }}>
+              <span className="text-xs" style={{ color: "var(--text-muted)" }}>
                 Diffusivity α = k/(ρ·cₚ)
               </span>
               <span className="mono-num text-xs font-medium" style={{ color: "var(--accent-fg)" }}>
@@ -988,7 +985,7 @@ export function SimulationWorkspace({
 
           <div className="grid grid-cols-2 gap-3 border-t pt-3" style={{ borderColor: "var(--border-subtle)" }}>
             <div>
-              <label htmlFor="geom-lx" className="flex justify-between text-[11px]" style={{ color: "var(--text-muted)" }}>
+              <label htmlFor="geom-lx" className="flex justify-between text-xs" style={{ color: "var(--text-muted)" }}>
                 <span>Length Lₓ</span>
                 <span className="mono-num">{unitLabels.length}</span>
               </label>
@@ -999,13 +996,13 @@ export function SimulationWorkspace({
                 disabled={!customMode}
                 value={lxStr}
                 onChange={(e) => setLxStr(e.target.value)}
-                className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-xs disabled:opacity-60"
+                className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-sm"
                 style={inputStyle}
               />
             </div>
             {dim === 2 && (
               <div>
-                <label htmlFor="geom-ly" className="flex justify-between text-[11px]" style={{ color: "var(--text-muted)" }}>
+                <label htmlFor="geom-ly" className="flex justify-between text-xs" style={{ color: "var(--text-muted)" }}>
                   <span>Height L_y</span>
                   <span className="mono-num">{unitLabels.length}</span>
                 </label>
@@ -1016,7 +1013,7 @@ export function SimulationWorkspace({
                   disabled={!customMode}
                   value={lyStr}
                   onChange={(e) => setLyStr(e.target.value)}
-                  className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-xs disabled:opacity-60"
+                  className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-sm"
                   style={inputStyle}
                 />
               </div>
@@ -1025,7 +1022,7 @@ export function SimulationWorkspace({
 
           <div className="space-y-3 border-t pt-3" style={{ borderColor: "var(--border-subtle)" }}>
             <div className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
-              Initial Temperature Distribution T₀(x{dim === 2 ? ", y" : ""})
+              Starting temperature T₀(x{dim === 2 ? ", y" : ""})
             </div>
             <div>
               <label htmlFor="ic-kind" className="sr-only">
@@ -1036,7 +1033,7 @@ export function SimulationWorkspace({
                 disabled={!customMode}
                 value={icKind}
                 onChange={(e) => setIcKind(e.target.value as InitialConditionKind)}
-                className="w-full rounded border px-2.5 py-1.5 text-xs disabled:opacity-60"
+                className="w-full rounded border px-2.5 py-1.5 text-sm"
                 style={inputStyle}
               >
                 <option value="uniform">Uniform Baseline Temperature</option>
@@ -1046,7 +1043,7 @@ export function SimulationWorkspace({
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="ic-t0" className="flex justify-between text-[11px]" style={{ color: "var(--text-muted)" }}>
+                <label htmlFor="ic-t0" className="flex justify-between text-xs" style={{ color: "var(--text-muted)" }}>
                   <span>Baseline T₀</span>
                   <span className="mono-num">{unitLabels.temperature}</span>
                 </label>
@@ -1057,13 +1054,13 @@ export function SimulationWorkspace({
                   disabled={!customMode}
                   value={t0Str}
                   onChange={(e) => setT0Str(e.target.value)}
-                  className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-xs disabled:opacity-60"
+                  className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-sm"
                   style={inputStyle}
                 />
               </div>
               {icKind !== "uniform" && (
                 <div>
-                  <label htmlFor="ic-amp" className="flex justify-between text-[11px]" style={{ color: "var(--text-muted)" }}>
+                  <label htmlFor="ic-amp" className="flex justify-between text-xs" style={{ color: "var(--text-muted)" }}>
                     <span>Amplitude ΔT</span>
                     <span className="mono-num">{unitLabels.temperature}</span>
                   </label>
@@ -1074,7 +1071,7 @@ export function SimulationWorkspace({
                     disabled={!customMode}
                     value={ampStr}
                     onChange={(e) => setAmpStr(e.target.value)}
-                    className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-xs disabled:opacity-60"
+                    className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-sm"
                     style={inputStyle}
                   />
                 </div>
@@ -1082,7 +1079,7 @@ export function SimulationWorkspace({
               {icKind === "gaussian_hotspot" && customMode && (
                 <>
                   <div>
-                    <label htmlFor="ic-cx" className="block text-[11px]" style={{ color: "var(--text-muted)" }}>
+                    <label htmlFor="ic-cx" className="block text-xs" style={{ color: "var(--text-muted)" }}>
                       Center x [{unitLabels.length}]
                     </label>
                     <input
@@ -1091,13 +1088,13 @@ export function SimulationWorkspace({
                       step="any"
                       value={cxStr}
                       onChange={(e) => setCxStr(e.target.value)}
-                      className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-xs"
+                      className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-sm"
                       style={inputStyle}
                     />
                   </div>
                   {dim === 2 && (
                     <div>
-                      <label htmlFor="ic-cy" className="block text-[11px]" style={{ color: "var(--text-muted)" }}>
+                      <label htmlFor="ic-cy" className="block text-xs" style={{ color: "var(--text-muted)" }}>
                         Center y [{unitLabels.length}]
                       </label>
                       <input
@@ -1106,13 +1103,13 @@ export function SimulationWorkspace({
                         step="any"
                         value={cyStr}
                         onChange={(e) => setCyStr(e.target.value)}
-                        className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-xs"
+                        className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-sm"
                         style={inputStyle}
                       />
                     </div>
                   )}
                   <div className="col-span-2">
-                    <label htmlFor="ic-sigma" className="block text-[11px]" style={{ color: "var(--text-muted)" }}>
+                    <label htmlFor="ic-sigma" className="block text-xs" style={{ color: "var(--text-muted)" }}>
                       Width σ [{unitLabels.length}]
                     </label>
                     <input
@@ -1121,7 +1118,7 @@ export function SimulationWorkspace({
                       step="any"
                       value={sigmaStr}
                       onChange={(e) => setSigmaStr(e.target.value)}
-                      className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-xs"
+                      className="mono-num mt-1 w-full rounded border px-2.5 py-1.5 text-sm"
                       style={inputStyle}
                     />
                   </div>
@@ -1139,7 +1136,7 @@ export function SimulationWorkspace({
         >
           <div className="flex items-center justify-between">
             <h2 id="ws-panel-3" className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-              3. Thermal Boundary Conditions
+              3. Boundary conditions
             </h2>
             <ParamHelpButton
               topic="Boundary conditions"
@@ -1185,7 +1182,7 @@ export function SimulationWorkspace({
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                       <label
                         htmlFor={kindId}
-                        className="mono-num text-xs font-semibold uppercase"
+                        className="text-sm font-semibold capitalize"
                         style={{ color: "var(--accent-fg)" }}
                       >
                         {face}
@@ -1202,7 +1199,7 @@ export function SimulationWorkspace({
                             [face]: { ...prev[face], kind },
                           }));
                         }}
-                        className="max-w-full min-w-0 rounded border px-2 py-1 text-xs disabled:opacity-60"
+                        className="max-w-full min-w-0 rounded border px-2 py-1 text-sm"
                         style={inputStyle}
                       >
                         <option value="dirichlet">Dirichlet (Fixed T)</option>
@@ -1214,7 +1211,7 @@ export function SimulationWorkspace({
                     {bc.kind === "robin" ? (
                       <div className="grid grid-cols-2 gap-2.5">
                         <div>
-                          <label htmlFor={hId} className="flex justify-between text-[11px]" style={{ color: "var(--text-muted)" }}>
+                          <label htmlFor={hId} className="flex justify-between text-xs" style={{ color: "var(--text-muted)" }}>
                             <span>h</span>
                             <span className="mono-num">{unitLabels.h}</span>
                           </label>
@@ -1228,12 +1225,12 @@ export function SimulationWorkspace({
                             onChange={(e) =>
                               setBcs((prev) => ({ ...prev, [face]: { ...prev[face], h: e.target.value } }))
                             }
-                            className="mono-num mt-1 w-full rounded border px-2 py-1 text-xs disabled:opacity-60"
+                            className="mono-num mt-1 w-full rounded border px-2 py-1 text-sm"
                             style={inputStyle}
                           />
                         </div>
                         <div>
-                          <label htmlFor={tinfId} className="flex justify-between text-[11px]" style={{ color: "var(--text-muted)" }}>
+                          <label htmlFor={tinfId} className="flex justify-between text-xs" style={{ color: "var(--text-muted)" }}>
                             <span>T∞</span>
                             <span className="mono-num">{unitLabels.temperature}</span>
                           </label>
@@ -1247,14 +1244,14 @@ export function SimulationWorkspace({
                             onChange={(e) =>
                               setBcs((prev) => ({ ...prev, [face]: { ...prev[face], t_inf: e.target.value } }))
                             }
-                            className="mono-num mt-1 w-full rounded border px-2 py-1 text-xs disabled:opacity-60"
+                            className="mono-num mt-1 w-full rounded border px-2 py-1 text-sm"
                             style={inputStyle}
                           />
                         </div>
                       </div>
                     ) : (
                       <div>
-                        <label htmlFor={valId} className="flex justify-between text-[11px]" style={{ color: "var(--text-muted)" }}>
+                        <label htmlFor={valId} className="flex justify-between text-xs" style={{ color: "var(--text-muted)" }}>
                           <span>{bc.kind === "dirichlet" ? "Prescribed T_b" : "Inward Heat Flux q''_in"}</span>
                           <span className="mono-num">
                             {bc.kind === "dirichlet" ? unitLabels.temperature : unitLabels.flux}
@@ -1270,7 +1267,7 @@ export function SimulationWorkspace({
                           onChange={(e) =>
                             setBcs((prev) => ({ ...prev, [face]: { ...prev[face], value: e.target.value } }))
                           }
-                          className="mono-num mt-1 w-full rounded border px-2 py-1 text-xs disabled:opacity-60"
+                          className="mono-num mt-1 w-full rounded border px-2 py-1 text-sm"
                           style={inputStyle}
                         />
                       </div>
@@ -1294,7 +1291,7 @@ export function SimulationWorkspace({
             color: "var(--fail-fg)",
           }}
         >
-          <div className="font-semibold">Input Validation Issues (submission blocked):</div>
+          <div className="font-semibold">Fix these before running:</div>
           <ul className="mt-1 list-disc pl-4">
             {validationErrors.map((err) => (
               <li key={err}>{err}</li>

@@ -3,7 +3,7 @@ import json, os, signal, sqlite3, subprocess, sys, time
 from pathlib import Path
 import httpx
 W = Path(sys.argv[1]); W.mkdir(parents=True, exist_ok=True)
-REPO = Path(r"F:/wce 2027 thermosim AI")
+REPO = Path(r"<repo>")
 TRAIN = {"case_id": "Case-0", "execution_mode": "pinn_train", "device": "cpu", "nx": 101, "nt": 201,
          "training_options": {"adam_steps": 2000, "n_interior": 3584, "n_ic": 256, "n_bc_per_face": 128, "hidden_layers": [64, 64, 64, 64]}}
 def start(port, runs, log):

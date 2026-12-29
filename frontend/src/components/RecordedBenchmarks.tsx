@@ -50,7 +50,7 @@ function SolverChoice() {
       <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Solver comparison table (scrolls horizontally)">
         <table className="mt-2 w-full min-w-[900px] text-left text-xs">
           <thead>
-            <tr className="border-b text-[11px] uppercase" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
+            <tr className="border-b text-xs" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
               <th scope="col" className="py-1.5 pr-3">Case · grid</th>
               <th scope="col" className="py-1.5 pr-3">Method</th>
               <th scope="col" className="py-1.5 pr-3 text-right">Time, median [range]</th>
@@ -87,7 +87,7 @@ function SolverChoice() {
                     <td className="py-1.5 pr-3" style={{ color: "var(--text-primary)" }}>{SOLVER_LABELS[method]}</td>
                     <td className="py-1.5 pr-3 text-right">
                       {fmtS(m.median_s)}{" "}
-                      <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                      <span className="text-xs" style={{ color: "var(--text-muted)" }}>
                         [{fmtS(m.min_s)}–{fmtS(m.max_s)}]
                       </span>
                     </td>
@@ -105,7 +105,7 @@ function SolverChoice() {
           </tbody>
         </table>
       </div>
-      <p className="mt-1.5 max-w-4xl text-[11px] leading-relaxed" style={{ color: "var(--text-muted)" }}>
+      <p className="mt-1.5 max-w-4xl text-xs leading-relaxed" style={{ color: "var(--text-muted)" }}>
         Times and errors come from one run on one laptop on {started_utc.slice(0, 10)}: {warm_rounds} rounds after a warm-up,
         methods taking turns, PyTorch {env.torch} with {env.torch_cpu_threads} CPU threads, SciPy {env.scipy}
         {env.on_ac_power ? ", on AC power" : ""}. Time runs from the loaded problem or network to the full temperature field in
@@ -124,12 +124,12 @@ function ParallelTable({ title, scope, rows }: { title: string; scope: string; r
       <h3 className="text-xs font-semibold" style={{ color: "var(--text-primary)" }}>
         {title}
       </h3>
-      <p className="mt-0.5 text-[11px] leading-relaxed" style={{ color: "var(--text-muted)" }}>
+      <p className="mt-0.5 text-xs leading-relaxed" style={{ color: "var(--text-muted)" }}>
         {scope}
       </p>
       <table className="mt-2 w-full min-w-[1000px] text-left text-xs">
         <thead>
-          <tr className="border-b text-[11px] uppercase" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
+          <tr className="border-b text-xs" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
             <th scope="col" className="py-1.5 pr-3">Case · workload</th>
             <th scope="col" className="py-1.5 pr-3">Backend</th>
             <th scope="col" className="py-1.5 pr-3 text-right">Compute (median)</th>
@@ -170,7 +170,7 @@ function ParallelTable({ title, scope, rows }: { title: string; scope: string; r
                     </td>
                     <td className="py-1.5 pr-3" title={r.notes}>
                       <span style={{ color: "var(--text-primary)" }}>{mode.label}</span>{" "}
-                      <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                      <span className="text-xs" style={{ color: "var(--text-muted)" }}>
                         {mode.kind}
                       </span>
                     </td>
@@ -179,7 +179,7 @@ function ParallelTable({ title, scope, rows }: { title: string; scope: string; r
                       <span className="font-semibold" style={{ color: "var(--text-primary)" }}>
                         {fmtX(r.speedup_compute)}
                       </span>{" "}
-                      <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                      <span className="text-xs" style={{ color: "var(--text-muted)" }}>
                         [{r.speedup_ci95[0].toFixed(2)}–{r.speedup_ci95[1].toFixed(2)}]
                       </span>
                     </td>
@@ -215,7 +215,7 @@ export function RecordedBenchmarks() {
       style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
     >
       <h2 id="recorded-bench-heading" className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-        Recorded Benchmark Evidence
+        Recorded benchmarks
       </h2>
       <p className="mt-1 max-w-4xl text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
         Controlled offline runs, not re-measured in your browser. Hardware: {env.gpu_name}, {env.physical_cores} physical /{" "}
@@ -242,7 +242,7 @@ export function RecordedBenchmarks() {
           <h3 className="text-xs font-semibold" style={{ color: "var(--text-primary)" }}>
             Spatial domain decomposition (experimental, not used in production)
           </h3>
-          <p className="mt-0.5 text-[11px] leading-relaxed" style={{ color: "var(--text-muted)" }}>
+          <p className="mt-0.5 text-xs leading-relaxed" style={{ color: "var(--text-muted)" }}>
             {dd.case_id}, 1D: an XPINN/cPINN with {dd.xpinn.n_subdomains} subdomains, each with its own network, coupled by
             temperature, heat-flux and residual continuity at the interface, trained in one process on one GPU. Compared with a
             single-domain HeatPINN of similar size under the same budget ({dd.protocol.adam_steps} Adam +{" "}
@@ -250,7 +250,7 @@ export function RecordedBenchmarks() {
           </p>
           <table className="mt-2 w-full min-w-[560px] text-left text-xs">
             <thead>
-              <tr className="border-b text-[11px] uppercase" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
+              <tr className="border-b text-xs" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
                 <th scope="col" className="py-1.5 pr-3">Metric</th>
                 <th scope="col" className="py-1.5 pr-3 text-right">
                   XPINN/cPINN ({formatIntEn(dd.xpinn.params)} params)
@@ -270,14 +270,14 @@ export function RecordedBenchmarks() {
               ))}
             </tbody>
           </table>
-          <p className="mt-1.5 text-[11px] leading-relaxed" style={{ color: "var(--text-muted)" }}>
+          <p className="mt-1.5 text-xs leading-relaxed" style={{ color: "var(--text-muted)" }}>
             On this smooth single-material case the single-domain model has the lower error and trains and infers faster; the
-            XPINN shows a lower peak energy imbalance at this budget. Production keeps the canonical HeatPINN.
+            XPINN shows a lower peak energy imbalance at this budget. Production keeps HeatPINN.
           </p>
         </div>
       </div>
 
-      <p className="mt-4 break-all text-[11px]" style={{ color: "var(--text-muted)" }}>
+      <p className="mt-4 break-all text-xs" style={{ color: "var(--text-muted)" }}>
         Sources: <span className="mono-id">{sources.parallel.path}</span> (SHA-256 {sources.parallel.sha256.slice(0, 12)}…),{" "}
         <span className="mono-id">{sources.solver_comparison.path}</span> (SHA-256 {sources.solver_comparison.sha256.slice(0, 12)}…),{" "}
         <span className="mono-id">{sources.domain_decomposition.path}</span> (SHA-256 {sources.domain_decomposition.sha256.slice(0, 12)}…)

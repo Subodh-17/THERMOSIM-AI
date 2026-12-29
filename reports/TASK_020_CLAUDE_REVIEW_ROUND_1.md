@@ -12,7 +12,7 @@ What I actually ran (all from the project root unless noted, using `.venv\Script
 
 | Purpose | Command / tool | Result |
 |---|---|---|
-| PDF integrity | `sha256sum WCE_Hackathon_2027_PS3.pdf` | `7011a8e7…7a35cf`, matches |
+| PDF integrity | `sha256sum the project specification PDF | `7011a8e7…7a35cf`, matches |
 | PDF content | `pypdf` text extraction (2 pages) | The PDF prescribes no equations, materials or cases. Scientific review is therefore about internal consistency. |
 | Moved-code equivalence | `git show HEAD:src/thermosim/pinn/{model,evaluate}.py` vs `physics/step_specs.py`, AST compare (`<scratch>/astcmp.py`) | `StepLiftParams`, `resolve_step_lift_params`, `validation_axes`, `energy_window_start`: all **IDENTICAL** |
 | Checkpoint re-verification | `reports/task011_evidence/scientific_and_performance/reverify.py <scratch>/reverify.json` | **ALL PASS** 5/5; SHA match for every case; fresh vs recorded rel-L2 diff ≤ 7.2e-9 |
@@ -180,7 +180,7 @@ Process hygiene: I stopped only the processes I started, using `taskkill /T` on 
   | cuda_gpu | 0.3327 s | **0.63×** |
 
   Each backend is measured once, cold. The densest UI option is 40,401 points. The README advertises `84.06×` (backed by `experiments/benchmarks/outputs/prediction_benchmarks.csv` row 13: Case-2B, 1,000,000 points, 5 warm samples). The CLI's seq_cpu baseline for Case-1A does 200,000 points in 0.177 s median, so at 10k points the UI measures per-request overhead, not parallel compute.
-- **Why it matters:** "Performance Benchmarking" is a PS3 MUST-HAVE deliverable. A judge clicking the default sees the GPU losing.
+- **Why it matters:** "Performance Benchmarking" is a specification MUST-HAVE deliverable. A reviewer clicking the default sees the GPU losing.
 - **Correction:**
   - Default to the largest supported grid, run warm-up plus a median of k samples (as the CLI does), and add a 1M-point option.
   - Alternatively, show the recorded CLI evidence (with its CI95 and utilisation columns) next to the live run, labelled.
@@ -340,9 +340,9 @@ The new hybrid cloud plane has careful in-process security work (asymmetric JWT 
 - abuse resistance: everyone is a runner, no retention;
 - scientific transparency in cloud `/compare`: dropped limitations.
 
-On the product side, the UI is tidy and consistent, but it reads more like a developer console than a scientific instrument. Copy is full of API identifiers (`model_load_elapsed_s`, `/api/simulations/run`, `CheckpointCache`), every surface is the same badge-and-card grid, and the PS3 benchmarking story is undercut by a default live benchmark in which the GPU loses.
+On the product side, the UI is tidy and consistent, but it reads more like a developer console than a scientific instrument. Copy is full of API identifiers (`model_load_elapsed_s`, `/api/simulations/run`, `CheckpointCache`), every surface is the same badge-and-card grid, and the specification benchmarking story is undercut by a default live benchmark in which the GPU loses.
 
-Fix R1-SEC-1, R1-SEC-2 and the Medium items before any public deployment. The local demo is fit for judging today once R1-UI-1 is addressed.
+Fix R1-SEC-1, R1-SEC-2 and the Medium items before any public deployment. The local demo is fit to show today once R1-UI-1 is addressed.
 
 **Design notes (opinion, no failure case):**
 - A professional engineering product would lead with the physical problem: geometry, BCs and the material with units, drawn large.

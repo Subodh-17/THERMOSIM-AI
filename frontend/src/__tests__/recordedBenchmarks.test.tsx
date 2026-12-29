@@ -69,7 +69,7 @@ describe("RecordedBenchmarks rendered evidence (IR-LOW-06)", () => {
     );
     const text = norm(dd.textContent);
     expect(text).toContain("trained in one process on one GPU");
-    expect(text).toContain("Production keeps the canonical HeatPINN");
+    expect(text).toContain("Production keeps HeatPINN");
     expect(text).toContain(`mean ± std over ${RECORDED_BENCHMARKS.domain_decomposition.xpinn.seeds} seeds`);
   });
 
@@ -156,7 +156,7 @@ describe("RecordedBenchmarks rendered evidence (IR-LOW-06)", () => {
   it("names the committed source files and their hashes", () => {
     render(<RecordedBenchmarks />);
     const { parallel, domain_decomposition } = RECORDED_BENCHMARKS.sources;
-    const text = norm(screen.getByRole("region", { name: /^Recorded Benchmark Evidence$/ }).textContent);
+    const text = norm(screen.getByRole("region", { name: /^Recorded benchmarks$/ }).textContent);
     expect(text).toContain(`${parallel.path} (SHA-256 ${parallel.sha256.slice(0, 12)}…)`);
     expect(text).toContain(`${domain_decomposition.path} (SHA-256 ${domain_decomposition.sha256.slice(0, 12)}…)`);
   });

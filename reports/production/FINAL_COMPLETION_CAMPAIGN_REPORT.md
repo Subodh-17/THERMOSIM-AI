@@ -1,11 +1,11 @@
 # THERMOSIM AI — Final Completion Campaign Report
 
 **Date:** 2026-12-21 (IST / UTC)
-**Project:** WCE Hackathon 2027 — Problem Statement 3 (*AI-Based Prediction of Heat Transfer and Temperature Distribution*)
+**Project:** project specification — the project specification (*AI-Based Prediction of Heat Transfer and Temperature Distribution*)
 **Repository:** `Subodh-17/THERMOSIM-AI` (`master`, pushed HEAD `f6bda9440b097d695e5c0915894045c738f7397f`)
 **Final Verdict:** **`PASS WITH DOCUMENTED LIMITATIONS`**
 
-*(Every `WCE_Hackathon_2027_PS3.pdf` MUST-HAVE and GOOD-TO-HAVE requirement is now implemented and evidenced, the `$0/month` live hybrid cloud stack is healthy with 4 verified production jobs intact, and the Final Completion Campaign additive `REQ-3.3-GH-01` 1D spatial XPINN/cPINN prototype passed both targeted and full PINN/reference regression suites plus an independent read-only Claude Code math review. Final Completion Campaign files remain **local and uncommitted** pending explicit approval.)*
+*(Every the project specification PDF MUST-HAVE and GOOD-TO-HAVE requirement is now implemented and evidenced, the `$0/month` live hybrid cloud stack is healthy with 4 verified production jobs intact, and the Final Completion Campaign additive `REQ-3.3-GH-01` 1D spatial XPINN/cPINN prototype passed both targeted and full PINN/reference regression suites plus an independent read-only Claude Code math review. Final Completion Campaign files remain **local and uncommitted** pending explicit approval.)*
 
 ---
 
@@ -13,7 +13,7 @@
 
 | Workstream | Scope | Status | Primary Evidence |
 | :--- | :--- | :---: | :--- |
-| **A — Audit** | Full PS3 requirement & frontend hygiene audit (`src/` grep: `0` `TODO`/`FIXME`/`console.log`/dead placeholders) | **`PASS`** | [`PS3_REQUIREMENTS_TRACEABILITY.md`](../../docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md) |
+| **A — Audit** | Full specification requirement & frontend hygiene audit (`src/` grep: `0` `TODO`/`FIXME`/`console.log`/dead placeholders) | **`PASS`** | [`REQUIREMENTS_TRACEABILITY.md`](../../docs/requirements/REQUIREMENTS_TRACEABILITY.md) |
 | **B — `REQ-3.3-GH-01`** | Additive 1D spatial non-overlapping XPINN/cPINN prototype (`domain_decomp.py`), RTX 5070 validation, Claude Code math review (`0 CRIT / 0 HIGH`), `ADR-034` | **`PASS`** *(Additive Prototype)* | [`domain_decomp.py`](../../src/thermosim/pinn/domain_decomp.py), [`FINAL_XPINN_CPINN_VALIDATION_REPORT.md`](FINAL_XPINN_CPINN_VALIDATION_REPORT.md), [`xpinn_cpinn_case0_validation.json`](xpinn_cpinn_case0_validation.json) |
 | **C — Scientific Regression** | Full PINN + reference solver regression suite (`pytest tests/test_pinn/ tests/test_analytical_and_crank_nicolson.py -v`, incl. `Case-0..2B` & XPINN) | **`PASS`** (`30/30` in `388.70s`) | `task-11261` log (1 benign cuBLAS init warning) |
 | **D — Production Cloud (`$0/mo`)** | Vercel Hobby + Render Free (torch-free) + Supabase Free (`PG 17.12`, private S3) + outbound-only Ed25519 RTX 5070 worker `rtx5070-laptop-01` | **`PASS`** *(w/ Free-Tier Caveats)* | [`PHASE_H5_6_RELEASE_REPORT.md`](PHASE_H5_6_RELEASE_REPORT.md), [`PHASE_H5_7_FINAL_PRODUCTION_ACCEPTANCE.md`](PHASE_H5_7_FINAL_PRODUCTION_ACCEPTANCE.md) |
@@ -23,7 +23,7 @@
 
 ---
 
-## 2. PS3 Requirement Coverage Summary (`WCE_Hackathon_2027_PS3.pdf`)
+## 2. specification Requirement Coverage Summary (the project specification PDF)
 
 - **PDF Integrity:** `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF` (**EXACT**)
 - **MUST-HAVE Requirements (`REQ-3.1-01/02`, `REQ-3.2-01`, `REQ-3.3-MH-01..06`, `REQ-3.4-MH-01..04`, `REQ-3.5-01/02`, `REQ-3.6-01`):** **All Implemented & Verified (`PASS`)**.
@@ -54,7 +54,7 @@
 | **Frontend Checks (H5.5 @ `f6bda94`)** | `npx tsc --noEmit` / `npm test -- --run` / `npm run build` | **`0`** / **`13/13` files, `72/72` passed (`4.03s`)** / built in **`17.89s`** |
 | **GitHub Actions CI (`f6bda94`)** | Run [`50753413020`](https://github.com/Subodh-17/THERMOSIM-AI/actions/runs/50753413020) | **`completed / success`** (`cloud-api-torch-free` `30s`, `frontend-build-and-test` `39s`) |
 | **Secret Scan (Final Campaign)** | `697` tracked files | **`0` real secrets** (`3` `<PASSWORD>` placeholders + `1` fake test JWT in `test_worker_log_redaction.py`) |
-| **Protected Integrity Hashes** | `WCE_Hackathon_2027_PS3.pdf`, `pg_rtx5070_e2e.json`, `5/5` canonical `model.pt` checkpoints | **ALL EXACT** (`PDF`: `7011A8E7...7A35CF`, `pg_rtx5070_e2e.json`: `2526CD6E...8275A`) |
+| **Protected Integrity Hashes** | the project specification PDF, `pg_rtx5070_e2e.json`, `5/5` canonical `model.pt` checkpoints | **ALL EXACT** (`PDF`: `7011A8E7...7A35CF`, `pg_rtx5070_e2e.json`: `2526CD6E...8275A`) |
 
 ---
 
@@ -86,7 +86,7 @@ Per policy, existing verified ADR-021 parallel benchmarks in [`experiments/bench
 
 - **User Guide & Setup:** [`README.md`](../../README.md)
 - **Live Demo Runbook:** [`reports/TASK_005D_DEMO_RUNBOOK.md`](../TASK_005D_DEMO_RUNBOOK.md)
-- **Deliverables (`deliverables/`):** `THERMOSIM_AI_WCE_2027_FINAL.pptx`, `THERMOSIM_AI_FINAL_RELEASE.zip`, `THERMOSIM_AI_PPT_PREPARATION_KIT.zip`, `FINAL_RELEASE_ZIP_VERIFICATION.md`, `PRESENTATION_VERIFICATION.md`
+- **Deliverables (`deliverables/`):** `THERMOSIM_AI_FINAL.pptx`, `THERMOSIM_AI_FINAL_RELEASE.zip`, `THERMOSIM_AI_PPT_PREPARATION_KIT.zip`, `FINAL_RELEASE_ZIP_VERIFICATION.md`, `PRESENTATION_VERIFICATION.md`
 
 ---
 
@@ -97,4 +97,4 @@ Per policy, existing verified ADR-021 parallel benchmarks in [`experiments/bench
 3. **Free-tier operational risks (`$0/month`):** Render Free cold starts, Supabase Free inactivity pause & no PITR backups, and local RTX 5070 laptop daemon availability (local fallback `start_app.ps1` remains intact).
 4. **Deferred H5.4 low-severity items (`L1–L4`):** Presigned PUT TTL (`120s`) > worker lease (`30s`), admin `"operator"` audit / active-worker key swap, manual retry on stuck `409 deletion_in_progress`, verbose PyJWT `401` / non-hex 64-char SHA `500`.
 5. **Minor `Case-0` float delta:** `d1db3b0146454726` (`T_MIN=-0.000394242`) vs `731744a7261f46f8` (`T_MIN=-0.000393841`, `~4e-7`), both matching their DB SHA-256 digests and passing all NPZ checks.
-6. **Commit status:** Final Completion Campaign files (`src/thermosim/pinn/domain_decomp.py`, `tests/test_pinn/test_domain_decomposition_xpinn.py`, `experiments/pinn/run_xpinn_validation.py`, `reports/production/xpinn_cpinn_case0_validation.json`, `FINAL_XPINN_CPINN_VALIDATION_REPORT.md`, `FINAL_COMPLETION_CAMPAIGN_REPORT.md`, updated `DECISIONS.md`, `PS3_REQUIREMENTS_TRACEABILITY.md`, `PROGRESS.md`, `PROJECT_CONTEXT.md`) remain **uncommitted locally** awaiting explicit user approval.
+6. **Commit status:** Final Completion Campaign files (`src/thermosim/pinn/domain_decomp.py`, `tests/test_pinn/test_domain_decomposition_xpinn.py`, `experiments/pinn/run_xpinn_validation.py`, `reports/production/xpinn_cpinn_case0_validation.json`, `FINAL_XPINN_CPINN_VALIDATION_REPORT.md`, `FINAL_COMPLETION_CAMPAIGN_REPORT.md`, updated `DECISIONS.md`, `REQUIREMENTS_TRACEABILITY.md`, `PROGRESS.md`, `PROJECT_CONTEXT.md`) remain **uncommitted locally** awaiting explicit user approval.

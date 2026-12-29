@@ -115,7 +115,7 @@ export function DomainSchematic({
         <span className="font-semibold" style={{ color: "var(--text-primary)" }}>
           Physical Domain &amp; Boundary Schematic ({dim}D)
         </span>
-        <span className="mono-num text-[11px]" style={{ color: "var(--accent-fg)" }}>
+        <span className="mono-num text-xs" style={{ color: "var(--accent-fg)" }}>
           α = {alpha !== null ? `${formatScientific(alpha)} ${units.alpha}` : "—"}
         </span>
       </div>
@@ -251,7 +251,7 @@ export function DomainSchematic({
         ))}
       </dl>
 
-      <div className="mt-2 border-t pt-2 text-[11px]" style={{ borderColor: "var(--border-subtle)", color: "var(--text-secondary)" }}>
+      <div className="mt-2 border-t pt-2 text-xs" style={{ borderColor: "var(--border-subtle)", color: "var(--text-secondary)" }}>
         <span className="font-semibold" style={{ color: "var(--text-primary)" }}>
           Initial Field T₀:
         </span>{" "}

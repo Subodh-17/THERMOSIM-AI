@@ -13,7 +13,7 @@
 | :--- | :---: | :--- |
 | Full Python Regression (`pytest`) | **PASS** | `289 passed, 0 failed, 1 harmless warning` in `608.77s` (exit `0`; `test_network_separated_pg_e2e.py` excluded to preserve `reports/task019_evidence/pg_rtx5070_e2e.json`) |
 | Frontend `tsc` / Vitest / Vite build / `npm audit` | **PASS** | `tsc` `0`; `13/13` files / `72/72` tests (`47.11s`); build `18.23s`; `0` prod vulnerabilities |
-| Scientific Integrity & Evidence Hashes | **PASS** | All `5/5` canonical checkpoints, `WCE_Hackathon_2027_PS3.pdf`, and `pg_rtx5070_e2e.json` unchanged |
+| Scientific Integrity & Evidence Hashes | **PASS** | All `5/5` canonical checkpoints, the project specification PDF, and `pg_rtx5070_e2e.json` unchanged |
 | Read-Only Production Smoke Checks | **PASS** | Vercel `200`, Render live/ready `200` (`worker_status=online`, `torch_version=null`), unauth/forged `401`, CORS `DELETE` `200` trusted / `400` untrusted, S3 `Case-0`/`Case-2B` SHA-256 OK, deleted `7a747a57293c470b` `404` |
 | Independent Claude Code Audit (`2.1.346`) | **PASS w/ Follow-Ups** | `0 CRITICAL`, `0 HIGH`, `4 MEDIUM` (`M1–M4`), `4 LOW` (`L1–L4`), `4 INFO` |
 | Secret Scan (`690` tracked files) | **PASS** | `0` real secrets (`3` `<PASSWORD>` placeholders only) |

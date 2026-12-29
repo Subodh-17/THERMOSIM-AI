@@ -34,7 +34,7 @@ Reviewer: a second fresh-context subagent, read-only. It re-ran `tsc` (0), Vites
 | 3 "< 1e-12" | PARTIALLY FIXED → **C1 (Medium):** the new wording credited the MMS thresholds (1e-4 / 5e-4) to the analytical comparison; analytical tests assert < 1e-3 (< 2e-3 Case-1C) | **Fixed** in 4 kit documents and the scientific report, with test-file references |
 | 4 placeholders | STILL OPEN AS EXPECTED (C2) | **Filled:** `RESULTS_AND_BENCHMARKS.md` §5, this section, `TASK_011_FINAL_ACCEPTANCE_REPORT.md` |
 | C3 (Low) "218 tests" stale | — | **Fixed:** 219 pytest / 53 Vitest from the final gate |
-| C4 (Low) "MMS < 1e-12" left in the verbatim TASK 009 matrix copy | — | **Fixed:** the verbatim copy is untouched; `ORGANIZER_REQUIREMENTS.md` explains what the figure refers to |
+| C4 (Low) "MMS < 1e-12" left in the verbatim TASK 009 matrix copy | — | **Fixed:** the verbatim copy is untouched; the requirements sheet explains what the figure refers to |
 | 5, 6, 7, 8, 9, 10 | FIXED (computed the max differences from `reverify.json`; parsed the CSV; checked that `JobStore` has no finalizer, so the L-4 test is deterministic; checked that `recover()` removes the leftover file) | — |
 | Info: strip said "reconnecting" after polling gave up (`phase: "unavailable"`) | new | **Fixed:** "(last confirmed; status unavailable)"; new Vitest case fails on the previous code and passes now. The text is chosen so the page-level locator `get_by_text("running (unavailable)")` still matches only the history table |
 | Nit: TF32 tooltip "exact" | new | **Fixed:** "full-precision float32 matmul" |

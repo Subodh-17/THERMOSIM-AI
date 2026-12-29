@@ -332,27 +332,29 @@ export function BenchmarkLab({
 
   return (
     <div className="space-y-5">
+      <RecordedBenchmarks />
+
       <section aria-labelledby="bench-heading" className="rounded-lg border p-5" style={cardStyle}>
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div>
             <div className="flex items-center gap-2">
               <Gauge className="h-4 w-4" style={{ color: "var(--accent-fg)" }} aria-hidden="true" />
-              <h1 id="bench-heading" className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>
-                Live Inference Benchmark (this session)
+              <h1 id="bench-heading" className="text-lg font-semibold" style={{ color: "var(--text-primary)" }}>
+                Measure it on this server
               </h1>
             </div>
             <p className="mt-1 max-w-3xl text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-              Runs PINN grid evaluations sequentially across{" "}
-              <span className="mono-num">seq_cpu</span>, <span className="mono-num">thread_cpu</span>, and{" "}
-              <span className="mono-num">cuda_gpu</span> and checks full-grid numerical parity against sequential CPU
-              execution.
+              Runs the same network one after another on one CPU core (<span className="mono-num">seq_cpu</span>), several
+              CPU threads (<span className="mono-num">thread_cpu</span>) and the GPU (<span className="mono-num">cuda_gpu</span>),
+              and checks that the answers agree. The first run also loads the network; that time is shown separately and left
+              out of the speedup.
             </p>
           </div>
 
           <div className="flex flex-wrap items-end gap-3">
             <div>
-              <label htmlFor="bench-case" className="block text-[11px]" style={{ color: "var(--text-muted)" }}>
-                PINN Case
+              <label htmlFor="bench-case" className="block text-xs" style={{ color: "var(--text-muted)" }}>
+                Case
               </label>
               <select
                 id="bench-case"
@@ -363,7 +365,7 @@ export function BenchmarkLab({
                   setBenchRun(null);
                   setProgressText(null);
                 }}
-                className="mono-num mt-1 rounded border px-2.5 py-1.5 text-xs"
+                className="mono-num mt-1 rounded border px-2.5 py-1.5 text-sm"
                 style={inputStyle}
               >
                 {pinnCases.map((c) => (
@@ -375,8 +377,8 @@ export function BenchmarkLab({
             </div>
 
             <div>
-              <label htmlFor="bench-grid" className="block text-[11px]" style={{ color: "var(--text-muted)" }}>
-                Grid Density
+              <label htmlFor="bench-grid" className="block text-xs" style={{ color: "var(--text-muted)" }}>
+                Grid
               </label>
               <select
                 id="bench-grid"
@@ -387,7 +389,7 @@ export function BenchmarkLab({
                   setBenchRun(null);
                   setProgressText(null);
                 }}
-                className="mono-num mt-1 rounded border px-2.5 py-1.5 text-xs"
+                className="mono-num mt-1 rounded border px-2.5 py-1.5 text-sm"
                 style={inputStyle}
               >
                 <option value="standard">Standard ({formatIntEn(is2D ? 51 * 51 * 21 : 101 * 101)} pts)</option>
@@ -403,7 +405,7 @@ export function BenchmarkLab({
                 style={{ backgroundColor: "var(--fail-bg)", borderColor: "var(--fail-border)", color: "var(--fail-fg)" }}
               >
                 <Square className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Stop Benchmark</span>
+                <span>Stop</span>
               </button>
             ) : (
               <button
@@ -414,7 +416,7 @@ export function BenchmarkLab({
                 className="btn-primary inline-flex items-center gap-1.5 rounded px-3.5 py-1.5 text-xs font-medium"
               >
                 <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Run Live Benchmark</span>
+                <span>Run benchmark</span>
               </button>
             )}
           </div>
@@ -425,21 +427,6 @@ export function BenchmarkLab({
             <RunBlockedNotice id="benchmark-run-blocked" reason={runBlocked} />
           </div>
         )}
-
-        <div
-          className="mt-3 rounded border px-3 py-2 text-[11px]"
-          style={{
-            backgroundColor: "var(--bg-subtle)",
-            borderColor: "var(--border-subtle)",
-            color: "var(--text-muted)",
-          }}
-        >
-          Note: The first run warms <span className="mono-num">CheckpointCache</span> (shown separately as{" "}
-          <span className="mono-num">model_load_elapsed_s</span>). Speedup compares{" "}
-          <span className="mono-num">inference_solve − model_load</span>; DDP training and hardware CPU%/GPU%
-          utilization telemetry run via <span className="mono-num">thermosim.parallel</span> CLI (not exposed by{" "}
-          <span className="mono-num">/results</span>).
-        </div>
 
         {progressText && (
           <div
@@ -481,11 +468,10 @@ export function BenchmarkLab({
           }}
         >
           {runBlocked ? (
-            "No live benchmark in this session. Recorded results are below."
+            "No live benchmark in this session. Recorded results are above."
           ) : (
             <>
-              Click <strong>Run Live Benchmark</strong> to measure actual execution time, compute speedup vs{" "}
-              <span className="mono-num">seq_cpu</span>, and full-grid numerical parity across available hardware backends.
+              No measurement yet. Choose <strong>Run benchmark</strong> to time each backend.
             </>
           )}
         </div>
@@ -513,7 +499,7 @@ export function BenchmarkLab({
               }}
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Export Benchmark JSON</span>
+              <span>Export JSON</span>
             </button>
           </div>
 
@@ -540,7 +526,7 @@ export function BenchmarkLab({
                     },
                   ]}
                   layout={{
-                    title: { text: `Backend Execution Time — ${benchRun.caseId}`, font: { size: 13 } },
+                    title: { text: `Backend Execution Time — ${benchRun.caseId}`, font: { size: 15 } },
                     barmode: "group",
                     xaxis: { title: { text: "Backend" } },
                     yaxis: { title: { text: "Time [s]" } },
@@ -565,7 +551,7 @@ export function BenchmarkLab({
                     },
                   ]}
                   layout={{
-                    title: { text: "Measured Inference Speedup (Higher = Faster)", x: 0.02, xanchor: "left", font: { size: 13 } },
+                    title: { text: "Measured Inference Speedup (Higher = Faster)", x: 0.02, xanchor: "left", font: { size: 15 } },
                     xaxis: { title: { text: "Backend" } },
                     yaxis: { title: { text: "Speedup (×)" } },
                     margin: { t: 48, r: 20, b: 56, l: 56 },
@@ -575,7 +561,7 @@ export function BenchmarkLab({
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-lg border p-4" style={cardStyle}>
+          <div className="overflow-x-auto rounded-lg border p-4" style={cardStyle} tabIndex={0} role="region" aria-label="Measured execution and parity table (scrolls horizontally)">
             <h2 className="mb-3 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
               Measured Execution &amp; Parity Table ({formatIntEn(benchRun.totalPoints)} pts)
             </h2>
@@ -589,7 +575,7 @@ export function BenchmarkLab({
             </p>
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b text-[11px] uppercase" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
+                <tr className="border-b text-xs" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
                   <th className="py-2 pr-3">Backend</th>
                   <th className="py-2 pr-3">Sim ID</th>
                   <th className="py-2 pr-3">Inference Compute</th>
@@ -647,17 +633,16 @@ export function BenchmarkLab({
         </div>
       )}
 
-      <RecordedBenchmarks />
 
       {sessionParallelRuns.length > 0 && (
         <section className="rounded-lg border p-4" style={cardStyle}>
           <h2 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-            Completed Workspace Runs Timing Log
+            Timing of completed runs
           </h2>
-          <div className="mt-2 overflow-x-auto">
+          <div className="mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label="Timing of completed runs (scrolls horizontally)">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b text-[11px] uppercase" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
+                <tr className="border-b text-xs" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
                   <th className="py-1.5 pr-3">ID</th>
                   <th className="py-1.5 pr-3">Case</th>
                   <th className="py-1.5 pr-3">Mode</th>

@@ -40,7 +40,7 @@ export function ProvenancePanel({ results, comparison, safeFrame }: ProvenancePa
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4" style={cardStyle}>
         <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
-          Export backend-verified results and complete scientific provenance metadata.
+          Download the results together with how they were made.
         </div>
         <div className="flex flex-wrap gap-2">
           <button
@@ -67,7 +67,7 @@ export function ProvenancePanel({ results, comparison, safeFrame }: ProvenancePa
             }}
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Export Full JSON</span>
+            <span>Export JSON</span>
           </button>
         </div>
       </div>
@@ -192,7 +192,7 @@ export function ProvenancePanel({ results, comparison, safeFrame }: ProvenancePa
           {metadata.metric_definitions && (
             <div className="rounded-lg border p-4" style={cardStyle}>
               <h2 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-                Evaluation Metric Definitions
+                How the errors are calculated
               </h2>
               <dl className="mt-2.5 space-y-1.5 text-xs">
                 {Object.entries(metadata.metric_definitions).map(([k, v]) => (
@@ -209,18 +209,18 @@ export function ProvenancePanel({ results, comparison, safeFrame }: ProvenancePa
           {metadata.numerical_tolerances && (
             <div className="rounded-lg border p-4" style={cardStyle}>
               <h2 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-                Canonical Acceptance Thresholds
+                Acceptance limits
               </h2>
-              <pre
-                className="mono-num mt-2.5 overflow-x-auto rounded border p-3 text-xs"
-                style={{
-                  backgroundColor: "var(--bg-subtle)",
-                  borderColor: "var(--border-subtle)",
-                  color: "var(--text-primary)",
-                }}
-              >
-                {JSON.stringify(metadata.numerical_tolerances, null, 2)}
-              </pre>
+              <dl className="mt-2.5 divide-y text-xs" style={{ borderColor: "var(--border-subtle)" }}>
+                {Object.entries(metadata.numerical_tolerances).map(([key, limit]) => (
+                  <div key={key} className="flex justify-between gap-4 py-2" style={{ borderColor: "var(--border-subtle)" }}>
+                    <dt style={{ color: "var(--text-muted)" }}>{key}</dt>
+                    <dd className="mono-num" style={{ color: "var(--text-primary)" }}>
+                      {limit === null ? "none" : String(limit)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             </div>
           )}
         </div>

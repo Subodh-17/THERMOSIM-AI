@@ -101,7 +101,7 @@ export function ComparisonPanel({
           },
         ],
         overlayLayout: {
-          title: { text: `${primaryLabel} vs ${referenceLabel} (${tLabel})`, font: { size: 13 } },
+          title: { text: `${primaryLabel} vs ${referenceLabel} (${tLabel})`, font: { size: 15 } },
           xaxis: { title: { text: `x [${spaceU}]` } },
           yaxis: { title: { text: `T [${tempU}]` } },
           legend: { orientation: "h", y: -0.2 },
@@ -117,7 +117,7 @@ export function ComparisonPanel({
           },
         ],
         errLayout: {
-          title: { text: `Pointwise Absolute Error (${tLabel})`, font: { size: 13 } },
+          title: { text: `Pointwise Absolute Error (${tLabel})`, font: { size: 15 } },
           xaxis: { title: { text: `x [${spaceU}]` } },
           yaxis: { title: { text: `|Error| [${tempU}]` } },
         },
@@ -169,7 +169,7 @@ export function ComparisonPanel({
         },
       ],
       sharedLayout: (title: string) => ({
-        title: { text: title, font: { size: 12 } },
+        title: { text: title, font: { size: 15 } },
         // constrain:"domain" keeps the 1:1 aspect by shrinking the plot box, not by padding the axis past the plate.
         xaxis: { title: { text: `x [${spaceU}]` }, constrain: "domain" },
         yaxis: { title: { text: `y [${spaceU}]` }, scaleanchor: "x", scaleratio: 1, constrain: "domain" },
@@ -185,12 +185,12 @@ export function ComparisonPanel({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4" style={cardStyle}>
         <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
-          Compare current simulation against exact analytical solution (where defined) or sparse Crank&ndash;Nicolson
+          Compare this run with the exact analytical solution (where defined) or sparse Crank&ndash;Nicolson
           FDM on the identical coordinate grid.
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           <label htmlFor="cmp-solver" className="text-xs" style={{ color: "var(--text-muted)" }}>
-            Reference Solver:
+            Reference:
           </label>
           <select
             id="cmp-solver"
@@ -217,7 +217,7 @@ export function ComparisonPanel({
             className="btn-primary inline-flex items-center gap-2 rounded px-3 py-1.5 text-xs font-medium disabled:opacity-50"
           >
             <GitCompare className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{isComparing ? "Comparing..." : "Run Reference Comparison"}</span>
+            <span>{isComparing ? "Comparing..." : "Compare with the reference"}</span>
           </button>
         </div>
       </div>
@@ -233,22 +233,22 @@ export function ComparisonPanel({
             color: "var(--text-muted)",
           }}
         >
-          Click <strong>Run Reference Comparison</strong> above to compute pointwise errors (L2, RMSE, MAE, L∞), energy
+          Choose <strong>Compare with the reference</strong> to calculate the errors (L2, RMSE, MAE, L∞), the energy
           comparison, and side-by-side error heatmaps from the backend.
         </div>
       ) : (
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
             <div className="rounded border p-3" style={cardStyle}>
-              <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                Relative L2 (Delta T)
+              <div className="text-xs" style={{ color: "var(--text-muted)" }}>
+                Relative L2 (ΔT)
               </div>
               <div className="mono-num mt-1 text-sm font-semibold" style={{ color: "var(--accent-fg)" }}>
                 {(activeComparison.metrics.relative_l2_delta_t * 100).toFixed(4)}%
               </div>
             </div>
             <div className="rounded border p-3" style={cardStyle}>
-              <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+              <div className="text-xs" style={{ color: "var(--text-muted)" }}>
                 RMSE
               </div>
               <div className="mono-num mt-1 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
@@ -256,7 +256,7 @@ export function ComparisonPanel({
               </div>
             </div>
             <div className="rounded border p-3" style={cardStyle}>
-              <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+              <div className="text-xs" style={{ color: "var(--text-muted)" }}>
                 MAE
               </div>
               <div className="mono-num mt-1 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
@@ -264,7 +264,7 @@ export function ComparisonPanel({
               </div>
             </div>
             <div className="rounded border p-3" style={cardStyle}>
-              <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+              <div className="text-xs" style={{ color: "var(--text-muted)" }}>
                 Max Abs Error L_inf
               </div>
               <div className="mono-num mt-1 text-sm font-semibold" style={{ color: "var(--warn-fg)" }}>
@@ -272,7 +272,7 @@ export function ComparisonPanel({
               </div>
             </div>
             <div className="rounded border p-3" style={cardStyle}>
-              <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+              <div className="text-xs" style={{ color: "var(--text-muted)" }}>
                 Energy Imbalance (Prim / Ref)
               </div>
               <div className="mono-num mt-1 text-xs font-semibold" style={{ color: "var(--pass-fg)" }}>
@@ -281,7 +281,7 @@ export function ComparisonPanel({
               </div>
             </div>
             <div className="rounded border p-3" style={cardStyle}>
-              <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+              <div className="text-xs" style={{ color: "var(--text-muted)" }}>
                 Final Delta U Rel Diff
               </div>
               <div className="mono-num mt-1 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
@@ -296,7 +296,7 @@ export function ComparisonPanel({
             {compareAssessment && (
               <div
                 data-testid="comparison-scope-assessment"
-                className="rounded border px-3 py-2 text-[11px]"
+                className="rounded border px-3 py-2 text-xs"
                 style={badgeStyleForTone(axisTone(compareAssessment.reference_comparison_quality.status))}
               >
                 <span className="font-semibold">
@@ -333,14 +333,14 @@ export function ComparisonPanel({
             {activeComparison.coarse_reference_comparison && (
               <div
                 data-testid="coarse-vs-validated-panel"
-                className="rounded border px-3 py-2 text-[11px]"
+                className="rounded border px-3 py-2 text-xs"
                 style={{
                   backgroundColor: "var(--warn-bg)",
                   borderColor: "var(--warn-border)",
                   color: "var(--warn-fg)",
                 }}
               >
-                <span className="font-semibold">Coarse On-Grid Reference Comparison (Discretization Warning):</span>{" "}
+                <span className="font-semibold">The reference uses the same coarse grid, so it has an error of its own:</span>{" "}
                 Solving CN strictly on {String(activeComparison.coarse_reference_comparison.reference_config.nx)}x
                 {String(activeComparison.coarse_reference_comparison.reference_config.ny)}x
                 {String(activeComparison.coarse_reference_comparison.reference_config.nt)} (dt=
@@ -363,7 +363,7 @@ export function ComparisonPanel({
             {activeComparison.canonical_validation_baseline && (
               <div
                 data-testid="canonical-baseline-panel"
-                className="rounded border px-3 py-2 text-[11px]"
+                className="rounded border px-3 py-2 text-xs"
                 style={{
                   backgroundColor: "var(--bg-surface)",
                   borderColor: "var(--border-subtle)",

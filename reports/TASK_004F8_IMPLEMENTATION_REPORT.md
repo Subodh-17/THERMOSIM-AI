@@ -35,7 +35,7 @@ where $\tilde{t}_{\text{safe}} = \operatorname{where}(\tilde{t} > 0,\, \tilde{t}
 ## 3. Preserved Historical Artifacts
 
 Zero historical baselines or Task 004F.5–004F.7 candidate artifacts were overwritten:
-- `WCE_Hackathon_2027_PS3.pdf`: `69,179` B, SHA-256 `7011a8e7fc28b11e...` (untouched)
+- the project specification PDF: `69,179` B, SHA-256 `7011a8e7fc28b11e...` (untouched)
 - `experiments/pinn/outputs/candidates_task004F5/Case-2B_p1_previous_canonical/model.pt`: `384763f4b6cb95e6` (`p=1.0` prior canonical backup)
 - `experiments/pinn/outputs/candidates_task004F5/Case-2B_p15/model.pt`: `61c57249ff90c0d9` (`p=1.5` experimental backup)
 - `experiments/pinn/outputs/candidates_task004F6/{C1,C2,C3}_*`: `4da4ce57c6979909`, `2c7463804a029449`, `ed7744d998c679db`

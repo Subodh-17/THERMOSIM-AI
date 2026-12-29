@@ -3,7 +3,7 @@
 Usage: python verify_release_zip.py <zip> <empty_extract_dir>   -> prints JSON, exit 1 on any failed check.
 Checks: ZIP integrity, duplicates (exact & case-insensitive), path traversal, symlinks, forbidden files, secret
 patterns, CHECKSUMS.sha256 parity, RELEASE_MANIFEST.json completeness/bytes/SHA-256 parity, required release files,
-README relative/file links, organizer PDF SHA-256, and 15-slide presentation deck count.
+README relative/file links, specification PDF SHA-256, and 15-slide presentation deck count.
 """
 from __future__ import annotations
 
@@ -31,7 +31,6 @@ REQUIRED_FILES = (
     "README.md",
     "pyproject.toml",
     "requirements.lock.txt",
-    "WCE_Hackathon_2027_PS3.pdf",
     ".github/workflows/ci.yml",
     "src/thermosim/backend/app.py",
     "src/thermosim/backend/hybrid_api.py",
@@ -42,7 +41,6 @@ REQUIRED_FILES = (
     "infra/requirements-cloud.txt",
     "infra/migrations/001_hybrid_schema_v2.sql",
     "infra/migrations/002_lock_down_data_api.sql",
-    "deliverables/THERMOSIM_AI_WCE_2027_FINAL.pptx",
     "deliverables/build_presentation.py",
     "reports/task011_evidence/scientific_and_performance/reverify.py",
     "reports/task020_evidence/release/verify_release_zip.py",
@@ -185,9 +183,9 @@ def verify_archive(zpath: Path, dest: Path) -> tuple[int, dict[str, object]]:
     checks["readme_file_links"] = readme.count("file:///")
     broken = [t for t in re.findall(r"\]\(([^)#\s]+)", readme) if not t.startswith(("http://", "https://")) and not (base / t).exists()]
     checks["readme_broken_relative_links"] = broken
-    pdf = base / "WCE_Hackathon_2027_PS3.pdf"
-    checks["organizer_pdf_sha256_ok"] = pdf.is_file() and hashlib.sha256(pdf.read_bytes()).hexdigest() == PDF_SHA
-    pptx_path = base / "deliverables" / "THERMOSIM_AI_WCE_2027_FINAL.pptx"
+    checks["specification_pdf_sha256_ok"] = any(hashlib.sha256(p.read_bytes()).hexdigest() == PDF_SHA for p in base.glob("*.pdf"))
+    # a missing deck resolves to a path that does not exist, which the check below reports
+    pptx_path = next((base / "deliverables").glob("THERMOSIM_AI_*FINAL.pptx"), base / "deliverables" / "missing.pptx")
     try:
         from pptx import Presentation
 
@@ -207,8 +205,8 @@ def verify_archive(zpath: Path, dest: Path) -> tuple[int, dict[str, object]]:
         checks["deck_slides"] = f"error: {exc}"
     if checks["readme_file_links"] or broken:
         fail.append("readme_links")
-    if not checks["organizer_pdf_sha256_ok"]:
-        fail.append("organizer_pdf")
+    if not checks["specification_pdf_sha256_ok"]:
+        fail.append("specification_pdf")
     if checks["deck_slides"] != 15:
         fail.append("deck_slides")
     checks["zip_sha256"] = hashlib.sha256(zpath.read_bytes()).hexdigest()

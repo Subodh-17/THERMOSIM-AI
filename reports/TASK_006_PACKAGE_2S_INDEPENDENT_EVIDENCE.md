@@ -23,7 +23,7 @@ Every probe that mutated evidence used a scratch copy of `experiments/pinn/outpu
 | Test files changed vs baseline | `tests/test_frontend_e2e.py` (+35/−2; assertions strengthened, none removed or weakened) |
 | `tests/_e2e_support.py` (Package 1 infra) | **unchanged** vs `17f40a4` |
 | Protected modules (`src/thermosim/{pinn,physics,reference,parallel}`, `experiments/`, `docs/`) | **no diff** vs `17f40a4` |
-| PDF `WCE_Hackathon_2027_PS3.pdf` SHA-256 | `7011a8e7fc28b11e97426488b4785c0573d0dce86ccd58a3bd3d43033b7a35cf` (matches value recorded in earlier reports) |
+| PDF the project specification PDF SHA-256 | `7011a8e7fc28b11e97426488b4785c0573d0dce86ccd58a3bd3d43033b7a35cf` (matches value recorded in earlier reports) |
 | 2R test modified during 2S | `tests/test_package2r_remediation.py` (mtime 17:02, after 2R review at 16:25). Change: the F-M4 assertion now expects `non_authoritative_high_nt_cn` (line 443). Disclosed in the 2S plan (lines 99 and 139). It is a semantic update, not a weakening. |
 
 File mtimes, which order the work:

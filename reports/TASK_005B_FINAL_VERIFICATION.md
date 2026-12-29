@@ -1,7 +1,7 @@
 # TASK 005B — Final Verification Report
 
 **Date:** 2026-12-15  
-**Base Commit:** `ce98ffb` (no git commit, push, or deployment executed; core scientific engine, checkpoints, and `WCE_Hackathon_2027_PS3.pdf` untouched)  
+**Base Commit:** `ce98ffb` (no git commit, push, or deployment executed; core scientific engine, checkpoints, and the project specification PDF untouched)  
 **Final Outcome:** **`PASS — FRONTEND IMPLEMENTED AND VERIFIED`**
 
 ---
@@ -15,7 +15,7 @@
 | 3 | Real simulations & heat propagation animation | Real `Case-2B` (`StepLiftedHeatPINN`) & custom flows executed end-to-end; animation iterates strictly across backend `[nt]` arrays (`VisualisationSuite.tsx`). | **PASS** |
 | 4 | Scientific charts & PINN/reference comparison | `T(t)`, `x`/`y` spatial slices, First-Law energy balance, boundary flux residual, and Crank-Nicolson comparison plots verified in headless Edge/Chromium. | **PASS** |
 | 5 | Responsive, accessibility & browser QA | `1440x900` desktop & `768x1024` tablet screenshots verified (`<= 2 px` horizontal overflow, 0 console/page errors, keyboard focus verified). | **PASS** |
-| 6 | Documentation & PDF traceability updated | Created all 6 `TASK_005B_*.md` reports and updated [PROGRESS.md](../PROGRESS.md) & [PS3_REQUIREMENTS_TRACEABILITY.md](../docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md). | **PASS** |
+| 6 | Documentation & PDF traceability updated | Created all 6 `TASK_005B_*.md` reports and updated [PROGRESS.md](../PROGRESS.md) & [REQUIREMENTS_TRACEABILITY.md](../docs/requirements/REQUIREMENTS_TRACEABILITY.md). | **PASS** |
 | 7 | Complete project test suite | `.venv\Scripts\python.exe -m pytest -v` -> **`71 passed in 134.74s (0:02:14)`** (0 failed, 0 skipped). | **PASS** |
 
 ---

@@ -3,7 +3,7 @@ import json, os, subprocess, sys, time, hashlib
 from pathlib import Path
 import psutil
 
-REPO = Path(r"F:\wce 2027 thermosim AI")
+REPO = Path(r"<repo>")
 PY = str(REPO / ".venv" / "Scripts" / "python.exe")
 E2E = "tests/test_frontend_e2e.py"
 ART = REPO / "test-artifacts" / "e2e"

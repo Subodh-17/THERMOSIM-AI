@@ -7,7 +7,7 @@
 
 ## 1. Setup & Documentation Gaps Identified and Resolved
 
-1. **Outdated `README.md` (Resolved):** Previously stopped at `Phase 3.5` without FastAPI backend startup, React/Vite frontend installation/startup, environment variable tables, benchmark commands, or hackathon demo instructions. Rewritten cleanly while preserving the Documentation Index and updating all TASK 005D links.
+1. **Outdated `README.md` (Resolved):** Previously stopped at `Phase 3.5` without FastAPI backend startup, React/Vite frontend installation/startup, environment variable tables, benchmark commands, or project demo instructions. Rewritten cleanly while preserving the Documentation Index and updating all TASK 005D links.
 2. **Incomplete `pyproject.toml` Extras (Resolved):** Previously declared only core scientific deps (`numpy`, `scipy`, `torch`, `matplotlib`, `pydantic`, `psutil`) and `dev = ["pytest>=9.0,<10"]`, omitting backend (`fastapi`, `uvicorn`, `httpx`) and Playwright E2E extras (`playwright`) actually required to launch the web stack. Added `[project.optional-dependencies]` (`backend`, `e2e`, `all`) without touching pinned core versions.
 3. **Environment Variable Accuracy (Verified):** Only documented environment variables genuinely parsed in source:
    - `THERMOSIM_CORS_ORIGINS` (`src/thermosim/backend/core.py`)

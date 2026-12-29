@@ -1,7 +1,7 @@
-# PS3 Requirements Traceability Matrix — THERMOSIM AI
+# specification Requirements Traceability Matrix — THERMOSIM AI
 
-**Source of Truth:** `WCE_Hackathon_2027_PS3.pdf` (2 pages — WCE Hackathon 2027, Problem Statement 3: *AI-Based Prediction of Heat Transfer and Temperature Distribution*)  
-**Policy:** No requirement from the organizer PDF may be dropped, diluted, or conflated between MUST-HAVE and GOOD-TO-HAVE during development.
+**Source of Truth:** the project specification PDF (2 pages: *AI-Based Prediction of Heat Transfer and Temperature Distribution*)  
+**Policy:** No requirement from the specification PDF may be dropped, diluted, or conflated between MUST-HAVE and GOOD-TO-HAVE during development.
 
 ---
 
@@ -78,16 +78,16 @@
 
 > **Historical snapshot (Task 004.5, 2026-12-14) — superseded.** The statuses in this section record the gaps found at that audit and are kept as evidence. The current status of every requirement is the requirement table above and [`FINAL_RELEASE_GATE_REPORT.md`](../../reports/production/FINAL_RELEASE_GATE_REPORT.md): 10/10 MUST-HAVE `PASS`, 10 GOOD-TO-HAVE `PASS` + 1 `PARTIAL` (`REQ-3.3-GH-01`).
 
-Every individual sentence, bullet, qualifier, dataset instruction, and reference in `WCE_Hackathon_2027_PS3.pdf` *(untracked reference PDF; not committed in repo)* is tracked atomically (`47` entries across Page 1 & Page 2: `21 PASS`, `11 PARTIAL`, `4 FAIL`, `6 PENDING`, `5 NOT APPLICABLE`) in [TASK_004_5_PDF_SENTENCE_LEVEL_AUDIT.md](../../reports/TASK_004_5_PDF_SENTENCE_LEVEL_AUDIT.md) and [TASK_004_5_REQUIREMENT_GAP_REGISTER.md](../../reports/TASK_004_5_REQUIREMENT_GAP_REGISTER.md):
+Every individual sentence, bullet, qualifier, dataset instruction, and reference in the project specification PDF *(untracked reference PDF; not committed in repo)* is tracked atomically (`47` entries across Page 1 & Page 2: `21 PASS`, `11 PARTIAL`, `4 FAIL`, `6 PENDING`, `5 NOT APPLICABLE`) in [TASK_004_5_PDF_SENTENCE_LEVEL_AUDIT.md](../../reports/TASK_004_5_PDF_SENTENCE_LEVEL_AUDIT.md) and [TASK_004_5_REQUIREMENT_GAP_REGISTER.md](../../reports/TASK_004_5_REQUIREMENT_GAP_REGISTER.md):
 
 | Mapping Group | Sentence-Level Audit IDs | Legacy `REQ-*` Mapping | Audited Status Summary |
 |---|---|---|---|
-| **Header & Context (p. 1)** | `PS3-HDR-01`, `PS3-HDR-02`, `PS3-HDR-03` | — *(Newly mapped)* | `3 NOT APPLICABLE` (Informational) |
-| **§3.1 Problem Statement (p. 1)** | `PS3-3.1-S1`, `PS3-3.1-S2` | `REQ-3.1-01`, `REQ-3.1-02` | `1 PASS`, `1 PARTIAL` (`GAP-MH-07`) |
-| **§3.2 Problem Focus (p. 1)** | `PS3-3.2-S1` | `REQ-3.2-01` | `1 PARTIAL` (`GAP-MH-04`, `GAP-MH-08`) |
-| **§3.3 MUST-HAVE (p. 1)** | `PS3-3.3-MH-01` .. `PS3-3.3-MH-05`, `PS3-3.3-MH-06a`, `PS3-3.3-MH-06b` | `REQ-3.3-MH-01` .. `REQ-3.3-MH-06` | `4 PASS`, `2 PARTIAL` (`MH-04`, `MH-06b`), `1 FAIL` (`MH-06a`) |
-| **§3.3 GOOD-TO-HAVE (p. 1)** | `PS3-3.3-GH-01` .. `PS3-3.3-GH-06` | `REQ-3.3-GH-01` .. `REQ-3.3-GH-06` | `2 PASS` (`GH-04/05`), `1 PARTIAL` (`GH-06`), `3 PENDING` (`GH-01/02/03`) |
-| **§3.4 MUST-HAVE Deliverables (p. 2)** | `PS3-3.4-MH-01` .. `PS3-3.4-MH-03`, `PS3-3.4-MH-04a` .. `PS3-3.4-MH-04d` | `REQ-3.4-MH-01` .. `REQ-3.4-MH-04` | `4 PARTIAL` (`MH-01`, `MH-02`, `MH-04c`, `MH-04d`), `3 FAIL` (`MH-03`, `MH-04a`, `MH-04b`) |
-| **§3.4 GOOD-TO-HAVE Deliverables (p. 2)** | `PS3-3.4-GH-01` .. `PS3-3.4-GH-05` | `REQ-3.4-GH-01` .. `REQ-3.4-GH-05` | `1 PASS` (`GH-04`), `1 PARTIAL` (`GH-05`), `3 PENDING` (`GH-01/02/03`) |
-| **§3.5 Dataset / Data Sources (p. 2)** | `PS3-3.5-S1` .. `PS3-3.5-S5`, `PS3-3.5-H1`, `PS3-3.5-B1a`, `B1b`, `B2a`, `B2b`, `B3` | `REQ-3.5-01`, `REQ-3.5-02` | `8 PASS`, `1 PARTIAL` (`3.5-S4` missing `initial_temperature`), `2 NOT APPLICABLE` |
-| **§3.6 References & Resources (p. 2)** | `PS3-3.6-R1` .. `PS3-3.6-R5` | `REQ-3.6-01` | `5 PASS` (individually verified, zero unverified claims) |
+| **Header & Context (p. 1)** | `SPEC-HDR-01`, `SPEC-HDR-02`, `SPEC-HDR-03` | — *(Newly mapped)* | `3 NOT APPLICABLE` (Informational) |
+| **§3.1 Problem Statement (p. 1)** | `SPEC-3.1-S1`, `SPEC-3.1-S2` | `REQ-3.1-01`, `REQ-3.1-02` | `1 PASS`, `1 PARTIAL` (`GAP-MH-07`) |
+| **§3.2 Problem Focus (p. 1)** | `SPEC-3.2-S1` | `REQ-3.2-01` | `1 PARTIAL` (`GAP-MH-04`, `GAP-MH-08`) |
+| **§3.3 MUST-HAVE (p. 1)** | `SPEC-3.3-MH-01` .. `SPEC-3.3-MH-05`, `SPEC-3.3-MH-06a`, `SPEC-3.3-MH-06b` | `REQ-3.3-MH-01` .. `REQ-3.3-MH-06` | `4 PASS`, `2 PARTIAL` (`MH-04`, `MH-06b`), `1 FAIL` (`MH-06a`) |
+| **§3.3 GOOD-TO-HAVE (p. 1)** | `SPEC-3.3-GH-01` .. `SPEC-3.3-GH-06` | `REQ-3.3-GH-01` .. `REQ-3.3-GH-06` | `2 PASS` (`GH-04/05`), `1 PARTIAL` (`GH-06`), `3 PENDING` (`GH-01/02/03`) |
+| **§3.4 MUST-HAVE Deliverables (p. 2)** | `SPEC-3.4-MH-01` .. `SPEC-3.4-MH-03`, `SPEC-3.4-MH-04a` .. `SPEC-3.4-MH-04d` | `REQ-3.4-MH-01` .. `REQ-3.4-MH-04` | `4 PARTIAL` (`MH-01`, `MH-02`, `MH-04c`, `MH-04d`), `3 FAIL` (`MH-03`, `MH-04a`, `MH-04b`) |
+| **§3.4 GOOD-TO-HAVE Deliverables (p. 2)** | `SPEC-3.4-GH-01` .. `SPEC-3.4-GH-05` | `REQ-3.4-GH-01` .. `REQ-3.4-GH-05` | `1 PASS` (`GH-04`), `1 PARTIAL` (`GH-05`), `3 PENDING` (`GH-01/02/03`) |
+| **§3.5 Dataset / Data Sources (p. 2)** | `SPEC-3.5-S1` .. `SPEC-3.5-S5`, `SPEC-3.5-H1`, `SPEC-3.5-B1a`, `B1b`, `B2a`, `B2b`, `B3` | `REQ-3.5-01`, `REQ-3.5-02` | `8 PASS`, `1 PARTIAL` (`3.5-S4` missing `initial_temperature`), `2 NOT APPLICABLE` |
+| **§3.6 References & Resources (p. 2)** | `SPEC-3.6-R1` .. `SPEC-3.6-R5` | `REQ-3.6-01` | `5 PASS` (individually verified, zero unverified claims) |

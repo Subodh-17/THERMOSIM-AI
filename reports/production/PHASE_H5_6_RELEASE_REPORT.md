@@ -16,7 +16,7 @@
 - **Push:** `git push origin master` → `5ad66d2..f6bda94 master -> master` (normal fast-forward, zero force push).
 - **Pre-release secret scan (`690` tracked files):** `0` real secrets (`3` `<PASSWORD>` placeholders + `1` fake test JWT string in `test_worker_log_redaction.py`).
 - **Pre-release scientific integrity hashes (all exact):**
-  - `WCE_Hackathon_2027_PS3.pdf`: `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`
+  - the project specification PDF: `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`
   - `reports/task019_evidence/pg_rtx5070_e2e.json`: `2526CD6E56EB7B88AAB211515B02697AF0B4777C4916DBB7643981C5FAA8275A`
   - Canonical checkpoints `Case-0..2B`: all `5/5` unchanged.
 - **Unrelated local files preserved:** `DEPLOYMENT_CHECKLIST.md`, `DEPLOYMENT_STATUS.md`, H5.3.3/H5.4 untracked reports, and `reports/task021_evidence/runs_live/`, `reports/task022_evidence/` were left untouched.

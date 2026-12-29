@@ -1,7 +1,7 @@
-# TASK 009 — Final Scientific & Hackathon Readiness Verdict
+# TASK 009 — Final Scientific & Project Readiness Verdict
 
 **Audit Date:** 2026-12-16  
-**Controlling Baseline:** [`WCE_Hackathon_2027_PS3.pdf`](../WCE_Hackathon_2027_PS3.pdf) (`7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`)  
+**Controlling Baseline:** the project specification PDF (`7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`)  
 **Audited Git State:** `master` at `97b2db5a78bf946031c79d0fd7e682f846c284e2` (Package 8, following Package 7 `635c98e`)  
 **Hardware / Runtime:** Python `3.11.0`, `torch 2.14.0+cu130` (`CUDA: True`, `NVIDIA GeForce RTX 5070 Laptop GPU`), Node.js / Vite `6.4.6`
 
@@ -9,11 +9,11 @@
 
 ## 1. Overall Acceptance Verdict
 
-**VERDICT: `HACKATHON-READY (PASS WITH EXPLICITLY DOCUMENTED SCOPE & DEPLOYMENT BOUNDARIES)`**
+**VERDICT: `DEMO-READY (PASS WITH EXPLICITLY DOCUMENTED SCOPE & DEPLOYMENT BOUNDARIES)`**
 
 **Evidence Basis:**
 - **10 / 10 MUST-HAVE** organizer requirements and deliverables (`§§3.3–3.4`) **PASS** with fresh, reproducible verification on `97b2db5`.
-- **10 / 11 GOOD-TO-HAVE** optional features/deliverables **PASS**; **`1 / 11`** (`PS3-3.3-GH-01`: spatial/temporal domain-decomposition *Distributed PINN Architecture*) is **NOT DEMONSTRATED** (honestly recorded).
+- **10 / 11 GOOD-TO-HAVE** optional features/deliverables **PASS**; **`1 / 11`** (`SPEC-3.3-GH-01`: spatial/temporal domain-decomposition *Distributed PINN Architecture*) is **NOT DEMONSTRATED** (honestly recorded).
 - **Zero Critical, Zero High, Zero Medium, and Zero Actionable Low** open engineering gaps (`TASK_006_GAP_AND_RISK_REGISTER.md`).
 - All fresh TASK 009 verification suites passed on `97b2db5`:
   - `.venv\Scripts\python.exe -m pytest -v --durations=15`: **`216 passed in 1281.16s (0:21:21)`** (`0` failed, `0` skipped)
@@ -29,15 +29,15 @@
 ## 2. Explicit Verdict Breakdown
 
 ### A. Requirements Demonstrated and Verified (`PASS`)
-- **All 10 MUST-HAVE items (`PS3-3.3-MH-01..06`, `PS3-3.4-MH-01..04`):** Dimensionless `HeatPINN` (`Case-0..2A`) & `StepLiftedHeatPINN` (`Case-2B`), heat-conduction autograd PDE (`< 1e-12` MMS), SI/dimensionless material properties & Dirichlet/Neumann/normalized-Robin BCs, composite Simpson `1/3` First-Law energy & flux conservation (`eps_E = 0.0018%..0.719%`), 1D/2D temperature predictions (`rel L2 = 0.029%..0.305%`), parallel CPU multithread (`7.38x`), shared-memory spawn MP (`5.52x`), CUDA inference (`84.06x` compute / `72.83x` E2E on 1M pts), parallel Gloo DDP (`5.18x` compute / `2.44x` E2E on `Case-2B`) & CUDA training (`19.61x`), and isolated 5-round ADR-021 performance + resource utilization benchmarks with `<= 1.07e-6` accuracy preservation on `Case-2B`.
-- **10 / 11 GOOD-TO-HAVE items (`PS3-3.3-GH-02..06`, `PS3-3.4-GH-01..05`):** FastAPI + React/Plotly workbench, interactive physics/BC controls, animated `[nt]` heat propagation, 6 multi-geometry/BC canonical setups + custom builder, analytical & Crank–Nicolson comparison views, 2D/3D/slice/energy/flux plots, persistent SQLite history, `TSIM` binary transport (`-77.8%`/`-79.2%` payload reduction measured in Package 6; functionally re-verified on `97b2db5`), Dark/Light themes, and `0` `axe-core` accessibility violations.
+- **All 10 MUST-HAVE items (`SPEC-3.3-MH-01..06`, `SPEC-3.4-MH-01..04`):** Dimensionless `HeatPINN` (`Case-0..2A`) & `StepLiftedHeatPINN` (`Case-2B`), heat-conduction autograd PDE (`< 1e-12` MMS), SI/dimensionless material properties & Dirichlet/Neumann/normalized-Robin BCs, composite Simpson `1/3` First-Law energy & flux conservation (`eps_E = 0.0018%..0.719%`), 1D/2D temperature predictions (`rel L2 = 0.029%..0.305%`), parallel CPU multithread (`7.38x`), shared-memory spawn MP (`5.52x`), CUDA inference (`84.06x` compute / `72.83x` E2E on 1M pts), parallel Gloo DDP (`5.18x` compute / `2.44x` E2E on `Case-2B`) & CUDA training (`19.61x`), and isolated 5-round ADR-021 performance + resource utilization benchmarks with `<= 1.07e-6` accuracy preservation on `Case-2B`.
+- **10 / 11 GOOD-TO-HAVE items (`SPEC-3.3-GH-02..06`, `SPEC-3.4-GH-01..05`):** FastAPI + React/Plotly workbench, interactive physics/BC controls, animated `[nt]` heat propagation, 6 multi-geometry/BC canonical setups + custom builder, analytical & Crank–Nicolson comparison views, 2D/3D/slice/energy/flux plots, persistent SQLite history, `TSIM` binary transport (`-77.8%`/`-79.2%` payload reduction measured in Package 6; functionally re-verified on `97b2db5`), Dark/Light themes, and `0` `axe-core` accessibility violations.
 - **Provenance & Traceability (`§§3.1, 3.2, 3.5, 3.6`):** Full `Case-0` DeepXDE parity (`0.0468%`), justified exclusion of non-thermal PDEBench diffusion-reaction (`ADR-012`), reproducible CUDA 13.0 lockfile, and loopback bind safety.
 
 ### B. Requirements Only Partially Demonstrated
-- **None** in `§§3.3–3.4` (`0` PARTIAL rows — scope nuances are documented explicitly as limitations below rather than hidden inside PASS rows). *(Operational note on `PS3-3.4-MH-03/04`: parallel training speedups apply specifically to the equivalent Adam optimization phase with `lbfgs_mode="never"`, while production `float64` L-BFGS refinement runs sequentially; clean-venv reproducibility was verified via `uv pip install --dry-run` resolution rather than multi-GB fresh download extraction.)*
+- **None** in `§§3.3–3.4` (`0` PARTIAL rows — scope nuances are documented explicitly as limitations below rather than hidden inside PASS rows). *(Operational note on `SPEC-3.4-MH-03/04`: parallel training speedups apply specifically to the equivalent Adam optimization phase with `lbfgs_mode="never"`, while production `float64` L-BFGS refinement runs sequentially; clean-venv reproducibility was verified via `uv pip install --dry-run` resolution rather than multi-GB fresh download extraction.)*
 
 ### C. Requirements Not Demonstrated
-- **`PS3-3.3-GH-01` — Distributed PINN Architecture (`GOOD-TO-HAVE`, NOT DEMONSTRATED / FAIL):** Domain decomposition splitting a physical system into multiple subdomains trained by separate sub-PINN models with interface continuity constraints (e.g., XPINN/cPINN) is **not implemented** (`ADR-007`). Sample-parallel PyTorch Gloo DDP satisfies `PS3-3.4-MH-03` (parallel training implementation), not `PS3-3.3-GH-01`.
+- **`SPEC-3.3-GH-01` — Distributed PINN Architecture (`GOOD-TO-HAVE`, NOT DEMONSTRATED / FAIL):** Domain decomposition splitting a physical system into multiple subdomains trained by separate sub-PINN models with interface continuity constraints (e.g., XPINN/cPINN) is **not implemented** (`ADR-007`). Sample-parallel PyTorch Gloo DDP satisfies `SPEC-3.4-MH-03` (parallel training implementation), not `SPEC-3.3-GH-01`.
 
 ### D. Scientific Limitations
 1. **Linear Constant-Property Conduction:** Assumes constant isotropic $k, \rho, c_p$ over 1D segments and 2D rectangles (no temperature-dependent $k(T)$, radiation, convection fluid velocity, or irregular CAD meshes).

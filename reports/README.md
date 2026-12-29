@@ -8,4 +8,4 @@ About 250 working reports written while the project was built, most of them by A
 
 What still matters is small: [CONVERGENCE_REPORT.md](CONVERGENCE_REPORT.md) for the reference solver, and `production/xpinn_cpinn_case0_validation.json`,
 which the Benchmarks page uses. For everything else start at the [project README](../README.md), the [architecture](../docs/PROJECT_ARCHITECTURE.md) and
-the [requirements list](../docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md).
+the [requirements list](../docs/requirements/REQUIREMENTS_TRACEABILITY.md).

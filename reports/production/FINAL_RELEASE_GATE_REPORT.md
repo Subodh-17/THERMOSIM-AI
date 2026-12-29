@@ -1,7 +1,7 @@
 # THERMOSIM AI — Final Integration & Release Gate Report
 
 **Date:** 2026-12-21 (IST / UTC)
-**Project Root:** `F:\wce 2027 thermosim AI\`
+**Project Root:** `<repo>`
 **Repository:** `Subodh-17/THERMOSIM-AI` (`master`, pushed HEAD `f6bda9440b097d695e5c0915894045c738f7397f`)
 **Definitive Release Gate Verdict:** **`PASS WITH DOCUMENTED LIMITATIONS`**
 
@@ -9,7 +9,7 @@
 
 ---
 
-## 1. Final Requirements Matrix (`WCE_Hackathon_2027_PS3.pdf`)
+## 1. Final Requirements Matrix (the project specification PDF)
 
 **PDF SHA-256:** `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF` (**EXACT**)
 
@@ -148,7 +148,7 @@
 
 ### Modified Docs & New Reports
 - `DECISIONS.md` (`ADR-033`, `ADR-034`)
-- `docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md` (`REQ-3.3-GH-01` → honest `PARTIAL`)
+- `docs/requirements/REQUIREMENTS_TRACEABILITY.md` (`REQ-3.3-GH-01` → honest `PARTIAL`)
 - `PROGRESS.md` & `PROJECT_CONTEXT.md`
 - `reports/production/DEPLOYMENT_CHECKLIST.md` & `reports/production/DEPLOYMENT_STATUS.md` *(synced from stale `5ad66d2` to live `f6bda94` / H5.7)*
 - `reports/production/FINAL_XPINN_CPINN_VALIDATION_REPORT.md`
@@ -166,7 +166,7 @@
      - `git add src/thermosim/pinn/domain_decomp.py tests/test_pinn/test_domain_decomposition_xpinn.py experiments/pinn/run_xpinn_validation.py reports/production/xpinn_cpinn_case0_validation.json`
      - Message: `feat(pinn): add experimental 1D XPINN/cPINN prototype and 3-seed validation`
   2. **Commit 2 (Release Gate & Production Docs):**
-     - `git add DECISIONS.md docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md PROGRESS.md PROJECT_CONTEXT.md reports/production/DEPLOYMENT_CHECKLIST.md reports/production/DEPLOYMENT_STATUS.md reports/production/FINAL_XPINN_CPINN_VALIDATION_REPORT.md reports/production/FINAL_COMPLETION_CAMPAIGN_REPORT.md reports/production/FINAL_RELEASE_GATE_REPORT.md reports/production/PHASE_H5_6_RELEASE_REPORT.md reports/production/PHASE_H5_7_FINAL_PRODUCTION_ACCEPTANCE.md`
+     - `git add DECISIONS.md docs/requirements/REQUIREMENTS_TRACEABILITY.md PROGRESS.md PROJECT_CONTEXT.md reports/production/DEPLOYMENT_CHECKLIST.md reports/production/DEPLOYMENT_STATUS.md reports/production/FINAL_XPINN_CPINN_VALIDATION_REPORT.md reports/production/FINAL_COMPLETION_CAMPAIGN_REPORT.md reports/production/FINAL_RELEASE_GATE_REPORT.md reports/production/PHASE_H5_6_RELEASE_REPORT.md reports/production/PHASE_H5_7_FINAL_PRODUCTION_ACCEPTANCE.md`
      - Message: `docs(release): add final integration gate report and sync deployment status`
   3. *(Leave `reports/task021_evidence/runs_live/` and `reports/task022_evidence/` untracked, and decide separately whether to commit pre-existing H5.3.3/H5.4 reports.)*
   4. **After approval:** Push `master`, confirm GitHub Actions CI green (Render/Vercel auto-build will be safe no-op runtime matches), keep `$0/month` free tiers and `task-11163` running.

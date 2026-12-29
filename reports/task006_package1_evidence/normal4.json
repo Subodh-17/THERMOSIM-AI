@@ -5,10 +5,10 @@
   "rc": 0,
   "seconds": 47.1,
   "tail": [
-    "[E2E] run_dir=F:\\wce 2027 thermosim AI\\test-artifacts\\e2e\\20261215T061532Z-0000507dc83a4544 timings={'overview_load_s': 1.259, 'case2b_e2e_render_s': 0.873, 'case2b_compare_render_s': 0.132, 'custom_copper_render_s': 0.236}",
+    "[E2E] run_dir=<repo>\\test-artifacts\\e2e\\20261215T061532Z-0000507dc83a4544 timings={'overview_load_s': 1.259, 'case2b_e2e_render_s': 0.873, 'case2b_compare_render_s': 0.132, 'custom_copper_render_s': 0.236}",
     "============================= 1 passed in 45.18s =============================="
   ],
-  "run_dir": "F:\\wce 2027 thermosim AI\\test-artifacts\\e2e\\20261215T061532Z-0000507dc83a4544",
+  "run_dir": "<repo>\\test-artifacts\\e2e\\20261215T061532Z-0000507dc83a4544",
   "outcome": "passed",
   "processes": [
     [

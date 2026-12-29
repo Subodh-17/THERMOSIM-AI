@@ -1,4 +1,4 @@
-# TASK 005D — Live Hackathon Demonstration Runbook
+# TASK 005D — Live Project Demonstration Runbook
 
 **Recommended Primary Scenario:** **`Case-2B`** (`2D Carbon Steel plate with Gaussian hotspot IC, left Dirichlet 350 K step, insulated top/bottom, right Robin convection Bi=2.0`) using production **`StepLiftedHeatPINN`** (`67861bf81e55...`) compared against **2D Sparse Crank–Nicolson (`splu`)**, followed by **`thread_cpu` vs `cuda_gpu`** parallel check and a **Custom Copper Gaussian** run.  
 **Estimated Live Duration:** `5–7 minutes` (sub-second UI execution on local workstation)  

@@ -6,7 +6,7 @@ import psutil, torch
 from fastapi.testclient import TestClient
 from thermosim.backend import BackendSettings, create_app
 
-SRC = Path(r"F:/wce 2027 thermosim AI/experiments/pinn/outputs"); W = Path(sys.argv[1]); W.mkdir(parents=True, exist_ok=True)
+SRC = Path(r"<repo>/experiments/pinn/outputs"); W = Path(sys.argv[1]); W.mkdir(parents=True, exist_ok=True)
 for c in ("Case-0", "Case-1A", "Case-1B", "Case-2A", "Case-2B"):
     (W / c).mkdir(exist_ok=True)
     for f in ("metrics.json", "eval_manifest.json", "manifest.json", "model.pt"):

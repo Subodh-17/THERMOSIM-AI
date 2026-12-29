@@ -1,7 +1,7 @@
 """Capture real THERMOSIM UI screenshots: real uvicorn + isolated vite build + Edge. Usage: capture_ui.py <out_dir> [label]"""
 import json, os, subprocess, sys, time
 from pathlib import Path
-sys.path.insert(0, r"F:/wce 2027 thermosim AI")
+sys.path.insert(0, r"<repo>")
 from tests._e2e_support import ManagedProcess, REPO_ROOT, FRONTEND_DIR, build_frontend_isolated, free_port, wait_http_ok
 from playwright.sync_api import sync_playwright
 

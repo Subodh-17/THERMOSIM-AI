@@ -1,7 +1,7 @@
-# TASK 005D — Final PS3 Compliance Audit
+# TASK 005D — Final specification Compliance Audit
 
 **Date:** 2026-12-15  
-**Source of Truth:** [`WCE_Hackathon_2027_PS3.pdf`](../WCE_Hackathon_2027_PS3.pdf) (`2` pages)  
+**Source of Truth:** the project specification PDF (`2` pages)  
 **Verified PDF SHA-256:** `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`  
 **Audit Scope:** Sections `3.1`, `3.2`, `3.3`, `3.4`, `3.5`, and `3.6` audited verbatim against repository source code, test suites (`79 passed in 140.17s`), benchmarks, and browser E2E screenshots.
 
@@ -45,7 +45,7 @@
 
 | ID | PDF Section | Requirement | Classification | Implementation | Verification | Evidence | Status | Gap |
 |---|---|---|---|---|---|---|---|---|
-| `REQ-3.3-GH-01` | 3.3 | **Distributed PINN Architecture:** Explore domain decomposition by dividing the physical system into smaller subdomains and training multiple PINN models in parallel. | **GOOD-TO-HAVE** | Not implemented (deferred per ADR-007; data-parallel collocation DDP `train_ddp_cpu` is implemented under MUST-HAVE `REQ-3.4-MH-03`, not XPINN/cPINN subdomain decomposition) | Codebase inspection (`src/thermosim/`) | Deferred intentionally in `ADR-007` | **FAIL** | Implement spatial/temporal XPINN/cPINN subdomain decomposition with interface flux continuity if targeted post-hackathon |
+| `REQ-3.3-GH-01` | 3.3 | **Distributed PINN Architecture:** Explore domain decomposition by dividing the physical system into smaller subdomains and training multiple PINN models in parallel. | **GOOD-TO-HAVE** | Not implemented (deferred per ADR-007; data-parallel collocation DDP `train_ddp_cpu` is implemented under MUST-HAVE `REQ-3.4-MH-03`, not XPINN/cPINN subdomain decomposition) | Codebase inspection (`src/thermosim/`) | Deferred intentionally in `ADR-007` | **FAIL** | Implement spatial/temporal XPINN/cPINN subdomain decomposition with interface flux continuity if targeted post-project |
 | `REQ-3.3-GH-02` | 3.3 | **Interactive simulation inputs:** Allow users to change selected material properties, initial temperatures or thermal boundary conditions and view the resulting predictions. | **GOOD-TO-HAVE** | `SimulationWorkspace.tsx` custom override controls ($k, \rho, c_p, L_x, L_y, t_{\max}, T_0$, Dirichlet/Neumann/Robin BCs) -> FastAPI `SimulationRunRequest` | `test_frontend_real_backend_e2e_and_visual_qa` (Custom Copper Gaussian workflow) | `07_custom_results_desktop.png` | **PASS** | None |
 | `REQ-3.3-GH-03` | 3.3 | **Animated heat propagation:** Show how the temperature distribution evolves over time. | **GOOD-TO-HAVE** | `VisualisationSuite.tsx` Play/Pause/Prev/Next/Reset transport, slider, `0.5x..4x` speed control animating over `[nt]` frames | `test_frontend_real_backend_e2e_and_visual_qa` | `03_results_heatmap_case2b_desktop.png`, `04_scientific_charts_desktop.png` | **PASS** | None |
 | `REQ-3.3-GH-04` | 3.3 | **Multiple physical configurations:** Demonstrate predictions for more than one simple geometry or set of thermal conditions. | **GOOD-TO-HAVE** | 6 canonical 1D/2D configurations (`Case-0`, `Case-1A`, `Case-1B`, `Case-1C`, `Case-2A`, `Case-2B`) + arbitrary custom 1D/2D configurations | `test_fullstack_integration.py`, `test_canonical_cases_manifests_and_scaling` | `01_overview_desktop.png` | **PASS** | None |

@@ -1,4 +1,4 @@
-# TASK 005D — Judge-Facing Hackathon Demonstration Script
+# TASK 005D — Project Demonstration Script
 
 **Time Budget:** ~5–6 minutes  
 **Core Story:** Moving beyond black-box surrogates to a **scientifically honest, energy-conserving, hardware-accelerated PINN engineering workbench** validated against closed-form mathematics and `float64` numerical solvers.
@@ -24,7 +24,7 @@
 > "Opening **PINN vs Reference** runs a live sparse Crank–Nicolson solver with Rannacher startup smoothing on the exact same spatial/temporal grid—zero hardcoded metrics. You see both solutions side-by-side plus the spatial `|dT|` error heatmap and `L2 / RMSE / MAE / L_inf` readouts."
 
 ### 5. Mandatory Parallel Computing & Verified Benchmarks (`3:45 – 4:45`)
-> "Parallelism is a core PS3 requirement for both prediction and training:
+> "Parallelism is a core specification requirement for both prediction and training:
 > - **Prediction (`1,000,000` pts on `Case-2B`):** Compared against P-core pinned sequential CPU (`2.336 s`), our multi-threaded worker pool reaches **`7.38x`**, shared-memory multiprocessing reaches **`5.52x`**, and CUDA GPU batching reaches **`84.06x`** (`0.028 s`) while maintaining `<= 1.01e-6` dimensionless parity.
 > - **Training (`StepLiftedHeatPINN`, `ADR-021` rotated subprocess protocol):** PyTorch Gloo **DistributedDataParallel (DDP)** with sample-weighted rank losses achieves **`3.43x`** on `4` CPU ranks and **`5.18x`** on `8` CPU ranks, while CUDA training reaches **`19.61x`** (`2.06 s` vs `40.32 s` sequential CPU) with `<= 1.07e-6` parameter parity.
 > - **Transparent trade-offs:** On smaller 1D workloads (`Case-1A`, `4,864` pts), Gloo communication overhead caps DDP at `2.28x` (4 ranks) / `1.98x` (8 ranks)—demonstrating real Amdahl scaling behavior."

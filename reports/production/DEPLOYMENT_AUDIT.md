@@ -3,7 +3,7 @@
 **Audit Timestamp:** `2026-12-20T19:20+05:30`  
 **Repository:** `https://github.com/Subodh-17/THERMOSIM-AI`  
 **Branch / Baseline HEAD:** `master` @ `923d2af95d9878a3eedb7e4706ff1e32131041e5`  
-**Authoritative Spec:** [`WCE_Hackathon_2027_PS3.pdf`](file:///f:/wce%202027%20thermosim%20AI/WCE_Hackathon_2027_PS3.pdf) (`SHA-256: 7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`, verified unchanged)  
+**Authoritative Spec:** the project specification PDF (`SHA-256: 7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`, verified unchanged)  
 **Phase B Verdict:** **LOCAL PREPARATION & AUDIT COMPLETE — NO COMMIT, PUSH, MIGRATION, OR CLOUD DEPLOYMENT EXECUTED**
 
 ---
@@ -20,7 +20,7 @@
   - Engine: PostgreSQL `17.12.0.010` (`db.lydjkfrldbqlfccjbjck.supabase.co`)
   - URL: `https://lydjkfrldbqlfccjbjck.supabase.co`
   - Schema: Empty (`tables: []`, `migrations: []`). **Migrations were NOT applied in Phase B.**
-  - Unrelated org projects (`Blueledger` / `dqnldcxlfdungeshqmgn`, `Predictive_Logistics_SIH_26251` / `fyiyzqrjkynxxnhyccvq`): **untouched**.
+  - Unrelated org projects (`Blueledger` / `dqnldcxlfdungeshqmgn`, `Predictive_Logistics` / `fyiyzqrjkynxxnhyccvq`): **untouched**.
 
 ---
 
@@ -28,9 +28,9 @@
 
 | Task | Files Changed | Summary |
 | :---: | :--- | :--- |
-| **1 — Vercel Config** | [`frontend/vercel.json`](file:///f:/wce%202027%20thermosim%20AI/frontend/vercel.json), [`tests/test_frontend_csp.py`](file:///f:/wce%202027%20thermosim%20AI/tests/test_frontend_csp.py), [`frontend/.env.example`](file:///f:/wce%202027%20thermosim%20AI/frontend/.env.example), [`infra/.env.cloud.example`](file:///f:/wce%202027%20thermosim%20AI/infra/.env.cloud.example), [`infra/DEPLOYMENT_AND_ROLLBACK_RUNBOOK.md`](file:///f:/wce%202027%20thermosim%20AI/infra/DEPLOYMENT_AND_ROLLBACK_RUNBOOK.md), [`README.md`](file:///f:/wce%202027%20thermosim%20AI/README.md) | Added `frontend/vercel.json` mirroring HSTS, CSP (`'sha256-6t4LpaePd5fKyGuXXUSyV1w2ajIsuEVanvB2ds60iDQ='` verified against freshly built `frontend/dist/index.html`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `/assets/(.*)` immutable cache, `/index.html` `no-cache`, and negative-lookahead SPA rewrite (`^/((?!api(?:/\|$)\|assets/\|favicon\.svg$\|robots\.txt$\|_headers$).+)$ -> /index.html`). Replaced obsolete Cloudflare Pages assumptions in env templates and docs. |
-| **2 — R2 Artifact Store** | [`src/thermosim/backend/artifacts.py`](file:///f:/wce%202027%20thermosim%20AI/src/thermosim/backend/artifacts.py), [`src/thermosim/backend/core.py`](file:///f:/wce%202027%20thermosim%20AI/src/thermosim/backend/core.py), [`src/thermosim/backend/app.py`](file:///f:/wce%202027%20thermosim%20AI/src/thermosim/backend/app.py), [`tests/test_hybrid/test_network_separated_pg_e2e.py`](file:///f:/wce%202027%20thermosim%20AI/tests/test_hybrid/test_network_separated_pg_e2e.py), [`tests/test_hybrid/test_r2_storage.py`](file:///f:/wce%202027%20thermosim%20AI/tests/test_hybrid/test_r2_storage.py) | Replaced `R2ArtifactStore.ping()` stub with `probe_connectivity()` performing a real AWS SigV4 signed `HEAD /{bucket}` (`HeadBucket`) request (`follow_redirects=False`, timeout `min(self.timeout_s, 10.0)`). Distinctly classifies `ok` (`200`), `auth_failed` (`401`), `forbidden` (`403`), `bucket_not_found` (`404`), `endpoint_redirect` (`301`/`302`/`307`/`308`), `http_<code>`, `timeout`, `network_error`, and `config_missing`. Logs only sanitized metadata (never access key, secret key, signature, response body, or raw exception string). Wired configurable `THERMOSIM_R2_REGION` (default `"auto"`, regex-validated `^[A-Za-z0-9-]+$`) through `BackendSettings` and `app.py`. Classified object op failures (`404` -> `artifact_not_found`, `401`/`403` -> `artifact_store_auth_error`, network -> `artifact_store_unreachable`). Updated fake S3 server in `test_network_separated_pg_e2e.py` to support signed `HeadBucket`. Zero public bucket/ACL headers set. |
-| **3 — Render & Docker** | [`infra/render.yaml`](file:///f:/wce%202027%20thermosim%20AI/infra/render.yaml), [`infra/Dockerfile.api`](file:///f:/wce%202027%20thermosim%20AI/infra/Dockerfile.api), [`infra/.env.cloud.example`](file:///f:/wce%202027%20thermosim%20AI/infra/.env.cloud.example) | Kept `plan: free`, added `region: singapore` (closest Render region to Supabase `ap-south-1`), kept `dockerfilePath: ./infra/Dockerfile.api`, `dockerContext: .`, and `healthCheckPath: /api/health/ready`, added `THERMOSIM_R2_REGION=auto` and `THERMOSIM_RATE_LIMIT_PER_MIN=60`. Documented `THERMOSIM_PORT` as local-CLI only while Render injects `PORT` for `CMD` (`--port ${PORT:-8000}`). Removed duplicate `import urllib.request;` in `Dockerfile.api` `HEALTHCHECK`. Confirmed zero Torch dependency in `infra/requirements-cloud.txt`. |
+| **1 — Vercel Config** | [`frontend/vercel.json`](../../frontend/vercel.json), [`tests/test_frontend_csp.py`](../../tests/test_frontend_csp.py), [`frontend/.env.example`](../../frontend/.env.example), [`infra/.env.cloud.example`](../../infra/.env.cloud.example), [`infra/DEPLOYMENT_AND_ROLLBACK_RUNBOOK.md`](../../infra/DEPLOYMENT_AND_ROLLBACK_RUNBOOK.md), [`README.md`](../../README.md) | Added `frontend/vercel.json` mirroring HSTS, CSP (`'sha256-6t4LpaePd5fKyGuXXUSyV1w2ajIsuEVanvB2ds60iDQ='` verified against freshly built `frontend/dist/index.html`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `/assets/(.*)` immutable cache, `/index.html` `no-cache`, and negative-lookahead SPA rewrite (`^/((?!api(?:/\|$)\|assets/\|favicon\.svg$\|robots\.txt$\|_headers$).+)$ -> /index.html`). Replaced obsolete Cloudflare Pages assumptions in env templates and docs. |
+| **2 — R2 Artifact Store** | [`src/thermosim/backend/artifacts.py`](../../src/thermosim/backend/artifacts.py), [`src/thermosim/backend/core.py`](../../src/thermosim/backend/core.py), [`src/thermosim/backend/app.py`](../../src/thermosim/backend/app.py), [`tests/test_hybrid/test_network_separated_pg_e2e.py`](../../tests/test_hybrid/test_network_separated_pg_e2e.py), [`tests/test_hybrid/test_r2_storage.py`](../../tests/test_hybrid/test_r2_storage.py) | Replaced `R2ArtifactStore.ping()` stub with `probe_connectivity()` performing a real AWS SigV4 signed `HEAD /{bucket}` (`HeadBucket`) request (`follow_redirects=False`, timeout `min(self.timeout_s, 10.0)`). Distinctly classifies `ok` (`200`), `auth_failed` (`401`), `forbidden` (`403`), `bucket_not_found` (`404`), `endpoint_redirect` (`301`/`302`/`307`/`308`), `http_<code>`, `timeout`, `network_error`, and `config_missing`. Logs only sanitized metadata (never access key, secret key, signature, response body, or raw exception string). Wired configurable `THERMOSIM_R2_REGION` (default `"auto"`, regex-validated `^[A-Za-z0-9-]+$`) through `BackendSettings` and `app.py`. Classified object op failures (`404` -> `artifact_not_found`, `401`/`403` -> `artifact_store_auth_error`, network -> `artifact_store_unreachable`). Updated fake S3 server in `test_network_separated_pg_e2e.py` to support signed `HeadBucket`. Zero public bucket/ACL headers set. |
+| **3 — Render & Docker** | [`infra/render.yaml`](../../infra/render.yaml), [`infra/Dockerfile.api`](../../infra/Dockerfile.api), [`infra/.env.cloud.example`](../../infra/.env.cloud.example) | Kept `plan: free`, added `region: singapore` (closest Render region to Supabase `ap-south-1`), kept `dockerfilePath: ./infra/Dockerfile.api`, `dockerContext: .`, and `healthCheckPath: /api/health/ready`, added `THERMOSIM_R2_REGION=auto` and `THERMOSIM_RATE_LIMIT_PER_MIN=60`. Documented `THERMOSIM_PORT` as local-CLI only while Render injects `PORT` for `CMD` (`--port ${PORT:-8000}`). Removed duplicate `import urllib.request;` in `Dockerfile.api` `HEALTHCHECK`. Confirmed zero Torch dependency in `infra/requirements-cloud.txt`. |
 
 *Note on remaining `pages.dev` / `Cloudflare Pages` mentions outside active config:* `DECISIONS.md` (`ADR-028` historical ADR), `deliverables/build_presentation.py` (historical slide deck text), and test fixture CORS origin strings in `tests/test_hybrid/{hybrid_helpers.py,test_hybrid_cloud_control_plane.py,test_network_separated_pg_e2e.py}` were intentionally left untouched as historical/test-only records.
 
@@ -44,7 +44,7 @@
 - **OIDC Discovery (`issuer`: `https://lydjkfrldbqlfccjbjck.supabase.co/auth/v1`):**
   - `code_challenge_methods_supported`: `["S256", "plain"]` (supports frontend PKCE `S256`).
   - `id_token_signing_alg_values_supported`: `["RS256", "HS256", "ES256", "ES384", "ES512"]`.
-- **Compatibility Result:** **COMPATIBLE.** `OIDCVerifier` in [`src/thermosim/backend/auth.py`](file:///f:/wce%202027%20thermosim%20AI/src/thermosim/backend/auth.py) accepts `("RS256", "ES256", "EdDSA")` and rejects `HS256` without weakening. Live JWKS publishes `ES256`. Final confirmation requires decoding the header of a real issued user JWT once GitHub OAuth is enabled in Supabase Auth.
+- **Compatibility Result:** **COMPATIBLE.** `OIDCVerifier` in [`src/thermosim/backend/auth.py`](../../src/thermosim/backend/auth.py) accepts `("RS256", "ES256", "EdDSA")` and rejects `HS256` without weakening. Live JWKS publishes `ES256`. Final confirmation requires decoding the header of a real issued user JWT once GitHub OAuth is enabled in Supabase Auth.
 
 ### 3.2 Migrations `001_hybrid_schema_v2.sql` & `002_lock_down_data_api.sql` Review
 - **Ordering:** Run `001_hybrid_schema_v2.sql` (inserts `schema_migrations.version = 2`), then `002_lock_down_data_api.sql` (inserts `version = 3`). Both are transactional (`BEGIN; ... COMMIT;`) and idempotent.
@@ -68,7 +68,7 @@
 | **Torch-Free FastAPI Import** | `sys.modules['torch'] = None; from thermosim.backend.app import app` | **PASS** (`TORCH_FREE_OK type=FastAPI`) |
 | **Frontend TypeScript, Vitest & Build** | `cd frontend; npx tsc --noEmit; npm test -- --run; npm run build` | **PASS** (`TSC=0`, `12/12` files / `70/70` tests, `BUILD=0` in `17.61s`) |
 | **Built HTML CSP Hash Check** | Compare `frontend/dist/index.html` inline `<script>` SHA-256 vs `vercel.json` & `_headers` | **PASS** (exact match `'sha256-6t4LpaePd5fKyGuXXUSyV1w2ajIsuEVanvB2ds60iDQ='`) |
-| **Spec PDF & Canonical Checkpoint Integrity** | SHA-256 check on `WCE_Hackathon_2027_PS3.pdf` & `Case-0/1A/1B/2A/2B/model.pt` vs `eval_manifest.json` | **PASS** (`ALL_INTEGRITY_CHECKS_OK`, all 5 checkpoints + PDF match) |
+| **Spec PDF & Canonical Checkpoint Integrity** | SHA-256 check on the project specification PDF & `Case-0/1A/1B/2A/2B/model.pt` vs `eval_manifest.json` | **PASS** (`ALL_INTEGRITY_CHECKS_OK`, all 5 checkpoints + PDF match) |
 
 *(No external Cloudflare R2, Render, or Vercel live service tests were run; no results were fabricated.)*
 
@@ -86,7 +86,7 @@
 - **Phase B.1 Re-Run Verification:**
   - `.\.venv\Scripts\python.exe -m pytest tests/test_frontend_csp.py tests/test_hybrid/ -v` → **`35 passed in 77.88s`** (includes `3/3` CSP/Vercel, `12/12` R2, `5/5` live local PG, `test_network_separated_pg_e2e.py`).
   - `cd frontend; npx tsc --noEmit; npm test -- --run; npm run build` → **`TSC=0`**, **`12/12` files / `70/70` tests in `3.75s`**, **`BUILD=0` in `17.59s`**.
-  - `WCE_Hackathon_2027_PS3.pdf` + `Case-0/1A/1B/2A/2B/model.pt` SHA-256 → **`ALL_CHECKPOINT_HASHES_MATCH`**.
+  - the project specification PDF + `Case-0/1A/1B/2A/2B/model.pt` SHA-256 → **`ALL_CHECKPOINT_HASHES_MATCH`**.
 
 ---
 
@@ -104,7 +104,7 @@
   - Torch-free & contents check inside container: `UID=10001 GID=10001 TORCH_SPEC=None TORCH_LOADED=False PT_FILES=0 JSON_FILES=15`.
   - Container log audit: `r2_probe_failed reason=network_error exc=ConnectError bucket='smoke-bucket' region='auto'`; **`SECRETS_IN_LOGS=NONE`** (no dummy DB password, access key, or secret key in logs).
 - **Cleanup:** Removed temporary container `thermosim-phase-b-smoke` (`docker rm -f` exit `0`); kept built image `thermosim-cloud-api:phase-b`; no unrelated resources touched.
-- **Integrity Recheck:** `git diff --exit-code -- reports/task019_evidence/pg_rtx5070_e2e.json` → exit `0`; `WCE_Hackathon_2027_PS3.pdf` + all 5 `model.pt` checkpoint SHA-256 hashes → **`ALL_CHECKPOINT_HASHES_MATCH`**.
+- **Integrity Recheck:** `git diff --exit-code -- reports/task019_evidence/pg_rtx5070_e2e.json` → exit `0`; the project specification PDF + all 5 `model.pt` checkpoint SHA-256 hashes → **`ALL_CHECKPOINT_HASHES_MATCH`**.
 
 ---
 

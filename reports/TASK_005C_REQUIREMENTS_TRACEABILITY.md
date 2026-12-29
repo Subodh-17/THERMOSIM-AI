@@ -1,14 +1,14 @@
 # TASK 005C — Full-Stack Requirements Traceability Closure
 
 **Date:** 2026-12-15  
-**Source of Truth:** `WCE_Hackathon_2027_PS3.pdf` (`SHA-256: 7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`)  
+**Source of Truth:** the project specification PDF (`SHA-256: 7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`)  
 **Verification Basis:** `79 passed in 142.70s` (`tests/`), Playwright 11-screenshot Visual QA (`reports/qa_screenshots_task005C/`), and `tsc --noEmit && vite build`.
 
 ---
 
 ## Traceability Summary for Full-Stack Integration (TASK 005C)
 
-| Requirement ID | PS3 Section | Scope Covered by Full-Stack E2E | Verification Evidence in Task 005C | Status |
+| Requirement ID | specification Section | Scope Covered by Full-Stack E2E | Verification Evidence in Task 005C | Status |
 | --- | --- | --- | --- | --- |
 | `REQ-3.1-01`, `REQ-3.3-MH-01..05`, `REQ-3.4-MH-01`, `REQ-3.4-MH-02` | §3.1 / §3.3 MUST-HAVE / §3.4 MUST-HAVE | End-to-end PINN temperature prediction (`HeatPINN` on `Case-0..2A`, `StepLiftedHeatPINN` `67861bf81e55` on `Case-2B`), energy conservation `eps_E <= 0.015`, & multi-time 1D/2D visual outputs through live API & Web UI. | `tests/test_fullstack_integration.py` (all 5 cases pass exact scientific gates); `03_results_heatmap_case2b_desktop.png`, `04_scientific_charts_desktop.png`. | **PASS** |
 | `REQ-3.2-01` | §3.2 Problem Focus | Interactive web workbench predicting heat distribution across space & time and visualising heat propagation. | Live Playwright run `test_frontend_real_backend_e2e_and_visual_qa` (`01..11` screenshots). | **PASS** |

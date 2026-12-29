@@ -9,7 +9,7 @@
 
 Before updating canonical `configs.json`, `benchmark_configs.json`, and `Case-2B/` outputs, Claude Pro reviewed the production `src/thermosim/` integration and staged `Case-2B_c3_prod` evidence:
 - **CRITICAL:** None.
-- **Confirmed Valid:** `erfc` similarity PDE/BC math & `torch.where` $t=0$ safety, `int64` `step_axis` / `float64` L-BFGS pre-`load_state_dict` dtype casting, backward compatibility & key-mismatch rejection, PS3 scientific & conservation gates (`0.305%` `relL2`, `0.419%` converged `epsE`, `2.17e-4` held-out PDE, `+0.113%`/`-0.217%` `10 s`/`1000 s` ΔU vs CN `Nt=801`), and parallel prediction/training parity.
+- **Confirmed Valid:** `erfc` similarity PDE/BC math & `torch.where` $t=0$ safety, `int64` `step_axis` / `float64` L-BFGS pre-`load_state_dict` dtype casting, backward compatibility & key-mismatch rejection, specification scientific & conservation gates (`0.305%` `relL2`, `0.419%` converged `epsE`, `2.17e-4` held-out PDE, `+0.113%`/`-0.217%` `10 s`/`1000 s` ΔU vs CN `Nt=801`), and parallel prediction/training parity.
 - **Pre-Promotion Verdict:** **`HOLD`** due to two pre-promotion HIGH findings (`configs.json` / benchmark overrides / reproducible script still pointed to legacy MLP before Step 6 promotion, and `BenchmarkRecord` lacked `model_type`) plus three Medium/Low code/test suggestions (`[M-1]` per-forward `step_axis.item()` GPU sync, `[M-3]` stronger integration tests, `[L-1]..[L-6]`).
 
 ### Remediations Applied Prior to Step 6 Gate

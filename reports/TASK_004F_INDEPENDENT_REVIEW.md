@@ -13,7 +13,7 @@
 
 ## 1. Reviewer Lineup & Independence Context
 
-Four separate read-only audits were conducted on `src/thermosim/parallel/`, `src/thermosim/physics/problem.py`, `src/thermosim/pinn/evaluate.py`, `tests/test_parallel/`, `experiments/benchmarks/outputs/`, and `experiments/pinn/results_summary.json` against `WCE_Hackathon_2027_PS3.pdf` with explicit hardware context (`RTX 5070 Laptop GPU 8 GB VRAM`, `Intel i9-14900HX 24C/32T`, `32 GB RAM`, `Python 3.11`, `PyTorch 2.14.0+cu130`, TF32 disabled):
+Four separate read-only audits were conducted on `src/thermosim/parallel/`, `src/thermosim/physics/problem.py`, `src/thermosim/pinn/evaluate.py`, `tests/test_parallel/`, `experiments/benchmarks/outputs/`, and `experiments/pinn/results_summary.json` against the project specification PDF with explicit hardware context (`RTX 5070 Laptop GPU 8 GB VRAM`, `Intel i9-14900HX 24C/32T`, `32 GB RAM`, `Python 3.11`, `PyTorch 2.14.0+cu130`, TF32 disabled):
 
 | Reviewer | Role | Conversation / Task ID | Verdict Prior to Remediation |
 |---|---|---|---|

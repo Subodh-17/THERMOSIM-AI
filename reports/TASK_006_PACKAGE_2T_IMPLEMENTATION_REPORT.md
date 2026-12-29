@@ -2,7 +2,7 @@
 
 **Baseline commit:** `17f40a498bea2a4e776cf219288caa1631394e9d` (`master`, uncommitted working tree)  
 **Trigger:** Conditional findings `N-M1` and `N-M2` (plus deferred Lows `L-1..L-4`) from [`TASK_006_PACKAGE_2S_FRESH_INDEPENDENT_REVIEW.md`](TASK_006_PACKAGE_2S_FRESH_INDEPENDENT_REVIEW.md) (`PASS WITH CONDITIONS`).  
-**Scope:** Backend checkpoint loading ([`core.py`](../src/thermosim/backend/core.py)), energy refinement verification ([`validation.py`](../src/thermosim/backend/validation.py)), regression suite ([`test_package2t_remediation.py`](../tests/test_package2t_remediation.py)), and ledger/report updates. Protected modules (`src/thermosim/physics`, `src/thermosim/pinn`, `src/thermosim/reference`, `src/thermosim/parallel`, `experiments/`, `docs/`), canonical checkpoints, and `WCE_Hackathon_2027_PS3.pdf` are **untouched**.
+**Scope:** Backend checkpoint loading ([`core.py`](../src/thermosim/backend/core.py)), energy refinement verification ([`validation.py`](../src/thermosim/backend/validation.py)), regression suite ([`test_package2t_remediation.py`](../tests/test_package2t_remediation.py)), and ledger/report updates. Protected modules (`src/thermosim/physics`, `src/thermosim/pinn`, `src/thermosim/reference`, `src/thermosim/parallel`, `experiments/`, `docs/`), canonical checkpoints, and the project specification PDF are **untouched**.
 
 ---
 

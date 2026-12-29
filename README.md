@@ -1,6 +1,6 @@
 # THERMOSIM AI
 
-A Physics-Informed Neural Network (PINN) workbench for transient heat-transfer simulation and temperature prediction. It answers Problem Statement 3 of the WCE Hackathon 2027 ([requirement by requirement](docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md)).
+A Physics-Informed Neural Network (PINN) workbench for transient heat-transfer simulation and temperature prediction. Its requirements are traced one by one ([traceability matrix](docs/requirements/REQUIREMENTS_TRACEABILITY.md)).
 
 THERMOSIM AI combines governing heat-transfer physics, material properties, thermal boundary conditions, energy-conservation auditing, numerical reference solvers, CPU/GPU parallel computation, and interactive scientific visualisation.
 

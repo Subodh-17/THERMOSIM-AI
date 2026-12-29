@@ -35,4 +35,4 @@
 ## 2. Verification Summary
 
 - **Full Test Suite:** `51 passed in 80.48s (0:01:20)` across analytical parity, 1D/2D MMS spatial/temporal convergence, First-Law energy conservation, environment/TF32/manifest contracts, parallel partition coverage, P-core affinity restoration, empty-shard no-`NaN` loss math, uneven-split float64 gradient equivalence (`1e-12`), real Gloo DDP weight parity (`<= 1e-5`), isolated CLI `cpu_threads=1` verification, `fields.npz` roundtrip, and canonical PINN scientific validation gates.
-- **Preserved Constraints:** Phase 5 React/FastAPI UI remains intentionally untouched (`NOT STARTED`); numerical validation thresholds, reference solvers, `WCE_Hackathon_2027_PS3.pdf` (`69,179` bytes), and existing historical reports were preserved intact.
+- **Preserved Constraints:** Phase 5 React/FastAPI UI remains intentionally untouched (`NOT STARTED`); numerical validation thresholds, reference solvers, the project specification PDF (`69,179` bytes), and existing historical reports were preserved intact.

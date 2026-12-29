@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from thermosim.backend import BackendSettings, create_app
 import thermosim.backend as B
-kw = {"outputs_dir": Path(r"F:/wce 2027 thermosim AI/experiments/pinn/outputs")}
+kw = {"outputs_dir": Path(r"<repo>/experiments/pinn/outputs")}
 if "runs_dir" in BackendSettings.__dataclass_fields__: kw["runs_dir"] = None
 out = {}
 with TestClient(create_app(BackendSettings(**kw))) as c:

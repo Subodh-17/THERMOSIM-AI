@@ -8,7 +8,7 @@
 
 ## 1. Existing Project Files & Repository State
 
-- **Workspace contents:** Only `WCE_Hackathon_2027_PS3.pdf` (`69,179` bytes, timestamp `2026-12-09 13:19`) existed in `<repo>/` prior to Task 001 documentation initialization.
+- **Workspace contents:** Only the project specification PDF (`69,179` bytes, timestamp `2026-12-09 13:19`) existed in `<repo>/` prior to Task 001 documentation initialization.
 - **Git repository status:** Not initialized (`git status` returned `fatal: not a git repository (or any of the parent directories): .git`).
 
 ---

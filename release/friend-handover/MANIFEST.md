@@ -6,7 +6,7 @@
 - SHA-256: `d6f747d1101aa440c78a69c2831e899f675bda9ee93efa7e24bbb343cdee3875`
 - Start with `GETTING_STARTED.md` at the top of the archive.
 - Differences from the repository: `GETTING_STARTED.md` is a copy of `docs/GETTING_STARTED.md` with links adjusted, and the README omits its link to `PROGRESS.md` (not packaged).
-- `docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md` is a historical traceability matrix; its evidence links point to reports in the repository that are not in this package.
+- `docs/requirements/REQUIREMENTS_TRACEABILITY.md` is a historical traceability matrix; its evidence links point to reports in the repository that are not in this package.
 
 ## Included
 
@@ -71,7 +71,7 @@ docs/PROJECT_ARCHITECTURE.md
 docs/TECH_STACK.md
 docs/architecture/SYSTEM_ARCHITECTURE.md
 docs/architecture/TECHNOLOGY_ASSESSMENT.md
-docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md
+docs/requirements/REQUIREMENTS_TRACEABILITY.md
 docs/validation/MATHEMATICAL_SPECIFICATION.md
 docs/validation/PARALLEL_BENCHMARK_SPECIFICATION.md
 docs/validation/PINN_TRAINING_SPECIFICATION.md

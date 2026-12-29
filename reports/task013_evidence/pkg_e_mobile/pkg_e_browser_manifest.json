@@ -1,5 +1,5 @@
 {
-  "run_dir": "F:\\wce 2027 thermosim AI\\test-artifacts\\task013_pkg_e\\20261216T114538Z-00001896ed40aaa0",
+  "run_dir": "<repo>\\test-artifacts\\task013_pkg_e\\20261216T114538Z-00001896ed40aaa0",
   "axe": {
     "mobile_390_dark": {
       "violation_count": 0,
@@ -35,17 +35,17 @@
     "create_time": 1797421538.168721,
     "cmdline": [
       "C:\\nvm4w\\nodejs\\node.EXE",
-      "F:\\wce 2027 thermosim AI\\frontend\\node_modules\\vite\\bin\\vite.js",
+      "<repo>\\frontend\\node_modules\\vite\\bin\\vite.js",
       "build",
       "--outDir",
-      "F:\\wce 2027 thermosim AI\\test-artifacts\\task013_pkg_e\\20261216T114538Z-00001896ed40aaa0\\dist",
+      "<repo>\\test-artifacts\\task013_pkg_e\\20261216T114538Z-00001896ed40aaa0\\dist",
       "--emptyOutDir",
       "--logLevel",
       "warn"
     ],
     "started_utc": "2026-12-16T11:45:38+00:00",
     "job_object": true,
-    "log": "F:\\wce 2027 thermosim AI\\test-artifacts\\task013_pkg_e\\20261216T114538Z-00001896ed40aaa0\\logs\\vite_build.log",
+    "log": "<repo>\\test-artifacts\\task013_pkg_e\\20261216T114538Z-00001896ed40aaa0\\logs\\vite_build.log",
     "descendant_pids": [],
     "stopped_utc": "2026-12-16T11:45:56+00:00",
     "returncode": 0,

@@ -4,7 +4,7 @@ Every spoken or displayed claim in the live demonstration maps directly to repro
 
 | Demo Claim | Exact Supporting Artifact / Experiment | Automated Verification |
 |---|---|---|
-| **Original PS3 requirements compliance (`10/10` MUST-HAVE PASS)** | [WCE_Hackathon_2027_PS3.pdf](../WCE_Hackathon_2027_PS3.pdf), [TASK_005D_PS3_REQUIREMENTS_AUDIT.md](TASK_005D_PS3_REQUIREMENTS_AUDIT.md) | `79 passed` pytest suite |
+| **Original specification requirements compliance (`10/10` MUST-HAVE PASS)** | the project specification PDF, [TASK_005D_REQUIREMENTS_AUDIT.md](TASK_005D_REQUIREMENTS_AUDIT.md) | `79 passed` pytest suite |
 | **No external dataset used; PDEBench excluded for physics mismatch** | [REFERENCES_REVIEW.md](../research/REFERENCES_REVIEW.md), [DECISIONS.md](../DECISIONS.md) (`ADR-012`) | Analytical + CN self-convergence tests (`tests/test_analytical_and_crank_nicolson.py`, `tests/test_mms_and_convergence.py`) |
 | **`Case-2B` `StepLiftedHeatPINN` (`67861bf81e55...`) accuracy (`0.3052%` Rel L2, `0.4188%` eps_E, `2.172e-4` PDE)** | [verify_case2b_c3_physics.py](../experiments/pinn/verify_case2b_c3_physics.py), [TASK_005D_SCIENTIFIC_VALIDATION_REPORT.md](TASK_005D_SCIENTIFIC_VALIDATION_REPORT.md) | `test_canonical_checkpoints_scientific_and_conservation_gates`, `test_step_lifted_integration.py` |
 | **All 5 PINN canonical cases (`Case-0..2B`) + `Case-1C` ref-only verified live** | [TASK_005D_SCIENTIFIC_VALIDATION_REPORT.md](TASK_005D_SCIENTIFIC_VALIDATION_REPORT.md) | `tests/test_fullstack_integration.py` |

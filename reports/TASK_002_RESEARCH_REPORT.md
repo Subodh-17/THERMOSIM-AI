@@ -1,9 +1,9 @@
 # TASK 002 — Scientific Research & Mathematical Specification Report
 
-**Project:** THERMOSIM AI (WCE Hackathon 2027 — Problem Statement 3)  
+**Project:** THERMOSIM AI (project specification — the project specification)  
 **Workspace:** `<repo>/`  
 **Date:** 2026-12-14  
-**Authority:** [WCE_Hackathon_2027_PS3.pdf](../WCE_Hackathon_2027_PS3.pdf)  
+**Authority:** the project specification PDF  
 **Status:** Specification & Independent Reviews Complete (Stopped prior to environment setup, package installation, or code implementation)
 
 ---
@@ -67,7 +67,7 @@ Both independent review tracks completed cleanly in read-only mode without modif
    - Verified governing PDE, Fourier/Robin/Neumann signs, Copper/Steel numbers, and exact analytical forms for `Case-0`, `Case-1B`, `Case-2A`.
    - Caught **3 critical blockers**: (a) ~7.3% flux quadrature error (~4% $\varepsilon_E$) on step-Dirichlet $t^{-1/2}$ singularities; (b) **low-Biot Robin blind spot** on Copper ($\text{Bi}=0.0623$, ~0.4% budget effect) unable to detect broken Robin BCs under a $2\%$ $L_2$ gate; and (c) impossible `float32` Kelvin ULP parity (`3.05e-5 K` spacing at `400 K`) — plus the factor-of-2 2D Crank-Nicolson oscillation bound error, `Case-1C` early-time Gibbs decay, hybrid P/E-core efficiency distortion, and `VALIDATION_PLAN.md` vs `MATHEMATICAL_SPECIFICATION.md` $\varepsilon_E$ inconsistency.
 3. **Unified Rev 2 Remediation & Preserved Disagreements:**
-   - All Blockers and Major findings from both EGM and Claude Pro were resolved in **Rev 2** of the four validation specs, `VALIDATION_PLAN.md`, `PS3_REQUIREMENTS_TRACEABILITY.md`, `MATHEMATICAL_RISK_REGISTER.md` (`MR-13`–`MR-17`), and `DECISIONS.md` (`ADR-007`–`ADR-012`), while preserving the strategic disagreement between `egm-zoom-out` (minimal Python CLI + `matplotlib` critical path) and full-stack web UI in `PS3_REQUIREMENTS_TRACEABILITY.md` and `EGM_MATHEMATICAL_REVIEW.md`.
+   - All Blockers and Major findings from both EGM and Claude Pro were resolved in **Rev 2** of the four validation specs, `VALIDATION_PLAN.md`, `REQUIREMENTS_TRACEABILITY.md`, `MATHEMATICAL_RISK_REGISTER.md` (`MR-13`–`MR-17`), and `DECISIONS.md` (`ADR-007`–`ADR-012`), while preserving the strategic disagreement between `egm-zoom-out` (minimal Python CLI + `matplotlib` critical path) and full-stack web UI in `REQUIREMENTS_TRACEABILITY.md` and `EGM_MATHEMATICAL_REVIEW.md`.
 
 ---
 
@@ -75,7 +75,7 @@ Both independent review tracks completed cleanly in read-only mode without modif
 
 | Gate Criterion | Status | Evidence |
 |---|---|---|
-| 1. All mandatory PS3 requirements accounted for | **PASS** | [PS3_REQUIREMENTS_TRACEABILITY.md](../docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md) |
+| 1. All mandatory specification requirements accounted for | **PASS** | [REQUIREMENTS_TRACEABILITY.md](../docs/requirements/REQUIREMENTS_TRACEABILITY.md) |
 | 2. Mathematical formulations documented | **PASS** | [MATHEMATICAL_SPECIFICATION.md](../docs/validation/MATHEMATICAL_SPECIFICATION.md) |
 | 3. IC & BCs explicitly defined for first experiment | **PASS** | `Case-0`, `Case-1A` ($\text{Bi}=2.0$), `Case-1B`, `Case-1C` |
 | 4. Reference-solver strategy justified | **PASS** | [REFERENCE_SOLVER_SPECIFICATION.md](../docs/validation/REFERENCE_SOLVER_SPECIFICATION.md) |

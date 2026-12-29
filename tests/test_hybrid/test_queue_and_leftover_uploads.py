@@ -5,6 +5,7 @@ Every test runs on SQLite and, where one can be started, on a real PostgreSQL.
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Iterator
 
 import psycopg
@@ -196,10 +197,70 @@ def test_the_next_attempts_upload_is_never_taken_for_a_leftover(bed: Any) -> Non
     stale = repo.reap_expired()["leftover_objects"]
     assert stale == [(SID, KEYS[1])]
     repo.claim_next_job("w-2", lease_s=30.0)
+    repo.clear_leftover_object_key(*stale[0])
     repo.mark_uploading(simulation_id=SID, worker_id="w-2", attempt=2, object_key=KEYS[2], lease_s=30.0, reserved_bytes=700)
-    repo.clear_leftover_object_key(*stale[0])  # a slow clean-up pass finishes only now
+    repo.clear_leftover_object_key(*stale[0])  # a second, slower clean-up pass finishes only now
     assert _job(repo)["result_object_key"] == KEYS[2]
     assert repo.reap_expired()["leftover_objects"] == []
     done = repo.complete_job(simulation_id=SID, worker_id="w-2", attempt=2, object_key=KEYS[2], result_sha256="0" * 64, result_bytes=700, execution_time_s=1.0,
                              validation_status="pass", validation_label="x", scientifically_validated=False, metadata_json={}, snapshot_json={})
     assert done["status"] == "completed" and repo.reap_expired()["leftover_objects"] == []
+
+
+def _take_attempt_2(repo: Any) -> dict[str, Any]:
+    repo.reap_expired()
+    assert repo.claim_next_job("w-2", lease_s=30.0)["attempt"] == 2
+    return {"simulation_id": SID, "worker_id": "w-2", "attempt": 2, "object_key": KEYS[2], "lease_s": 30.0, "reserved_bytes": 700}
+
+
+def test_a_file_that_is_still_in_storage_is_never_replaced_in_the_row(bed: Any) -> None:
+    """Attempt 2 used to take the row while attempt 1's file could not be deleted: the file and its space were then unknown to everyone."""
+    repo, clock, reopen = bed
+    store = Store()
+    _enqueue(repo)
+    _lose_during_upload(repo, clock, store)
+    upload = _take_attempt_2(repo)
+    store.broken = {KEYS[1]}
+    for _ in range(3):
+        _reap_and_delete_leftovers(repo, store)
+        with pytest.raises(BackendError) as err:
+            repo.mark_uploading(**upload)
+        assert (err.value.status_code, err.value.code) == (503, "earlier_upload_not_removed")
+        assert _job(repo)["result_object_key"] == KEYS[1]
+        assert repo.get_storage_usage(owner_sub=OWNER)["reserved_bytes"] == 1000
+
+    repo = reopen()  # the API restarts; the row alone has to be enough
+    store.broken = set()
+    _reap_and_delete_leftovers(repo, store)
+    assert store.files == set() and repo.get_storage_usage(owner_sub=OWNER)["reserved_bytes"] == 0
+    assert repo.mark_uploading(**upload)["result_object_key"] == KEYS[2]
+    assert repo.get_storage_usage(owner_sub=OWNER)["reserved_bytes"] == 700
+
+
+def test_cleaning_up_twice_at_once_releases_the_space_once(bed: Any) -> None:
+    repo, clock, _ = bed
+    store = Store()
+    _enqueue(repo)
+    _lose_during_upload(repo, clock, store)
+    upload = _take_attempt_2(repo)
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(lambda _i: _reap_and_delete_leftovers(repo, store), range(8)))
+    assert store.files == set() and repo.get_storage_usage(owner_sub=OWNER)["reserved_bytes"] == 0
+    repo.mark_uploading(**upload)
+    store.files.add(KEYS[2])
+    _reap_and_delete_leftovers(repo, store)
+    repo.clear_leftover_object_key(SID, KEYS[1])  # one more late repeat
+    assert store.files == {KEYS[2]} and repo.get_storage_usage(owner_sub=OWNER)["reserved_bytes"] == 700
+
+
+def test_a_refused_larger_upload_keeps_counting_the_file_already_stored(bed: Any) -> None:
+    """A partial upload is in storage and the worker asks again with a size that does not fit."""
+    repo, _, _ = bed
+    _enqueue(repo)
+    repo.claim_next_job("w-1", lease_s=30.0)
+    ask = {"simulation_id": SID, "worker_id": "w-1", "attempt": 1, "object_key": KEYS[1], "max_storage_bytes": 2000, "max_user_storage_bytes": 2000}
+    repo.mark_uploading(**ask, reserved_bytes=1000)
+    with pytest.raises(BackendError) as err:
+        repo.mark_uploading(**ask, reserved_bytes=5000)
+    assert err.value.code == "storage_quota_exceeded"
+    assert repo.get_storage_usage(owner_sub=OWNER)["reserved_bytes"] == 1000 and _job(repo)["result_object_key"] == KEYS[1]

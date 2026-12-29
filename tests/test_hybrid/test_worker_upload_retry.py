@@ -208,3 +208,25 @@ def test_api_error_while_requesting_a_url_is_not_retried(storage) -> None:  # ty
     with pytest.raises(WorkerAPIError) as ei:
         _upload(client)
     assert ei.value.code == "lease_lost" and calls == [1]
+
+
+@pytest.mark.parametrize("refusals", [2, 3])
+def test_an_earlier_file_that_is_not_deleted_yet_is_waited_for(storage, refusals: int) -> None:  # type: ignore[no-untyped-def]
+    st, port = storage([(200, b"", 0.0)])
+    client, _issued = _client(port)
+    fresh, calls = client.request_upload_url, []
+
+    def _busy(*a: Any, **kw: Any) -> dict[str, Any]:
+        calls.append(1)
+        if len(calls) <= refusals:
+            raise WorkerAPIError(503, "earlier_upload_not_removed", "still there")
+        return fresh(*a, **kw)
+
+    client.request_upload_url = _busy  # type: ignore[method-assign]
+    if refusals < 3:
+        assert _upload(client) == 3 and len(st.stored) == 1
+    else:
+        with pytest.raises(WorkerAPIError) as ei:
+            _upload(client)
+        assert ei.value.code == "earlier_upload_not_removed" and not st.stored
+    assert len(calls) == 3

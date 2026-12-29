@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import time
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,8 @@ from tests.test_hybrid.hybrid_helpers import (
     sign_test_worker_headers,
 )
 from thermosim.backend.app import create_app
+from thermosim.backend.artifacts import build_attempt_object_key
+from thermosim.backend.core import BackendError
 from thermosim.backend.hybrid_repo import SQLiteHybridRepository
 from thermosim.physics import get_canonical_case
 from thermosim.reference import solve_reference
@@ -270,6 +273,38 @@ def test_a_run_cut_off_by_a_restart_is_finished_by_the_next_process(tmp_path: Pa
         done = _wait(tc, "cut-off", _auth(h, "v"))
         assert (done["status"], done["executed_on"]) == ("completed", "server")
     assert repo.get_job_for_owner("cut-off", "v")["attempt"] == 2
+
+
+@pytest.mark.parametrize("storage_up", [True, False])
+def test_a_restart_during_the_upload_leaves_no_file_behind(tmp_path: Path, storage_up: bool) -> None:
+    h = make_hybrid_harness(tmp_path, reaper_interval_s=0.5)
+    repo, store = h["repo"], h["art_store"]
+    _register_server(repo)
+    _enqueue(repo, "cut-off", "v")
+    repo.claim_next_job(SERVER)
+    first, second = (build_attempt_object_key("v", "cut-off", n) for n in (1, 2))
+    repo.mark_uploading(simulation_id="cut-off", worker_id=SERVER, attempt=1, object_key=first, reserved_bytes=10)
+    store.put_object(first, b"x", sha256_hex=hashlib.sha256(b"x").hexdigest())  # the process dies here
+    h["clock"].advance(31)
+    delete, tries = store.delete_object, []
+
+    def _delete(key: str) -> None:
+        tries.append(key)
+        # Down: refused on every try. Up: only the clean-up pass before the second attempt is refused.
+        if key == first and (not storage_up or len(tries) == 1):
+            raise BackendError(502, "artifact_store_unreachable", "down")
+        delete(key)
+
+    store.delete_object = _delete
+    with TestClient(h["app"]) as tc:
+        done = _wait(tc, "cut-off", _auth(h, "v"))
+    row = repo.get_job_for_owner("cut-off", "v")
+    if storage_up:
+        assert done["status"] == "completed" and row["result_object_key"] == second
+        assert not store._safe_path(first).exists()
+    else:
+        assert (done["status"], done["error"]["code"]) == ("failed", "earlier_upload_not_removed")
+        assert row["result_object_key"] == first and repo.get_storage_usage()["reserved_bytes"] == 10
 
 
 @pytest.fixture(params=["sqlite", "postgres"])

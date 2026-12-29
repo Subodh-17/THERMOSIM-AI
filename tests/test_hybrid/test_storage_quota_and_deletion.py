@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import threading
-from typing import Iterator
+from typing import Any, Iterator
 
 from fastapi.testclient import TestClient
 import httpx
@@ -14,7 +14,7 @@ import numpy as np
 import psycopg
 import pytest
 
-from thermosim.backend.app import create_app
+from thermosim.backend.app import _reap_and_delete_leftovers, create_app
 from thermosim.backend.artifacts import (
     LocalDirectoryArtifactStore,
     R2ArtifactStore,
@@ -562,40 +562,77 @@ def test_cors_preflight_allows_delete_only_for_trusted_origin(tmp_path: Path) ->
         h.close()
 
 
-def test_a_second_attempts_upload_and_the_owners_deletion_remove_the_lost_attempts_file(tmp_path: Path) -> None:
-    """The job row can name one file, so attempt 1's upload goes before attempt 2 takes its place, or at the latest with the run."""
+def _ask_url(h: _Harness, sid: str, attempt: int, sha: str, nbytes: int) -> Any:
+    return h.worker_post(f"/api/internal/workers/jobs/{sid}/upload-url", {"attempt": attempt, "result_bytes": nbytes, "result_sha256": sha})
+
+
+def _attempt_1_lost_after_its_upload(h: _Harness, sha: str, nbytes: int) -> tuple[str, str]:
+    sid = h.submit("user_1").json()["simulation_id"]
+    assert h.worker_post("/api/internal/workers/jobs/claim", {}).json()["job"]["attempt"] == 1
+    key = _ask_url(h, sid, 1, sha, nbytes).json()["object_key"]
+    h.store.write_direct(key, b"x")
+    h.clock.advance(60.0)
+    assert h.repo.reap_expired()["requeued"] == 1  # the clean-up itself has not run yet
+    assert h.worker_post("/api/internal/workers/jobs/claim", {}).json()["job"]["attempt"] == 2
+    return sid, key
+
+
+@pytest.mark.parametrize("fault", [BackendError(502, "artifact_store_unreachable", "down"), TimeoutError("storage timeout")])
+def test_the_next_attempt_uploads_only_once_the_lost_attempts_file_is_gone(tmp_path: Path, fault: Exception) -> None:
     _raw, sha, nbytes, _meta, _snap = _sample_npz()
     h = _Harness(tmp_path, max_storage_bytes=10 * nbytes)
     try:
-        for storage_down in (False, True):
-            sid = h.submit("user_1").json()["simulation_id"]
-            keys = []
-            for attempt in (1, 2):
-                assert h.worker_post("/api/internal/workers/jobs/claim", {}).json()["job"]["attempt"] == attempt
-                if storage_down and attempt == 2:
-                    delete, h.store.delete_object = h.store.delete_object, _refuse
-                up = h.worker_post(f"/api/internal/workers/jobs/{sid}/upload-url", {"attempt": attempt, "result_bytes": nbytes, "result_sha256": sha})
-                assert up.status_code == 200
-                keys.append(up.json()["object_key"])
-                h.store.write_direct(keys[-1], b"x")
-                if attempt == 1:
-                    h.clock.advance(60.0)
-                    assert h.repo.reap_expired()["requeued"] == 1  # the clean-up itself has not run yet
-            if storage_down:
-                h.store.delete_object = delete
-            assert _stored(h, keys) == ([True, True] if storage_down else [False, True])
-            row = h.repo.get_job_for_owner(sid, "user_1")
-            h.repo.complete_job(simulation_id=sid, worker_id=h.worker_id, attempt=2, object_key=keys[1], result_sha256=sha, result_bytes=nbytes, execution_time_s=1.0,
-                                validation_status="pass", validation_label="x", scientifically_validated=False, metadata_json={}, snapshot_json={})
-            assert row["result_object_key"] == keys[1]
-            h.app.state.hybrid_service.delete_simulation(sid, AuthenticatedUser(sub="user_1", role="runner"))
-            assert _stored(h, keys) == [False, False]
+        sid, first = _attempt_1_lost_after_its_upload(h, sha, nbytes)
+        delete = h.store.delete_object
+
+        def _refuse(_key: str) -> None:
+            raise fault
+
+        h.store.delete_object = _refuse
+        for _ in range(3):
+            refused = _ask_url(h, sid, 2, sha, nbytes)
+            assert (refused.status_code, refused.json()["error"]["code"]) == (503, "earlier_upload_not_removed")
+        # The worker gives up. Its report must not lose the file either: the row goes on naming it, and it still counts.
+        assert h.worker_post(f"/api/internal/workers/jobs/{sid}/fail", {"attempt": 2, "error_code": "x", "error_message": "x"}).status_code == 200
+        assert _stored(h, [first]) == [True]
+        assert h.repo.get_job_for_owner(sid, "user_1")["result_object_key"] == first
+        assert h.repo.get_storage_usage()["reserved_bytes"] == nbytes
+
+        h.store.delete_object = delete
+        _reap_and_delete_leftovers(h.repo, h.store)
+        assert _stored(h, [first]) == [False] and h.repo.get_storage_usage()["total_bytes"] == 0
     finally:
         h.close()
 
 
-def _refuse(_key: str) -> None:
-    raise BackendError(502, "artifact_store_unreachable", "down")
+def test_a_late_request_of_the_lost_attempt_does_not_delete_the_current_file(tmp_path: Path) -> None:
+    """The same workstation can take the run again, so its worker id alone does not tell the attempts apart."""
+    _raw, sha, nbytes, _meta, _snap = _sample_npz()
+    h = _Harness(tmp_path, max_storage_bytes=10 * nbytes)
+    try:
+        sid, first = _attempt_1_lost_after_its_upload(h, sha, nbytes)
+        second = _ask_url(h, sid, 2, sha, nbytes).json()["object_key"]
+        assert _stored(h, [first]) == [False]
+        h.store.write_direct(second, b"x")
+        assert _ask_url(h, sid, 1, sha, nbytes).json()["error"]["code"] == "lease_lost"
+        assert _stored(h, [second]) == [True]
+    finally:
+        h.close()
+
+
+def test_deleting_a_run_also_removes_an_upload_that_arrived_after_the_clean_up(tmp_path: Path) -> None:
+    _raw, sha, nbytes, _meta, _snap = _sample_npz()
+    h = _Harness(tmp_path, max_storage_bytes=10 * nbytes)
+    try:
+        sid, first = _attempt_1_lost_after_its_upload(h, sha, nbytes)
+        _reap_and_delete_leftovers(h.repo, h.store)
+        h.store.write_direct(first, b"x")  # it was under way when the lease ran out
+        h.worker_post(f"/api/internal/workers/jobs/{sid}/fail", {"attempt": 2, "error_code": "x", "error_message": "x"})
+        assert h.repo.get_job_for_owner(sid, "user_1")["result_object_key"] is None
+        h.app.state.hybrid_service.delete_simulation(sid, AuthenticatedUser(sub="user_1", role="runner"))
+        assert _stored(h, [first]) == [False]
+    finally:
+        h.close()
 
 
 def _stored(h: _Harness, keys: list[str]) -> list[bool]:

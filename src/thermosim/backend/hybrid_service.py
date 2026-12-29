@@ -660,13 +660,15 @@ class HybridSimulationService:
             )
         object_key = prep.get("object_key")
         artifact_deleted = False
-        if object_key:
+        attempts = int(prep["row"]["attempt"])
+        if attempts:
             # Execute external object deletion OUTSIDE the DB lock; if it fails, deletion_requested_at stays set
             # and storage quota keeps accounting for the artifact so retrying DELETE is completely safe.
+            # Every attempt, also when the row names no file: an upload that was under way when its lease ran out can
+            # still arrive after the clean-up, and this is the last moment its name is known.
             try:
-                for attempt in range(1, int(prep["row"]["attempt"])):  # normally gone already
+                for attempt in range(1, attempts + 1):
                     self.artifact_store.delete_object(build_attempt_object_key(user.sub, simulation_id, attempt))
-                self.artifact_store.delete_object(str(object_key))
             except BackendError as exc:
                 if exc.code == "artifact_store_auth_error":
                     # Bad or rotated storage credentials: retrying cannot help until an operator fixes them (IR-LOW-02).
@@ -687,7 +689,7 @@ class HybridSimulationService:
                     "Nothing else was changed; retry the deletion.",
                     details={"deletion_pending": True, "retry_safe": True, "cause": exc.code},
                 ) from None
-            artifact_deleted = True
+            artifact_deleted = bool(object_key)
         fin = self.repo.finalize_delete_job(simulation_id, user.sub, artifact_deleted=artifact_deleted)
         return SimulationDeleteResponse(
             simulation_id=simulation_id,
@@ -1134,6 +1136,25 @@ class HybridSimulationService:
         job = self.repo.claim_next_job(worker.worker_id, lease_s=self.settings.worker_lease_s)
         return WorkerClaimResponse(job=job)
 
+    def remove_earlier_upload(self, job_row: dict[str, Any], attempt: int) -> None:
+        """Delete a lost attempt's file before this attempt uploads: the job row can name one file only.
+
+        If storage refuses, the row keeps naming the old file, so mark_uploading rejects the upload and the reaper tries again.
+        """
+        simulation_id, earlier = str(job_row["simulation_id"]), job_row.get("result_object_key")
+        if (
+            not earlier
+            or int(job_row["attempt"]) != int(attempt)  # a late request of a lost attempt must not delete the current file
+            or earlier == build_attempt_object_key(str(job_row["owner_sub"]), simulation_id, attempt)
+        ):
+            return
+        try:
+            self.artifact_store.delete_object(str(earlier))
+        except Exception as exc:
+            log.warning("orphan_artifact_cleanup_failed object_key=%s err=%s", earlier, type(exc).__name__)
+            return
+        self.repo.clear_leftover_object_key(simulation_id, str(earlier))
+
     def worker_upload_url(
         self,
         worker: AuthenticatedWorker,
@@ -1144,13 +1165,7 @@ class HybridSimulationService:
         if job_row is None:
             raise BackendError(409, "lease_lost", "Worker does not hold active lease for simulation.")
         obj_key = build_attempt_object_key(str(job_row["owner_sub"]), simulation_id, payload.attempt)
-        earlier = job_row.get("result_object_key")
-        if earlier and earlier != obj_key:
-            # The row can name one file only: remove the lost attempt's upload before this one takes its place.
-            try:
-                self.artifact_store.delete_object(str(earlier))
-            except Exception:
-                log.warning("orphan_artifact_cleanup_failed object_key=%s", earlier)  # delete_simulation removes it later
+        self.remove_earlier_upload(job_row, payload.attempt)
         self.repo.mark_uploading(
             simulation_id=simulation_id,
             worker_id=worker.worker_id,

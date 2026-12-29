@@ -172,14 +172,14 @@ describe("App cold-start recovery UX", () => {
 
     render(<App />);
 
-    // Flush all 7 retry backoff delays (1.5+3+5+8+10+12+12 = 51.5s).
+    // Flush all 10 retry delays (74.5 s).
     for (let i = 0; i < 10; i++) {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(13_000);
       });
     }
 
-    expect(healthSpy).toHaveBeenCalledTimes(8);
+    expect(healthSpy).toHaveBeenCalledTimes(11);
     expect(screen.queryByTestId("backend-waking-banner")).not.toBeInTheDocument();
     expect(screen.getByTestId("backend-retry-button")).toBeInTheDocument();
     expect(screen.getByText("Backend Offline")).toBeInTheDocument();

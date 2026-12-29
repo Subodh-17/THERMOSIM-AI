@@ -612,8 +612,7 @@ export function SimulationWorkspace({
                 value="pinn_pretrained"
                 disabled={customMode || (caseDetail !== null && !caseDetail.checkpoint_available)}
               >
-                Pretrained neural network{" "}
-                {caseDetail?.model_type === "step_lifted" ? "(StepLiftedHeatPINN)" : "(HeatPINN)"}
+                Pretrained neural network
               </option>
               <option value="reference">Reference solver (analytical or Crank&ndash;Nicolson)</option>
               <option value="pinn_train">Train a new network (limited steps)</option>
@@ -902,7 +901,7 @@ export function SimulationWorkspace({
               2. Material, geometry and starting temperature
             </h2>
             {!customMode && (
-              <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+              <span className="ml-3 shrink-0 text-xs" style={{ color: "var(--text-muted)" }}>
                 Locked to preset
               </span>
             )}

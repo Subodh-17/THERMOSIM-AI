@@ -188,7 +188,7 @@ export function Navbar({
                   color: active ? "var(--text-primary)" : item.disabled ? "var(--text-muted)" : "var(--text-secondary)",
                 }}
               >
-                <Icon className="h-4 w-4 shrink-0" style={active ? { color: "var(--accent-fg)" } : undefined} aria-hidden="true" />
+                <Icon className="hidden h-4 w-4 shrink-0 sm:block" style={active ? { color: "var(--accent-fg)" } : undefined} aria-hidden="true" />
                 <span>{item.label}</span>
               </button>
             );

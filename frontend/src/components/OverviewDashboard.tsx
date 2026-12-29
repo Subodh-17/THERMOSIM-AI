@@ -323,7 +323,7 @@ export function OverviewDashboard({
                     className="mt-4 flex items-center justify-between gap-3 border-t pt-3"
                     style={{ borderColor: "var(--border-subtle)" }}
                   >
-                    <span className="mono-num min-w-0 text-xs" style={{ color: "var(--text-muted)" }}>
+                    <span className="mono-num min-w-0 text-xs text-balance" style={{ color: "var(--text-muted)" }}>
                       {c.supported_execution_modes.map(executionModeLabel).join(" · ")}
                     </span>
                     <button

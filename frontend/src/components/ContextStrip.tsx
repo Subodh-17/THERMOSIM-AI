@@ -3,7 +3,8 @@ import { executionModeLabel } from "../utils/formatting";
 import { badgeStyleForTone, overallTone } from "../utils/validationStyles";
 
 interface ContextStripProps {
-  selectedCaseId: string;
+  /** null on the sample page, which shows its own case. */
+  selectedCaseId: string | null;
   activeJob: SimulationStatusResponse | null;
   activeJobCaseId: string | null;
   activeJobMode: string | null;
@@ -74,12 +75,14 @@ export function ContextStrip({
       style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}
     >
       <div className="mx-auto flex max-w-[1480px] flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2 text-xs sm:px-6">
-        <span style={{ color: "var(--text-muted)" }}>
-          Selected case{" "}
-          <span className="font-semibold" style={{ color: "var(--text-primary)" }}>
-            {selectedCaseId || "—"}
+        {selectedCaseId !== null && (
+          <span style={{ color: "var(--text-muted)" }}>
+            Selected case{" "}
+            <span className="font-semibold" style={{ color: "var(--text-primary)" }}>
+              {selectedCaseId || "—"}
+            </span>
           </span>
-        </span>
+        )}
 
         {activeJob ? (
           <>

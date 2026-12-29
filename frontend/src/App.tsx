@@ -1128,7 +1128,7 @@ export default function App() {
         onSignOut={() => void handleSignOut()}
       />
       <ContextStrip
-        selectedCaseId={selectedCaseId}
+        selectedCaseId={activeTab === "sample" ? null : selectedCaseId}
         activeJob={activeJob}
         activeJobCaseId={activeRun?.case_id ?? null}
         activeJobMode={activeRun?.execution_mode ?? null}

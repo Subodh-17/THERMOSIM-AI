@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { apiClient } from "../api/client";
@@ -76,6 +76,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  window.sessionStorage.clear();
 });
 
 describe("App 30 s worker-health refresh", () => {
@@ -121,6 +122,30 @@ describe("App 30 s worker-health refresh", () => {
     const id = setIntervalSpy.mock.results[setIntervalSpy.mock.calls.findIndex((c) => c[1] === IDLE_MS)].value;
     unmount();
     expect(clearIntervalSpy).toHaveBeenCalledWith(id);
+  });
+
+  it("keeps the GPU option selectable while the GPU is offline, and updates it when the GPU connects", async () => {
+    const setIntervalSpy = vi.spyOn(window, "setInterval");
+    const gpu = (on: boolean) => ({ ...systemInfo("hybrid_api"), cuda_available: on });
+    const infoSpy = vi.spyOn(apiClient, "getSystemInfo").mockResolvedValueOnce(gpu(false)).mockResolvedValue(gpu(true));
+    vi.spyOn(apiClient, "getHealth")
+      .mockResolvedValueOnce({ ...hybrid("offline"), worker_cuda_available: false })
+      .mockResolvedValue({ ...hybrid("online"), worker_cuda_available: true });
+    vi.spyOn(apiClient, "getCaseDetail").mockRejectedValue(new Error("not needed here"));
+    render(<App />);
+    await waitFor(() => expect(idleRefreshCallbacks(setIntervalSpy)).toHaveLength(1));
+    fireEvent.click(screen.getAllByRole("button", { name: /^Simulation/ })[0]);
+
+    const offline = await screen.findByRole("option", { name: "CUDA GPU (offline)" });
+    expect(offline).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Run simulation/ })).toBeDisabled();
+
+    const tick = idleRefreshCallbacks(setIntervalSpy)[0][0] as () => void;
+    await act(async () => tick());
+    expect(await screen.findByRole("option", { name: "CUDA GPU" })).toBeEnabled();
+    expect(screen.getByRole("option", { name: "Auto (CUDA)" })).toBeInTheDocument();
+    await act(async () => tick());
+    expect(infoSpy).toHaveBeenCalledTimes(2); // page load and the change, not every health answer
   });
 
   it("IR-LOW-05: shows the status as unknown after 3 unanswered checks in a row, and recovers", async () => {

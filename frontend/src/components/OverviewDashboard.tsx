@@ -693,7 +693,7 @@ export function OverviewDashboard({
                 ? systemInfo.cuda_available
                   ? systemInfo.cuda_device_name ?? "CUDA GPU Ready"
                   : systemInfo.deployment_mode === "hybrid_api"
-                    ? "CPU Ref Only (No GPU)"
+                    ? "CUDA GPU (offline)"
                     : `${systemInfo.cpu_physical_cores}C CPU Mode`
                 : health
                   ? "Detecting..."

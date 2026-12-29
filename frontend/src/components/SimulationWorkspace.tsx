@@ -302,6 +302,10 @@ export function SimulationWorkspace({
     activeJob && (activeJob.status === "queued" || activeJob.status === "running") && !isStatusUnavailable,
   );
 
+  // On the live site the GPU is the owner's computer, which may connect later: its option stays selectable and Run explains why it waits.
+  const noGpu = Boolean(systemInfo && !systemInfo.cuda_available && systemInfo.deployment_mode !== "hybrid_api");
+  const hybridGpuOffline = systemInfo?.deployment_mode === "hybrid_api" && !systemInfo.cuda_available;
+
   const errorBoxId = "workspace-validation-errors";
   const nxInvalid = validationErrors.some((msg) => msg.startsWith("nx "));
   const nyInvalid = validationErrors.some((msg) => msg.startsWith("ny "));
@@ -632,10 +636,10 @@ export function SimulationWorkspace({
                 className="mt-1 w-full max-w-full min-w-0 rounded border px-2.5 py-1.5 text-sm"
                 style={inputStyle}
               >
-                <option value="auto">Auto ({systemInfo?.cuda_available ? "CUDA" : "CPU"})</option>
+                <option value="auto">Auto ({systemInfo?.cuda_available ? "CUDA" : hybridGpuOffline ? "GPU, offline" : "CPU"})</option>
                 <option value="cpu">CPU{executionMode === "reference" ? " (Reference Solvers)" : ""}</option>
-                <option value="cuda" disabled={Boolean(systemInfo && !systemInfo.cuda_available)}>
-                  CUDA GPU
+                <option value="cuda" disabled={noGpu}>
+                  CUDA GPU{hybridGpuOffline ? " (offline)" : ""}
                 </option>
               </select>
             </div>
@@ -655,8 +659,8 @@ export function SimulationWorkspace({
                 <option value="auto">Engine Native (Exact Dtype)</option>
                 <option value="seq_cpu">Sequential CPU (seq_cpu)</option>
                 <option value="thread_cpu">Multi-Threaded CPU (thread_cpu)</option>
-                <option value="cuda_gpu" disabled={Boolean(systemInfo && !systemInfo.cuda_available)}>
-                  CUDA Batch GPU (cuda_gpu)
+                <option value="cuda_gpu" disabled={noGpu}>
+                  CUDA Batch GPU (cuda_gpu){hybridGpuOffline ? " (offline)" : ""}
                 </option>
               </select>
             </div>

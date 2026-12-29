@@ -267,7 +267,7 @@ class MPPredictionPool:
         try:
             # Warm every worker so startup_elapsed_s captures full Windows spawn + weight load cost
             self._pool.map(_mp_worker_run, [(0, 0)] * self.num_workers)
-        except Exception:
+        except BaseException:
             self.terminate()
             raise
         self.startup_elapsed_s = time.perf_counter() - t0

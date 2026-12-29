@@ -137,7 +137,7 @@ describe("the server's own reference solver", () => {
     const runBtn = screen.getByRole("button", { name: "Run Simulation" });
     expect(runBtn).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Use the reference solver" }));
-    expect(runBtn).toBeEnabled();
+    await waitFor(() => expect(runBtn).toBeEnabled()); // the case details may still be loading
     fireEvent.click(runBtn);
     await waitFor(() => expect(run).toHaveBeenCalledWith(expect.objectContaining({ execution_mode: "reference" })));
   });

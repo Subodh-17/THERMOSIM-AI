@@ -3,7 +3,7 @@
 **Date:** 2026-12-16  
 **Branch / Baseline:** `master` (based on Package 5 commit `3483dd8ba003bfc530068a88ad0a52f227043a6a`)  
 **Scope Closed:** Medium gap **G-17** (Large JSON Result Transport optimization for 2D fields & comparison payloads)  
-**Protected Boundaries:** Zero edits to `src/thermosim/{physics,pinn,reference,parallel}/`, `experiments/`, or `WCE_Hackathon_2027_PS3.pdf`.
+**Protected Boundaries:** Zero edits to `src/thermosim/{physics,pinn,reference,parallel}/`, `experiments/`, or the project specification PDF.
 
 ---
 

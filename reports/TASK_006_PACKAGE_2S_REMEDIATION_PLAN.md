@@ -7,7 +7,7 @@
 - [`reports/TASK_006_PACKAGE_2R_FRESH_INDEPENDENT_REVIEW.md`](TASK_006_PACKAGE_2R_FRESH_INDEPENDENT_REVIEW.md)
 - [`reports/TASK_006_PACKAGE_2R_INDEPENDENT_EVIDENCE.md`](TASK_006_PACKAGE_2R_INDEPENDENT_EVIDENCE.md)
 
-**Scope Constraint:** Backend (`src/thermosim/backend/{core,schemas,services,validation}.py`), Frontend (`frontend/src/{App.tsx,api/client.ts,types/api.ts,components/{OverviewDashboard,VisualisationSuite}.tsx}`), tests (`tests/`), and reports (`PROGRESS.md`, `reports/`). Zero modifications to `src/thermosim/{physics,pinn,reference,parallel}`, `experiments/`, or `WCE_Hackathon_2027_PS3.pdf`.
+**Scope Constraint:** Backend (`src/thermosim/backend/{core,schemas,services,validation}.py`), Frontend (`frontend/src/{App.tsx,api/client.ts,types/api.ts,components/{OverviewDashboard,VisualisationSuite}.tsx}`), tests (`tests/`), and reports (`PROGRESS.md`, `reports/`). Zero modifications to `src/thermosim/{physics,pinn,reference,parallel}`, `experiments/`, or the project specification PDF.
 
 ---
 

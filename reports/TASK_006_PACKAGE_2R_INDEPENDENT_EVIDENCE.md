@@ -17,7 +17,7 @@
 |---|---|---|
 | HEAD | `git rev-parse HEAD` | `17f40a498bea2a4e776cf219288caa1631394e9d` |
 | Protected science code unchanged | `git diff --stat 17f40a4 -- src/thermosim/{physics,pinn,reference,parallel} experiments` and `git status --porcelain` on the same paths | empty / empty |
-| PDF SHA-256 | `sha256sum WCE_Hackathon_2027_PS3.pdf` | `7011a8e7fc28b11e97426488b4785c0573d0dce86ccd58a3bd3d43033b7a35cf` (unchanged) |
+| PDF SHA-256 | `sha256sum the project specification PDF | `7011a8e7fc28b11e97426488b4785c0573d0dce86ccd58a3bd3d43033b7a35cf` (unchanged) |
 | Git state | `git stash list`, branch | no stashes; `master`; no commits made |
 | Six canonical cases (catalogue, real outputs, read-only) | `TestClient` `GET /api/simulations/cases[/{id}]` | see the table below |
 

@@ -33,4 +33,4 @@
   `.venv\Scripts\python.exe -m pytest -v --durations=15` -> **`216 passed in 1311.29s (0:21:51)`** (`0` failed, `0` skipped, exit code `0`).
 - **Frontend Status:** No `frontend/` files modified since verified Package 7 build (`tsc --noEmit` 0 errors, `7/33` Vitest passed, `vite build` clean `96.74 kB` gzip entry).
 - **Independent Review Note:** An invoked `self` subagent (`bf5393e1-cbf2-403e-a490-939e4b4f88c5`) failed to start due to upstream API quota exhaustion (`RESOURCE_EXHAUSTED 429`). Every production diff hunk against `635c98e` was manually line-audited (`api.py`, `services.py`, `pinn/__init__.py`, `pinn/evaluate.py`, `reference/__init__.py`, `reference/analytical.py`) alongside the full `216`-test pass.
-- **Protected Checksum & Clean Workspace:** `WCE_Hackathon_2027_PS3.pdf` SHA-256 unchanged (`7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`), `experiments/` & canonical checkpoints untouched, `runs/` absent.
+- **Protected Checksum & Clean Workspace:** the project specification PDF SHA-256 unchanged (`7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`), `experiments/` & canonical checkpoints untouched, `runs/` absent.

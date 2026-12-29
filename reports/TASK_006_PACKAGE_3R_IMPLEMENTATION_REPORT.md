@@ -43,4 +43,4 @@
 
 ## 2. Diff Summary (`git diff --stat -- src frontend tests README.md`)
 
-`16 files changed, 1418 insertions(+), 252 deletions(-)` across `src/thermosim/backend/`, `frontend/src/`, `tests/`, and `README.md` (zero edits under `src/thermosim/{physics,pinn,reference,parallel}`, `experiments/`, `docs/`, or `WCE_Hackathon_2027_PS3.pdf`).
+`16 files changed, 1418 insertions(+), 252 deletions(-)` across `src/thermosim/backend/`, `frontend/src/`, `tests/`, and `README.md` (zero edits under `src/thermosim/{physics,pinn,reference,parallel}`, `experiments/`, `docs/`, or the project specification PDF).

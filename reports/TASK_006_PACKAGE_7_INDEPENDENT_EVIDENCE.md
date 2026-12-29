@@ -21,7 +21,7 @@
   - `npm --prefix frontend test`: `7 passed (7)` files / `33 passed (33)` tests
   - `npm --prefix frontend run build`: `dist/assets/index-CZSyYc8N.js = 331.97 kB │ gzip: 96.74 kB` (`39.55s`)
 - **Integrity Checks:**
-  - `WCE_Hackathon_2027_PS3.pdf` SHA-256: `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`
+  - the project specification PDF SHA-256: `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`
   - `torch`: `2.14.0+cu130` (`CUDA: True`, `NVIDIA GeForce RTX 5070 Laptop GPU`)
   - `git diff --name-only -- src/thermosim/physics src/thermosim/pinn src/thermosim/reference src/thermosim/parallel experiments`: empty (`0` changes)
   - `runs/` exists: `False`; leaked servers: `0`

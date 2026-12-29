@@ -11,7 +11,7 @@
 - [x] **Auth (Local Browser + Live JWKS):** GitHub OAuth enabled, `ES256` JWKS live (`kid: 2d97d27a-a1ad-4270-8f17-281bfb9d1b0b`), `HS256`/forged/missing rejected `401`, **local browser GitHub login succeeded** (`?code=` scrubbed, `GET /api/simulations` → `200 []`).
 - [x] **Phase G Storage Quota & Deletion (Local):** `850 MiB` DB-backed soft cap (`507 storage_quota_exceeded`), S3 `413`/`507` mapping, owner-scoped `DELETE /api/simulations/{id}`, migration `003_storage_quota_and_deletion.sql` verified on disposable local PG 18.6 (`7/7` quota tests + `5/5` PG live tests).
 - [x] **Frontend Test Isolation (Local):** `vitest.config.ts` (`envDir: "./src/__tests__"`) + `tests/_e2e_support.py` (`build_frontend_isolated()`), `frontend/.env.local` untouched.
-- [x] **Docker & Full Regressions:** `thermosim-cloud-api:phase-g` (`UID=10001`, torch-free, `PT_FILES=0`, fail-closed), `286/286` Python pytest (incl. all 8 Playwright E2E), `72/72` Vitest, `tsc --noEmit`, Vite prod build, CSP SHA-256 match, all 5 checkpoint SHA-256 + `WCE_Hackathon_2027_PS3.pdf` match.
+- [x] **Docker & Full Regressions:** `thermosim-cloud-api:phase-g` (`UID=10001`, torch-free, `PT_FILES=0`, fail-closed), `286/286` Python pytest (incl. all 8 Playwright E2E), `72/72` Vitest, `tsc --noEmit`, Vite prod build, CSP SHA-256 match, all 5 checkpoint SHA-256 + the project specification PDF match.
 
 - [x] **Phase H3 Config Fixes & Clean Build Audit:** `infra/render.yaml` (`THERMOSIM_R2_REGION=ap-south-1`, `THERMOSIM_MAX_STORAGE_BYTES=891289600`), `.github/workflows/ci.yml`, `infra/DEPLOYMENT_AND_ROLLBACK_RUNBOOK.md`, `22/22` CI torch-free cloud API suite, `npm audit --omit=dev` (`0` vulnerabilities), clean Vercel-equivalent build (`CLEAN_PROD_BUILD_HITS=[]`, CSP SHA-256 match).
 

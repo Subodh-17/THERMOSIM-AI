@@ -2,7 +2,7 @@
 
 **Status:** Phase 2 Specification (Remediated after EGM Goldfish & Claude Pro Audits; Pending Final Owner Approval)  
 **Authority:** original requirements document (kept locally, not distributed) (Sections 3.1, 3.3, 3.4, 3.5)  
-**Traceability & Risks:** [PS3_REQUIREMENTS_TRACEABILITY.md](../requirements/PS3_REQUIREMENTS_TRACEABILITY.md), [MATHEMATICAL_RISK_REGISTER.md](../../research/MATHEMATICAL_RISK_REGISTER.md)
+**Traceability & Risks:** [REQUIREMENTS_TRACEABILITY.md](../requirements/REQUIREMENTS_TRACEABILITY.md), [MATHEMATICAL_RISK_REGISTER.md](../../research/MATHEMATICAL_RISK_REGISTER.md)
 
 **Epistemic Labels:** **[Verified Fact]** | **[Research Finding]** | **[Engineering Proposal]** | **[Unresolved Decision]**
 

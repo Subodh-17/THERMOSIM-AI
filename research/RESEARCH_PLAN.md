@@ -1,14 +1,14 @@
 # Research & Mathematical Investigation Plan — THERMOSIM AI
 
 **Status:** Phase 1 Investigation Plan (Pre-Implementation)  
-**Source of Truth:** `WCE_Hackathon_2027_PS3.pdf`  
+**Source of Truth:** the project specification PDF  
 **Rule of Grounding:** Organizer requirements are strictly separated from proposed engineering decisions. Only references explicitly provided in PDF Section 3.6 are cited below.
 
 ---
 
 ## 1. Grounded References (from PDF Section 3.6)
 
-The following five resources are explicitly provided by the hackathon organizers and will be reviewed directly in the next milestone:
+The following five resources are explicitly provided with the specification and will be reviewed directly in the next milestone:
 
 1. **ASME Research Paper:** *Physics-Informed Neural Networks for Heat Transfer*, Journal of Heat Transfer, Vol. 143(6), `060801` — `https://asmedigitalcollection.asme.org/heattransfer/article/143/6/060801/1104439/Physics-Informed-Neural-Networks-for-Heat-Transfer`
 2. **DeepXDE Heat Equation Example:** `https://deepxde.readthedocs.io/en/stable/demos/pinn_forward/heat.html`

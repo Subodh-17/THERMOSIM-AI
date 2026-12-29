@@ -3,8 +3,8 @@
 **Review Date:** 2026-12-14  
 **Protocol:** EGM Goldfish Fresh-Context Review (4 independent read-only subagents invoked with zero prior conversation history)  
 **Documents Audited:**
-- [WCE_Hackathon_2027_PS3.pdf](../WCE_Hackathon_2027_PS3.pdf)
-- [PS3_REQUIREMENTS_TRACEABILITY.md](../docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md)
+- the project specification PDF
+- [REQUIREMENTS_TRACEABILITY.md](../docs/requirements/REQUIREMENTS_TRACEABILITY.md)
 - [REFERENCES_REVIEW.md](../research/REFERENCES_REVIEW.md)
 - [MATHEMATICAL_SPECIFICATION.md](../docs/validation/MATHEMATICAL_SPECIFICATION.md)
 - [REFERENCE_SOLVER_SPECIFICATION.md](../docs/validation/REFERENCE_SOLVER_SPECIFICATION.md)
@@ -43,7 +43,7 @@ All four Goldfish reviewers flagged **critical scope, mathematical precision, an
 
 In accordance with Task 002 governance (*"Preserve reviewer findings and disagreements"*), key disagreements between reviewers are preserved verbatim here:
 
-1. **Web Application Classification (`egm-zoom-out` vs `PS3_REQUIREMENTS_TRACEABILITY.md` `REQ-3.2-01`):**
+1. **Web Application Classification (`egm-zoom-out` vs `REQUIREMENTS_TRACEABILITY.md` `REQ-3.2-01`):**
    - `egm-zoom-out` argued that elevating FastAPI + React/TS/Vite + Plotly + Playwright to **Mandatory** in `REQ-3.2-01` conflates PDF Section 3.4's **GOOD-TO-HAVE** (`PINN-based application`) with **MUST-HAVE**, recommending Python CLI + `matplotlib` first and deferring web UI (or using single-stack Python UI) until after MUST-HAVE PINN & parallel benchmarks pass.
    - *Counter-perspective:* PDF Section 3.2 (*Problem Focus*) states *"Build a PINN-based software application that uses heat-transfer physics... and visualises the predicted heat propagation"*, which motivated keeping an application layer in scope—**however**, `egm-zoom-out` is right that React/TS/FastAPI/Playwright need not block Phase 3–4 core PINN + parallel benchmark validation.
 2. **Custom 2D Reference Solver & Speculative PINN Variants (`egm-zoom-out` vs `egm-implementation-readiness` & `egm-design`):**

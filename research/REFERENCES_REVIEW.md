@@ -1,6 +1,6 @@
 # Organizer References Review — THERMOSIM AI
 
-**Authority:** `WCE_Hackathon_2027_PS3.pdf`, Section 3.6 (*References & Resources*)  
+**Authority:** the project specification PDF, Section 3.6 (*References & Resources*)  
 **Verification Date:** 2026-12-14  
 **Policy:** Every entry below distinguishes directly verified facts (HTTP checks, source code/page reads, search indexing) from limitations and engineering relevance. No citations or claims are invented.
 

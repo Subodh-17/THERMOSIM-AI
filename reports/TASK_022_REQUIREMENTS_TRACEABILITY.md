@@ -1,13 +1,13 @@
-# TASK 022 — PS3 Requirements Traceability Re-Audit
+# TASK 022 — specification Requirements Traceability Re-Audit
 
-**Source Specification:** [`WCE_Hackathon_2027_PS3.pdf`](file:///f:/wce%202027%20thermosim%20AI/WCE_Hackathon_2027_PS3.pdf) (2 pages; verbatim extraction)  
+**Source Specification:** the project specification PDF (2 pages; verbatim extraction)  
 **SHA-256 Integrity Check:** `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF` (**unchanged byte-for-byte**)
 
 ---
 
 ## 1. Summary Compliance Ledger
 
-| PS3 Section | Category | Total Items | PASS | FAIL / Gap | Notes |
+| specification Section | Category | Total Items | PASS | FAIL / Gap | Notes |
 | :--- | :--- | :---: | :---: | :---: | :--- |
 | §§3.1–3.2 | Problem Statement & Project Focus | 2 | 2 | 0 | End-to-end 1D/2D transient heat conduction PINN + visual app |
 | §3.3 | MUST-HAVE Features | 6 | 6 | 0 | PINNs, heat conduction PDE, material/BCs, energy check, prediction, parallel compute |
@@ -40,8 +40,8 @@
 
 ## 3. §3.4 Outcomes, §3.5 Metadata & §3.6 References
 
-- **§3.4 MUST-HAVE (`4/4 PASS`):** Temperature prediction, heat propagation visualisation, parallel training (`train_seq_cpu`, `train_ddp_cpu`, `train_cuda_gpu`), and reproducible multi-backend benchmarks (see [`TASK_022_PARALLEL_COMPUTING_REPORT.md`](file:///f:/wce%202027%20thermosim%20AI/reports/TASK_022_PARALLEL_COMPUTING_REPORT.md)).
+- **§3.4 MUST-HAVE (`4/4 PASS`):** Temperature prediction, heat propagation visualisation, parallel training (`train_seq_cpu`, `train_ddp_cpu`, `train_cuda_gpu`), and reproducible multi-backend benchmarks (see [`TASK_022_PARALLEL_COMPUTING_REPORT.md`](../reports/TASK_022_PARALLEL_COMPUTING_REPORT.md)).
 - **§3.4 GOOD-TO-HAVE (`5/5 PASS`):** Web PINN app, interactive workspace, time animation, PINN-vs-Reference comparisons, custom material/BC configurations.
 - **§3.5 Dataset Guidance (`PASS`):** Uses no external datasets (explicitly evaluated and excluded PDEBench because its reaction-diffusion sample targets FitzHugh–Nagumo, not transient heat conduction). All 8 §3.5 metadata fields (`governing_equation`, material properties `k`, `ρ`, `c_p`, `α`, geometry, boundary conditions, initial condition range, grid resolution, time horizon/units, and validation status) are preserved in `case_manifest()` and UI `Physical Configuration & Dataset Metadata`.
-- **§3.6 References (`PASS`):** All 5 cited references reviewed in [`research/REFERENCES_REVIEW.md`](file:///f:/wce%202027%20thermosim%20AI/research/REFERENCES_REVIEW.md) (noting ASME access `403` limitation honestly).
+- **§3.6 References (`PASS`):** All 5 cited references reviewed in [`research/REFERENCES_REVIEW.md`](../research/REFERENCES_REVIEW.md) (noting ASME access `403` limitation honestly).
 - **Cloud Hosting Status:** Built as a self-contained local full-stack deployment (`FastAPI` + production `Vite` bundle); no public cloud deployment was fabricated or claimed.

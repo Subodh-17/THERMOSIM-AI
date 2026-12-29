@@ -9,7 +9,7 @@
 
 | Check | Value / Result |
 | :--- | :--- |
-| **Repository Root** | `F:/wce 2027 thermosim AI` |
+| **Repository Root** | `<repo>` |
 | **Branch** | `master` |
 | **Approved Commit (`HEAD`)** | `96f4572e1ced3485b1958c9bb5d677e794b7bb75` |
 | **Expected Parent (`HEAD^`)** | `1b83dfd044ec92f062beec9eddc2d8a02802132a` *(exact match)* |

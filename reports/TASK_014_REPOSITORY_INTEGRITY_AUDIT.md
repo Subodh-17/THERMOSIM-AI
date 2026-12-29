@@ -28,7 +28,7 @@ e4e94ed TASK 013 Packages A & B: fix empty scientific energy chart (F-UI-01) and
 f57faf2 docs: record TASK 011 audit, gates, independent review and PPT handoff verification
 38f3345 feat(frontend): restore plot units and apply design system v2 with session context strip
 2f3159a fix(backend): release store lock on failed startup and unlink evicted results after commit
-b069457 docs: close final PS3 acceptance audit
+b069457 docs: close final specification acceptance audit
 ```
 
 ---

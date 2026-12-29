@@ -96,7 +96,7 @@ All checks below were executed directly on `master @ f57faf2` without modifying 
 #### `[A-M-MOD]` Medium (Architecture Maintainability) — `services.py` God Module (`2,827` Lines)
 - **Location:** `src/thermosim/backend/services.py` (`2,827` lines; `SimulationManager` span `L254-2827`).
 - **Evidence:** Symbol scan shows `SimulationManager` alone mixes problem resolution, IC/BC parsing, PyTorch inference/training lifecycle, energy audit orchestration, SQLite+in-memory dual-write transitions, pagination/history mapping, snapshot loading, result downsampling/binary encoding, and reference comparison monotonic write-back in one class.
-- **Impact:** High cognitive load and elevated regression risk on changes (compare `P3-L-2` and `B-MEM-01` coupling). Not an immediate functional blocker, so refactoring should wait for a post-hackathon cleanup milestone with full regression gates.
+- **Impact:** High cognitive load and elevated regression risk on changes (compare `P3-L-2` and `B-MEM-01` coupling). Not an immediate functional blocker, so refactoring should wait for a post-project cleanup milestone with full regression gates.
 - **Recommended Fix:** Split cleanly into cohesive collaborators: `JobExecutor`, `ProblemResolver`, `ResultsPresenter`, and `ReferenceComparator`, retaining `SimulationManager` as a thin facade.
 
 ---
@@ -125,7 +125,7 @@ All checks below were executed directly on `master @ f57faf2` without modifying 
 4. **`R-12` / `L-1` (`core.py:647-656` / `services.py:396-430`):** Shutdown bounds lifespan wait to `shutdown_grace_s=10.0s`, but a thread stuck in native C/CUDA code keeps Python process exit blocked until hard kill (requires process isolation to fix cleanly).
 5. **`D-10` (`api.py:64`):** No `Idempotency-Key` support on `POST /api/simulations/run` (bounded by `max_queued_jobs=16`).
 6. **`G-23` / `L-1` (Scientific Provenance):** Legacy `Case-0`, `Case-1B`, `Case-2A` manifests predate `init_weights_sha256`; `metrics.json` lacks independent SHA sealing.
-7. **`PS3-3.3-GH-01` (Organizer Good-to-Have):** Domain-decomposition Distributed PINN (XPINN/cPINN) is unimplemented per ADR-007 (project uses data-parallel DDP; honestly disclosed).
+7. **`SPEC-3.3-GH-01` (Good-to-Have):** Domain-decomposition Distributed PINN (XPINN/cPINN) is unimplemented per ADR-007 (project uses data-parallel DDP; honestly disclosed).
 
 ---
 
@@ -165,11 +165,11 @@ All checks below were executed directly on `master @ f57faf2` without modifying 
   - Governing non-dimensional PDE residual ($\theta_t - \text{Fo}_{\max}\nabla^2\theta - \tilde{q}'''$), composite Simpson First-Law energy balance, and `enable_tf32=False` (`allow_tf32=False` verified in `reverify.py`) hold strictly.
   - Fresh execution of `reverify.py` on `f57faf2` re-confirmed all 5 checkpoints match SHA-256 and pass every threshold (`Case-0` `0.0468%`, `Case-1A` `0.1998%`, `Case-1B` `0.0294%`, `Case-2A` `0.0852%`, `Case-2B` `0.3052%`; `heldout_pde <= 2.29e-4`; gated `ε_E <= 0.419%`).
   - `Case-1C` (`make_case_1c`, `L = 0.5m` Copper rod, `T_L=400 K, T_R=300 K, T_0=300 K`) is strictly `Reference Only` without a PINN checkpoint; `Case-2B` discloses its `t -> 0` post-step window (`t >= 20s` gated `0.419%` vs full-interval `44.82%` near `ΔU -> 0` per ADR-020).
-  - Provenance separation in `deliverables/THERMOSIM_AI_PPT_PREPARATION_KIT/RESULTS_AND_BENCHMARKS.md` accurately splits fresh `2026-12-16` checks (`api_latency_and_payload_probe`: `0.822s` CPU / `0.487s` CUDA on Case-2A; `-77.8%` binary payload) from historical `2026-12-15` (`a181693`) multi-round parallel scaling (`84.06x` prediction / `19.61x` training) and explicitly refuses to misrepresent DDP as domain decomposition (`PS3-3.3-GH-01`).
+  - Provenance separation in `deliverables/THERMOSIM_AI_PPT_PREPARATION_KIT/RESULTS_AND_BENCHMARKS.md` accurately splits fresh `2026-12-16` checks (`api_latency_and_payload_probe`: `0.822s` CPU / `0.487s` CUDA on Case-2A; `-77.8%` binary payload) from historical `2026-12-15` (`a181693`) multi-round parallel scaling (`84.06x` prediction / `19.61x` training) and explicitly refuses to misrepresent DDP as domain decomposition (`SPEC-3.3-GH-01`).
 - **Caveats:** One UI display bug (`[F-UI-01]`) renders an empty Flux RMSE plot on `Case-0`/`Case-2A` scientific charts tab; legacy manifests (`Case-0`, `1B`, `2A`) still omit `init_weights_sha256` (`G-23/L-1`).
 
 ### Review 6 — Production Readiness
-- **Verdict:** **Ready for Local Workstation Demo / Hackathon Judging; Blocked for Unattended or Shared Network Production.**
+- **Verdict:** **Ready for Local Workstation Demo / Project Review; Blocked for Unattended or Shared Network Production.**
 - **Verified Positives:** `npm audit` = `0 vulnerabilities`; `pip check` = clean; loopback binding enforced by `validate_bind_host` unless `THERMOSIM_ALLOW_REMOTE=1`; structured JSON error envelopes leak zero Python stack traces (`details=type(exc).__name__` on HTTP `500`); key=value lifecycle logging active.
 - **Verified Gaps:** No authentication/RBAC, no TLS termination, `allow_headers=["*"]`, no `/metrics` or OpenTelemetry, no automated `index.db` + `results/` backup/restore verification, no Dockerfile or CI/CD pipeline, `.venv` uses `--system-site-packages` (`355` packages visible, offline without `pip-audit`), single-process Uvicorn only (ADR-026), and no clean-machine installation proof beyond `uv pip install --dry-run`.
 

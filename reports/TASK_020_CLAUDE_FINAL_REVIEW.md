@@ -3,7 +3,7 @@
 **Reviewer:** a fresh-context Claude subagent (Opus) **launched by the implementing Claude Code session**.
 This is **not** an external Claude Code Pro review. I did not write any of the code under review.
 
-- Date: 2026-12-17. Repository `F:\wce 2027 thermosim AI`, branch `master`, HEAD `62cead9`.
+- Date: 2026-12-17. Repository `<repo>`, branch `master`, HEAD `62cead9`.
 - Working tree at review time: `reports/task020_evidence/release/verify_release_zip.py` modified (not committed);
   `reports/TASK_020_GITHUB_REPOSITORY_AUDIT.md` untracked.
 - Release ZIP reviewed: `deliverables/THERMOSIM_AI_FINAL_RELEASE.zip` (48,725,860 bytes, sha256 `325009cc…af99`, manifest commit `62cead9`).
@@ -68,7 +68,7 @@ Clarity issues (none change a number):
   first 30 s step, because points are joined by lines (R2-06).
 - "Pointwise Absolute Error" axis runs from −1 to +1 when the error is zero; an absolute error cannot be negative (R2-05).
 - Case-2A comparison shows energy imbalance "0.017 % / 0.138 %" (PINN / reference). The reference's larger value is a
-  coarse-grid (21 time steps) quadrature effect; nothing on screen says so, which can confuse a judge (noted, Low, folded
+  coarse-grid (21 time steps) quadrature effect; nothing on screen says so, which can confuse a reviewer (noted, Low, folded
   into R2-05).
 
 ## 4. Are there obvious design inconsistencies?
@@ -136,7 +136,7 @@ could label a run "validated".
 
 ## 9. Is the repository clean and maintainable?
 
-**Acceptable for a hackathon, with clutter.** Strengths: clear module split (local `services.py` vs torch-free
+**Acceptable for a project, with clutter.** Strengths: clear module split (local `services.py` vs torch-free
 `hybrid_*`), a dependency DAG check with 0 cycles, a torch-free CI job, strict TypeScript, 70 frontend tests.
 Weaknesses:
 - Size and clutter in the public repo: 757 tracked files, ~114 MB, of which ~57 MB are superseded candidate
@@ -155,8 +155,8 @@ Weaknesses:
 **Complete, but its own shipped verifier fails on it until the pending fix is committed (R2-01).**
 - Content = HEAD blobs minus 12 superseded candidate `.npz`/`.pt` files, plus `RELEASE_MANIFEST.json` and
   `CHECKSUMS.sha256`. Deterministic build, no symlinks, no unsafe paths, no duplicates, no secrets, no `.venv`,
-  `node_modules`, `__pycache__`, `dist`, `runs`. Organizer PDF hash and the 15-slide deck check out.
-- A judge has what is needed to run and verify: `src/`, `tests/`, `frontend/` sources with `package-lock.json`,
+  `node_modules`, `__pycache__`, `dist`, `runs`. specification PDF hash and the 15-slide deck check out.
+- A reviewer has what is needed to run and verify: `src/`, `tests/`, `frontend/` sources with `package-lock.json`,
   `requirements.lock.txt`, the five canonical checkpoints and metrics, `reverify.py`, README.
   (`npm ci` and a Python venv are still needed; that is normal.)
 - The builder refuses to run while a tracked file is modified — correct, and it means the pending verifier fix must be
@@ -242,5 +242,5 @@ Conditions (must be done before the final ZIP is handed in):
 2. **R2-14:** create and commit the referenced documents (`TASK_020_FINAL_ACCEPTANCE.md`, `TASK_020_GITHUB_PUBLICATION.md`,
    and decide on the untracked `TASK_020_GITHUB_REPOSITORY_AUDIT.md`) or remove the references, before that rebuild.
 
-Strongly recommended (not blocking): R2-02 (mobile heatmap size) and R2-03 (mobile schematic text), because a judge may
+Strongly recommended (not blocking): R2-02 (mobile heatmap size) and R2-03 (mobile schematic text), because a reviewer may
 open the app on a phone.

@@ -1,5 +1,5 @@
 import sys
-sys.path.insert(0, r"F:\wce 2027 thermosim AI\tests")
+sys.path.insert(0, r"<repo>\tests")
 import _e2e_support
 
 _orig = _e2e_support.ManagedProcess.stop

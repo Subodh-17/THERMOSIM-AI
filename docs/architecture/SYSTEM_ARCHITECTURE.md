@@ -108,7 +108,7 @@
     - Spatial error heatmap $|T_{\text{PINN}} - T_{\text{ref}}|$.
     - Point-probe temperature history $T(x_0, y_0, t)$ and training loss / energy conservation curves.
     - Play/Pause/FPS animation controls.
-  - **Offline Publication Plots (`matplotlib`):** Deterministic export of benchmark & validation figures for hackathon reports.
+  - **Offline Publication Plots (`matplotlib`):** Deterministic export of benchmark & validation figures for reports.
 
 ### 2.9 Experiment Management (`src/thermosim/tracking/`)
 - **Responsibility:** Lightweight, self-contained local run registry (`runs/<run_id>/`):
@@ -137,4 +137,4 @@
 
 ### 2.13 Deployment
 - **Local Development / Evaluation:** Single-repo layout with `uv` / Python 3.11 `.venv` for backend/scientific engine + `npm run dev` / built static Vite bundle served by FastAPI for zero-CORS single-port demo (`http://127.0.0.1:8000`).
-- **Optional Container Packaging (Phase 4+):** Multi-stage `Dockerfile` + `docker-compose.yml` for judge reproducibility once core scientific & UI verification is complete.
+- **Optional Container Packaging (Phase 4+):** Multi-stage `Dockerfile` + `docker-compose.yml` for reproducibility once core scientific & UI verification is complete.

@@ -38,7 +38,7 @@
 
 ## 3. Protected Evidence & Live Production Integrity
 
-- `WCE_Hackathon_2027_PS3.pdf`: `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF` (**EXACT**)
+- the project specification PDF: `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF` (**EXACT**)
 - `reports/task019_evidence/pg_rtx5070_e2e.json`: `2526CD6E56EB7B88AAB211515B02697AF0B4777C4916DBB7643981C5FAA8275A` (**EXACT**)
 - Canonical checkpoints `Case-0..2B`: all `5/5` SHA-256 hashes unchanged (**EXACT**).
 - Production Supabase `public.jobs`: both retained jobs untouched (`d1db3b0146454726`, `18,680` B; `a969fae22fda4e6a`, `438,922` B; both `deletion_requested_at = null`).

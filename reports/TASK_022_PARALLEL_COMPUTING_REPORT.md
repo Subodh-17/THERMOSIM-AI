@@ -1,6 +1,6 @@
 # TASK 022 — Reproducible Parallel Computing Benchmark Report
 
-**Evidence Source:** [`reports/task022_evidence/scientific_and_parallel_verification.json`](file:///f:/wce%202027%20thermosim%20AI/reports/task022_evidence/scientific_and_parallel_verification.json)  
+**Evidence Source:** [`reports/task022_evidence/scientific_and_parallel_verification.json`](../reports/task022_evidence/scientific_and_parallel_verification.json)  
 **Benchmark Case & Volume:** `Case-2A` (`HeatPINN`, `101×101×101 = 1,030,301` spatiotemporal query points, `float32`, `repeats=3`)  
 **Environment Conditions:** `power_plan=Balanced`, `on_ac_power=true`, `allow_tf32=false`, `NVIDIA GeForce RTX 5070 Laptop GPU`, `PyTorch 2.14.0+cu130` (`24P / 32T` CPU).
 
@@ -21,12 +21,12 @@
 
 ## 2. Parallel Computing Scope & Honest Boundary
 
-1. **PS3 §3.4 Parallel Training Backends Verified in Codebase:**
+1. **specification §3.4 Parallel Training Backends Verified in Codebase:**
    - `train_seq_cpu` (single-core sequential CPU training baseline)
    - `train_ddp_cpu` (PyTorch DistributedDataParallel sample-parallel CPU training across collocation batches via `gloo`)
    - `train_cuda_gpu` (GPU training with TF32 disabled)
 2. **UI Benchmarks Tab vs 1M-Point Benchmark Distinction:**
    - The interactive `Benchmarks` tab in the UI runs one cold-start live execution per backend at interactive web grid size (e.g., `101×101 = 10,201` pts for `Case-1A`, where fixed CUDA kernel launch and H2D transfer overheads can keep 1D interactive runs below `1×`).
-   - [`BenchmarkLab.tsx`](file:///f:/wce%202027%20thermosim%20AI/frontend/src/components/BenchmarkLab.tsx) explicitly distinguishes those interactive cold-start measurements from the large `1,000,000+`-point offline GPU benchmark (`89.32×` compute / `79.02×` E2E on `Case-2A` verified in TASK 022; historical `84.06×` on `Case-2B`).
+   - [`BenchmarkLab.tsx`](../frontend/src/components/BenchmarkLab.tsx) explicitly distinguishes those interactive cold-start measurements from the large `1,000,000+`-point offline GPU benchmark (`89.32×` compute / `79.02×` E2E on `Case-2A` verified in TASK 022; historical `84.06×` on `Case-2B`).
 3. **Architecture Boundary (No XPINN/cPINN Misrepresentation):**
    - `train_ddp_cpu` and `thread_cpu` parallelize collocation samples / query chunks across cores/ranks; they do **not** implement spatial/temporal subdomain decomposition with interface flux constraints (XPINN / cPINN Distributed PINN).

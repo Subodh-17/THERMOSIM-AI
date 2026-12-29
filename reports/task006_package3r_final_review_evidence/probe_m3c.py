@@ -1,7 +1,7 @@
 """M-3 real browser + real backend: truthful UI through graceful restart, long outage/crash, transient network loss and a genuine failure."""
 import json, os, subprocess, sys, threading, time
 from pathlib import Path
-sys.path.insert(0, r"F:/wce 2027 thermosim AI")
+sys.path.insert(0, r"<repo>")
 from tests._e2e_support import ManagedProcess, REPO_ROOT, FRONTEND_DIR, build_frontend_isolated, free_port, wait_http_ok, wait_port_free
 from playwright.sync_api import sync_playwright
 W = Path(sys.argv[1]); W.mkdir(parents=True, exist_ok=True)

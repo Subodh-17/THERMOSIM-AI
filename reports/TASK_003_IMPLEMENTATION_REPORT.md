@@ -1,6 +1,6 @@
 # TASK 003 — Repository, Environment and Reference Solver Report
 
-**Project:** THERMOSIM AI (WCE Hackathon 2027 — Problem Statement 3)  
+**Project:** THERMOSIM AI (project specification — the project specification)  
 **Workspace:** `<repo>/`  
 **Date:** 2026-12-14  
 **Status:** Complete (Stopped prior to PINN or frontend implementation)
@@ -9,7 +9,7 @@
 
 ## 1. Stage A — Repository & Environment Summary
 
-- **Git Repository:** Initialized clean `.git` repository with `.gitignore` protecting `.venv/`, `runs/`, `outputs/`, `node_modules/`, and binary artifacts; [WCE_Hackathon_2027_PS3.pdf](../WCE_Hackathon_2027_PS3.pdf) (`69,179` bytes) verified untouched.
+- **Git Repository:** Initialized clean `.git` repository with `.gitignore` protecting `.venv/`, `runs/`, `outputs/`, `node_modules/`, and binary artifacts; the project specification PDF (`69,179` bytes) verified untouched.
 - **Project-Local Python 3.11 `.venv`:** Created from global Python `3.11.0` (`--system-site-packages`), preserving global Python 3.11 and Miniconda Python 3.14 untouched. Editable `thermosim` package installed via `pip install --no-build-isolation --no-deps -e .`.
 - **Verified Stack:** `numpy 2.4.6`, `scipy 1.17.1`, `torch 2.14.0+cu130` (`CUDA 13.0` on `NVIDIA GeForce RTX 5070 Laptop GPU`), `matplotlib 3.11.1`, `pydantic 2.13.5`, `pytest 9.0.2`, `psutil 7.2.2`. Manifests saved in [pyproject.toml](../pyproject.toml) and [requirements.lock.txt](../requirements.lock.txt).
 - **Full Verification Details:** [ENVIRONMENT_VERIFICATION_REPORT.md](ENVIRONMENT_VERIFICATION_REPORT.md)

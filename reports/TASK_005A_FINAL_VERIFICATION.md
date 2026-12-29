@@ -17,8 +17,8 @@
 | 5 | Reference comparisons work where applicable | `POST /api/simulations/{id}/compare` returned exact analytical (`Case-1A`, `Case-1B`) and Crank-Nicolson (`Case-2B`) metrics, rejected inapplicable `analytical` on `Case-2B` (`422`), and returned `null` (not `0.0`) for `Case-1B` $\Delta U_{\text{rel}}$. | **PASS** |
 | 6 | API responses contain correct units & provenance | Every response exposes governing equation, SI/dimensionless units, IC/BC definitions, geometry, time interval, resolution, `model_type`, `checkpoint_identity`, `compute_device`, `allow_tf32=False`, and `scientifically_validated` flag. | **PASS** |
 | 7 | Tests pass | `tests/test_backend/`: **`10 passed in 11.84s`**. Full project suite: **`70 passed in 123.77s (0:02:03)`**, 0 failures, 0 skipped. | **PASS** |
-| 8 | Existing scientific regression remains intact | All 60 pre-existing physics, conservation, MMS, parallel, and PINN canonical gate tests passed untouched; `WCE_Hackathon_2027_PS3.pdf` (`7011A8E7...`) and historical backups unchanged. | **PASS** |
-| 9 | Requirements traceability updated | Created [TASK_005A_REQUIREMENTS_TRACEABILITY.md](TASK_005A_REQUIREMENTS_TRACEABILITY.md) and updated [PS3_REQUIREMENTS_TRACEABILITY.md](../docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md), [DECISIONS.md](../DECISIONS.md) (`ADR-026`), and [PROGRESS.md](../PROGRESS.md). | **PASS** |
+| 8 | Existing scientific regression remains intact | All 60 pre-existing physics, conservation, MMS, parallel, and PINN canonical gate tests passed untouched; the project specification PDF (`7011A8E7...`) and historical backups unchanged. | **PASS** |
+| 9 | Requirements traceability updated | Created [TASK_005A_REQUIREMENTS_TRACEABILITY.md](TASK_005A_REQUIREMENTS_TRACEABILITY.md) and updated [REQUIREMENTS_TRACEABILITY.md](../docs/requirements/REQUIREMENTS_TRACEABILITY.md), [DECISIONS.md](../DECISIONS.md) (`ADR-026`), and [PROGRESS.md](../PROGRESS.md). | **PASS** |
 | 10 | Frontend integration contract documented | Complete OpenAPI + JSON request/response + error envelope + lifecycle + CORS contract documented in [TASK_005A_API_CONTRACT.md](TASK_005A_API_CONTRACT.md). | **PASS** |
 
 ---

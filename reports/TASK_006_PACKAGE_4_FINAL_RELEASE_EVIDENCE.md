@@ -12,8 +12,8 @@
 |---|---|---|
 | **Git HEAD & Commit History** | `git log -n 2 --oneline` | `83331e2 fix(backend): complete package 3 reliability and durability` (parent `cd6a676`) |
 | **Diff Scope** | `git diff --stat 83331e26663882a623eb292201c674762bcf3af5` | `15 files changed, 2799 insertions(+), 2006 deletions(-)` (only `frontend/`, `PROGRESS.md`, `reports/TASK_006_GAP_AND_RISK_REGISTER.md`, plus untracked Package 4 frontend/test/report/screenshot artifacts) |
-| **Protected Paths Diff** | `git diff --name-only 83331e26663882a623eb292201c674762bcf3af5 -- src/ experiments/ docs/ WCE_Hackathon_2027_PS3.pdf` | Empty (exit `0`, zero modifications to scientific core, checkpoints, docs, or organizer PDF) |
-| **Organizer PDF SHA-256** | `(Get-FileHash "WCE_Hackathon_2027_PS3.pdf" -Algorithm SHA256).Hash` | `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF` |
+| **Protected Paths Diff** | `git diff --name-only 83331e26663882a623eb292201c674762bcf3af5 -- src/ experiments/ docs/ the project specification PDF | Empty (exit `0`, zero modifications to scientific core, checkpoints, docs, or specification PDF) |
+| **specification PDF SHA-256** | `(Get-FileHash "the project specification PDF" -Algorithm SHA256).Hash` | `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF` |
 | **Working-Tree `runs/` Leak** | `Test-Path runs` | `False` |
 
 ---
@@ -38,4 +38,4 @@ Direct visual inspection completed across all `7` before captures (`reports/qa_s
 - **Overview (`before/01` vs `after/01`, `after/01b`, `after/08`):** Fixed `"2,50,000 pts max"` Indian grouping to `"250,000 pts max"` / `"2D canonical 1,030,301"`; added crisp Dark & Light themes with clear WCAG contrast and `390px` mobile stacking (`08`).
 - **Workspace (`before/02` vs `after/02`):** Added live SVG `DomainSchematic` showing `Case-2B` Gaussian hotspot glow, dotted `σ` contour, boundary edge stroke colors (`LEFT`, `RIGHT`, `TOP`, `BOTTOM`), live diffusivity `α = 1.385e-5 m²/s`, and typographic SI units (`W/(m·K)`, `kg/m³`, `J/(kg·K)`).
 - **Heatmaps & Comparisons (`before/03, 05` vs `after/03, 05`):** Replaced broken named `"Inferno"` fallback (beige/red in `before/03, 05`) with explicit 11-stop normalized Inferno colormap (`[300..400 K]`), shared union color range across Primary & Reference heatmaps paired with Viridis `|ΔT|`, clean left-margin ticks, and expandable 8-axis `ValidationAssessmentPanel` cards.
-- **Charts, Provenance & Benchmarks (`before/04, 06` vs `after/04, 06, 07`):** Verified clean 2×2 scientific plots, WCE PS3 §3.5 metadata provenance + JSON/CSV exports, and new live `BenchmarkLab` measuring `seq_cpu`, `thread_cpu`, and `cuda_gpu` inference times, speedup, and numerical parity (`Rel L2 = 4.54e-8`, `Max |ΔT| = 6.56e-5 K` on `Case-1A`).
+- **Charts, Provenance & Benchmarks (`before/04, 06` vs `after/04, 06, 07`):** Verified clean 2×2 scientific plots, project specification §3.5 metadata provenance + JSON/CSV exports, and new live `BenchmarkLab` measuring `seq_cpu`, `thread_cpu`, and `cuda_gpu` inference times, speedup, and numerical parity (`Rel L2 = 4.54e-8`, `Max |ΔT| = 6.56e-5 K` on `Case-1A`).

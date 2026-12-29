@@ -27,7 +27,7 @@ Differences from the repository: the top-level `GETTING_STARTED.md` is `docs/GET
 | Secret scan (private-key blocks, JWT-shaped tokens, Supabase secret/service keys, AWS key IDs, live Stripe keys) | 0 real secrets. 2 matches are the synthetic fixtures `ABCDEF` / `TOPSECRETKEYBYTES` in `tests/test_hybrid/test_worker_log_redaction.py` |
 | Personal data (home-folder path, email, absolute project path) | 0 |
 | No `.env`, `.pem`, `.key` or `runs/` entries | confirmed (build asserts it) |
-| Markdown links resolve inside the package | all resolve except 26 links in the historical `docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md`, which point to repository reports not packaged (noted in the manifest) |
+| Markdown links resolve inside the package | all resolve except 26 links in the historical `docs/requirements/REQUIREMENTS_TRACEABILITY.md`, which point to repository reports not packaged (noted in the manifest) |
 | First build (275 files) — clean extract → new Python 3.11 venv from `requirements.lock.txt` | OK with `uv pip install --index-strategy unsafe-best-match -r requirements.lock.txt` (the README's documented alternative to pip, used here for its cache): Python 3.11.0, torch 2.14.0+cu130, CUDA available, `thermosim` imported from the extracted folder |
 | Extracted frontend: `npm ci`, `tsc --noEmit`, Vitest, `npm run build` | 159 packages; 15 files / 86 tests passed; build OK |
 | Extracted backend smoke test | `python -m thermosim.backend` (port 8765): local mode, 6 cases listed; Case-0 `pinn_pretrained` run completed; comparison with the analytical solution: relative L2 0.044% (status `pass_with_limitations` on this non-default 101×21 grid) |

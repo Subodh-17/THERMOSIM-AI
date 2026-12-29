@@ -48,7 +48,12 @@ def _reap_and_delete_leftovers(repo: Any, art_store: Any) -> None:
             failed += 1
             log.warning("hybrid_orphan_cleanup_failed object_key=%s err=%s", object_key, type(exc).__name__)
     if leftovers:
-        log.info("hybrid_orphan_cleanup deleted=%d failed=%d", len(leftovers) - failed, failed)
+        log.log(
+            logging.WARNING if failed else logging.INFO,
+            "hybrid_orphan_cleanup deleted=%d still_in_storage=%d",
+            len(leftovers) - failed,
+            failed,
+        )
 
 
 def _detect_uvicorn_server_config() -> Any | None:

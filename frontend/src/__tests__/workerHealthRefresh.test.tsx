@@ -152,6 +152,23 @@ describe("App 30 s worker-health refresh", () => {
     expect(idleRefreshCallbacks(setIntervalSpy)).toHaveLength(1);
   });
 
+  it("asks nothing while the tab is hidden, and goes on when it is shown again", async () => {
+    const setIntervalSpy = vi.spyOn(window, "setInterval");
+    vi.spyOn(apiClient, "getSystemInfo").mockResolvedValue(systemInfo("hybrid_api"));
+    const healthSpy = vi.spyOn(apiClient, "getHealth").mockResolvedValue(hybrid("online"));
+    render(<App />);
+    await waitFor(() => expect(idleRefreshCallbacks(setIntervalSpy)).toHaveLength(1));
+    const tick = idleRefreshCallbacks(setIntervalSpy)[0][0] as () => void;
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+
+    await act(async () => tick());
+    expect(healthSpy).toHaveBeenCalledTimes(1);
+
+    hidden.mockReturnValue(false);
+    await act(async () => tick());
+    expect(healthSpy).toHaveBeenCalledTimes(2);
+  });
+
   it("IR-LOW-05: never stacks a check on an unanswered one, and ignores an answer that arrives after unmount", async () => {
     const setIntervalSpy = vi.spyOn(window, "setInterval");
     const consoleErr = vi.spyOn(console, "error");

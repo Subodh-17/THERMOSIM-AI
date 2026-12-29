@@ -38,8 +38,8 @@ import { applyTheme, readInitialTheme } from "./utils/theme";
 // Bounded exponential backoff: 250ms..4s cap across 11 retries (~31.75s total), spanning >=20s backend restarts.
 const POLL_BACKOFF_SCHEDULE_MS = [250, 500, 1000, 2000, 4000, 4000, 4000, 4000, 4000, 4000, 4000];
 const HEALTH_RECOVERY_INTERVAL_MS = 2500;
-// Bounded cold-start wake schedule for free-tier API hosting (~30-60s Render wake window; 7 retries, ~60s wait + fetch time).
-const BOOTSTRAP_RETRY_DELAYS_MS = [1500, 3000, 5000, 8000, 10000, 12000, 12000] as const;
+// Bounded cold-start wake schedule for free-tier API hosting (starts take up to a minute; 75.5 s of waiting in all).
+const BOOTSTRAP_RETRY_DELAYS_MS = [1500, 3000, 5000, 8000, 10000, 12000, 12000, 12000, 12000] as const;
 const BOOTSTRAP_WAKING_AFTER_MS = 3500;
 
 export type BackendConnectionState = "connecting" | "waking" | "ready" | "reconnecting" | "unavailable";
@@ -246,7 +246,8 @@ export default function App() {
     let inFlight = false;
     const id = window.setInterval(() => {
       // Never stack a check on an unanswered one; a polled job already refreshes health every few polls.
-      if (inFlight || activePollIdRef.current) return;
+      // A forgotten background tab must not keep the free server awake: all projects share one monthly allowance of hours.
+      if (inFlight || activePollIdRef.current || document.hidden) return;
       inFlight = true;
       apiClient
         .getHealth()

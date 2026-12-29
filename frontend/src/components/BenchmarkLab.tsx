@@ -561,7 +561,7 @@ export function BenchmarkLab({
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-lg border p-4" style={cardStyle}>
+          <div className="overflow-x-auto rounded-lg border p-4" style={cardStyle} tabIndex={0} role="region" aria-label="Measured execution and parity table (scrolls horizontally)">
             <h2 className="mb-3 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
               Measured Execution &amp; Parity Table ({formatIntEn(benchRun.totalPoints)} pts)
             </h2>
@@ -639,7 +639,7 @@ export function BenchmarkLab({
           <h2 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
             Timing of completed runs
           </h2>
-          <div className="mt-2 overflow-x-auto">
+          <div className="mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label="Timing of completed runs (scrolls horizontally)">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b text-xs" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>

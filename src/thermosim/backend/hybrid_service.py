@@ -87,7 +87,8 @@ _ALLOWED_VALIDATION_STATUSES = frozenset(
 )
 _MAX_COMPLETION_JSON_BYTES = 1_048_576
 _SHA256_HEX_RE = re.compile(r"^[0-9a-fA-F]{64}$")
-# Anyone may sign up as a viewer, so together viewers may fill only half of the shared storage, and each only this much.
+# Anyone may sign up as a viewer, so together viewers may fill only half of the shared storage and of the run queue. Each
+# has one run at a time and this much storage.
 _VIEWER_STORAGE_BYTES = 20 * 1024 * 1024
 
 
@@ -493,10 +494,9 @@ class HybridSimulationService:
         *,
         idempotency_key: str | None = None,
     ) -> SimulationStatusResponse:
+        require_role(user, ("viewer", "runner", "admin"))
         is_viewer = user.role == "viewer"
         server_can_solve = req.execution_mode == "reference" and self.settings.server_solver_max_points > 0
-        if not (is_viewer and server_can_solve):
-            require_role(user, ("runner", "admin"))
         self._check_rate_limit(user.sub, "submit")
         if req.wait_for_completion:
             raise BackendError(
@@ -506,7 +506,7 @@ class HybridSimulationService:
             )
         fleet = self.get_fleet_status()
         worker_offline = fleet["worker_status"] == "offline"
-        on_server = server_can_solve and (is_viewer or worker_offline)
+        on_server = server_can_solve and worker_offline
         if worker_offline and not on_server:
             raise BackendError(
                 503,
@@ -549,7 +549,7 @@ class HybridSimulationService:
             is_canonical=res.is_canonical,
             request_json=req_dict,
             max_user_active=1 if is_viewer else self.settings.max_user_active_jobs,
-            max_global_active=self.settings.max_queued_jobs,
+            max_global_active=max(1, self.settings.max_queued_jobs // 2) if is_viewer else self.settings.max_queued_jobs,
             max_storage_bytes=self.settings.max_storage_bytes // 2 if is_viewer else self.settings.max_storage_bytes,
             max_user_storage_bytes=(
                 min(_VIEWER_STORAGE_BYTES, self.settings.max_user_storage_bytes or _VIEWER_STORAGE_BYTES)
@@ -633,21 +633,13 @@ class HybridSimulationService:
         require_role(user, ("viewer", "runner", "admin"))
         return self._row_to_status(self._require_owner_job(simulation_id, user))
 
-    def _require_run_control(self, simulation_id: str, user: AuthenticatedUser) -> None:
-        """Runners and admins control their runs; a viewer only those of their own that the server solves."""
-        if user.role == "viewer":
-            row = self.repo.get_job_for_owner(simulation_id, user.sub)
-            if row is not None and _executed_on(row) == "server":
-                return
-        require_role(user, ("runner", "admin"))
-
     def cancel_simulation(self, simulation_id: str, user: AuthenticatedUser) -> SimulationStatusResponse:
-        self._require_run_control(simulation_id, user)
+        require_role(user, ("viewer", "runner", "admin"))
         row = self.repo.request_cancel(simulation_id, user.sub)
         return self._row_to_status(row)
 
     def delete_simulation(self, simulation_id: str, user: AuthenticatedUser) -> SimulationDeleteResponse:
-        self._require_run_control(simulation_id, user)
+        require_role(user, ("viewer", "runner", "admin"))
         self._check_rate_limit(user.sub, "delete")
         prep = self.repo.begin_delete_job(simulation_id, user.sub)
         if prep.get("already_deleted"):

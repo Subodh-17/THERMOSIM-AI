@@ -156,7 +156,7 @@ def test_auth_failures_public_catalog_and_owner_isolation(tmp_path: Path) -> Non
         tok_viewer = oidc.mint("viewer-1", role="viewer")
         tok_a = oidc.mint("user|alpha:1", role="runner")
         tok_b = oidc.mint("user|beta:2", role="runner")
-        assert tc.post("/api/simulations/run", json={"case_id": "Case-0"}, headers={"Authorization": f"Bearer {tok_viewer}"}).status_code == 403
+        assert tc.post("/api/simulations/run", json={"case_id": "Case-0"}, headers={"Authorization": f"Bearer {tok_viewer}"}).status_code == 202
         assert tc.post(f"/api/admin/workers/{wid}/revoked", headers={"Authorization": f"Bearer {tok_a}"}).status_code == 403
 
         huge = {"case_id": "Case-0", "pad": "x" * 270_000}

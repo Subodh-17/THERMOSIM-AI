@@ -1065,7 +1065,7 @@ class HybridSimulationService:
         user: AuthenticatedUser,
         req: CompareRequest,
     ) -> CompareResponse:
-        require_role(user, ("runner", "admin"))
+        require_role(user, ("viewer", "runner", "admin"))
         self._check_rate_limit(user.sub, "compare")
         resp, _ref, _err = self._prepare_comparison_payload(
             simulation_id,
@@ -1083,7 +1083,7 @@ class HybridSimulationService:
         req: CompareRequest,
         dtype: DTypeName = "float64",
     ) -> bytes:
-        require_role(user, ("runner", "admin"))
+        require_role(user, ("viewer", "runner", "admin"))
         self._check_rate_limit(user.sub, "compare")
         max_bin = max(self.settings.max_response_points, self.settings.max_canonical_2d_grid_points)
         resp, ref_arr, err_arr = self._prepare_comparison_payload(

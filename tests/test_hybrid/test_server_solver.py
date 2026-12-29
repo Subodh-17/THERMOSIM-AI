@@ -80,6 +80,11 @@ def test_viewer_solves_the_steel_slab_with_the_worker_offline_and_the_result_sur
         # Solving here must never make the site claim that the GPU worker is there.
         health = tc.get("/api/health").json()
         assert (health["worker_status"], health["active_workers"]) == ("offline", 0)
+        # Comparing needs no run access either, in both transports, but only for the viewer's own run.
+        for query in ("", "?encoding=binary"):
+            assert tc.post(f"/api/simulations/{sim_id}/compare{query}", headers=me).status_code == 200
+            assert tc.post(f"/api/simulations/{sim_id}/compare{query}", headers=_auth(h, "viewer-2")).status_code == 404
+            assert tc.post(f"/api/simulations/{sim_id}/compare{query}").status_code == 401
 
     restarted = create_app(h["settings"], hybrid_repo=h["repo"], artifact_store=h["art_store"], oidc_verifier=h["oidc"].make_verifier())
     with TestClient(restarted) as tc:

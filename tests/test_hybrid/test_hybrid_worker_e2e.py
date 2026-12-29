@@ -228,7 +228,7 @@ def test_worker_keeps_renewing_lease_during_slow_artifact_upload(tmp_path: Path)
     h = make_hybrid_harness(tmp_path)
     art_store: LocalDirectoryArtifactStore = h["art_store"]
     wid, priv = enroll_active_worker(h["repo"])
-    tok = h["oidc"].mint("slow-uplink", role="runner")
+    tok = h["oidc"].mint("slow-uplink", role="viewer")
     upload_window: dict[str, float] = {}
 
     def _slow_put(put_url: str, headers: dict[str, str], payload: bytes) -> None:

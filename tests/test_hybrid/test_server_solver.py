@@ -1,4 +1,4 @@
-"""The Cloud API solves small reference problems itself, so signed-in users need neither the GPU worker nor run access."""
+"""The Cloud API solves small reference problems itself, so those runs do not need the GPU worker."""
 
 from __future__ import annotations
 
@@ -96,14 +96,33 @@ def test_viewer_solves_the_steel_slab_with_the_worker_offline_and_the_result_sur
     np.testing.assert_allclose(res["temperature_field"]["data"], expected, rtol=0, atol=1e-9)
 
 
-def test_pinn_runs_still_need_run_access_and_the_worker(tmp_path: Path) -> None:
+def test_pinn_runs_are_open_to_viewers_but_need_the_worker(tmp_path: Path) -> None:
     h = make_hybrid_harness(tmp_path)
     with TestClient(h["app"]) as tc:
         for mode in ("pinn", "pinn_pretrained", "pinn_train"):
             body = {"case_id": "Case-1A", "execution_mode": mode, "nx": 101, "nt": 21}
-            assert tc.post("/api/simulations/run", json=body, headers=_auth(h, "v")).status_code == 403
-            r = tc.post("/api/simulations/run", json=body, headers=_auth(h, "r", "runner"))
-            assert (r.status_code, r.json()["error"]["code"]) == (503, "worker_unavailable")
+            for role in ("viewer", "runner"):
+                r = tc.post("/api/simulations/run", json=body, headers=_auth(h, role, role))
+                assert (r.status_code, r.json()["error"]["code"]) == (503, "worker_unavailable")
+        _worker_online(h)
+        for i, mode in enumerate(("pinn_pretrained", "pinn_train")):
+            body = {"case_id": "Case-1A", "execution_mode": mode, "device": "cuda", "nx": 101, "nt": 21}
+            r = tc.post("/api/simulations/run", json=body, headers=_auth(h, f"v{i}"))
+            assert (r.status_code, r.json()["executed_on"]) == (202, None), r.text
+            # One at a time, so a new account cannot fill the workstation's queue.
+            r = tc.post("/api/simulations/run", json=body, headers=_auth(h, f"v{i}"))
+            assert (r.status_code, r.json()["error"]["code"]) == (429, "user_quota_exceeded")
+
+
+def test_viewers_together_leave_half_of_the_queue_to_runners(tmp_path: Path) -> None:
+    h = make_hybrid_harness(tmp_path)
+    _worker_online(h)
+    body = {"case_id": "Case-1A", "execution_mode": "pinn_pretrained", "nx": 101, "nt": 21}
+    half = h["settings"].max_queued_jobs // 2
+    with TestClient(h["app"]) as tc:
+        codes = [tc.post("/api/simulations/run", json=body, headers=_auth(h, f"v{i}")).status_code for i in range(half + 1)]
+        assert codes == [202] * half + [429]
+        assert tc.post("/api/simulations/run", json=body, headers=_auth(h, "r", "runner")).status_code == 202
 
 
 def test_size_limit_and_routing(tmp_path: Path) -> None:
@@ -118,10 +137,8 @@ def test_size_limit_and_routing(tmp_path: Path) -> None:
         _worker_online(h)
         r = tc.post("/api/simulations/run", json=big, headers=_auth(h, "r", "runner"))
         assert (r.status_code, r.json()["executed_on"]) == (202, None)  # waits for the workstation, as before
-        # A viewer is never given the workstation, even when it is online.
-        r = tc.post("/api/simulations/run", json=SLAB, headers=_auth(h, "v"))
-        assert (r.status_code, r.json()["executed_on"]) == (202, "server")
-        assert _wait(tc, r.json()["simulation_id"], _auth(h, "v"))["status"] == "completed"
+        r = tc.post("/api/simulations/run", json=big, headers=_auth(h, "v"))
+        assert (r.status_code, r.json()["executed_on"]) == (202, None)
 
 
 def test_time_limit_stops_a_run(tmp_path: Path) -> None:
@@ -210,7 +227,7 @@ def test_off_switch(tmp_path: Path) -> None:
     _enqueue(h["repo"], "left-over", "v")
     with TestClient(h["app"]) as tc:
         assert tc.get("/api/health").json()["server_solver_max_points"] == 0
-        assert tc.post("/api/simulations/run", json=SLAB, headers=_auth(h, "v")).status_code == 403
+        assert tc.post("/api/simulations/run", json=SLAB, headers=_auth(h, "v")).status_code == 503
         assert tc.post("/api/simulations/run", json=SLAB, headers=_auth(h, "r", "runner")).status_code == 503
         done = _wait(tc, "left-over", _auth(h, "v"))
         assert (done["status"], done["error"]["code"]) == ("failed", "server_solver_off")
@@ -249,13 +266,13 @@ def test_viewer_limits_and_control_of_their_own_runs(tmp_path: Path) -> None:
         sim_id = tc.post("/api/simulations/run", json=SLAB, headers=v).json()["simulation_id"]
         again = tc.post("/api/simulations/run", json=SLAB, headers=v)
         assert (again.status_code, again.json()["error"]["code"]) == (429, "user_quota_exceeded")
-        assert tc.post(f"/api/simulations/{sim_id}/cancel", headers=w).status_code == 403
+        assert tc.post(f"/api/simulations/{sim_id}/cancel", headers=w).status_code == 404
         assert tc.post(f"/api/simulations/{sim_id}/cancel", headers=v).json()["status"] == "cancelled"
-        assert tc.delete(f"/api/simulations/{sim_id}", headers=w).status_code == 403
+        assert tc.delete(f"/api/simulations/{sim_id}", headers=w).status_code == 404
         assert tc.delete(f"/api/simulations/{sim_id}", headers=v).json()["deleted"] is True
-        # A run on the workstation stays out of a viewer's hands, even their own from an earlier role.
         _enqueue(repo, "gpu-run", "v", assigned=None)
-        assert tc.post("/api/simulations/gpu-run/cancel", headers=v).status_code == 403
+        assert tc.post("/api/simulations/gpu-run/cancel", headers=w).status_code == 404
+        assert tc.post("/api/simulations/gpu-run/cancel", headers=v).json()["status"] == "cancelled"
 
         # Viewers may fill only half of the shared storage; the owner's runs keep the rest.
         repo.fail_job(simulation_id="other", worker_id=SERVER, attempt=1, error_code="x", error_message="x", execution_time_s=None)

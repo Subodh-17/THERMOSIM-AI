@@ -85,9 +85,9 @@ afterEach(() => {
 describe("runBlockReason", () => {
   const ok = { connectionFailed: false, authConfigured: true };
 
-  it("never blocks a local install, and allows runners and admins while the worker is online or late", () => {
+  it("never blocks a local install, and allows every signed-in user while the worker is online or late", () => {
     expect(runBlockReason({ ...ok, health: health(), session: null })).toBeNull();
-    for (const role of ["runner", "admin"]) {
+    for (const role of ["viewer", null, "runner", "admin"]) {
       for (const status of ["online", "stale"]) {
         expect(runBlockReason({ ...ok, health: hybrid(status), session: session(role) })).toBeNull();
       }
@@ -99,10 +99,9 @@ describe("runBlockReason", () => {
     expect(runBlockReason({ ...ok, connectionFailed: true, health: hybrid("online"), session: session("runner") })).toMatch(/server is not responding/i);
     expect(runBlockReason({ ...ok, health: hybrid("online"), session: null })).toMatch(/sign in/i);
     expect(runBlockReason({ ...ok, authConfigured: false, health: hybrid("online"), session: null })).toMatch(/not set up/i);
-    for (const role of ["viewer", null]) {
-      expect(runBlockReason({ ...ok, health: hybrid("online"), session: session(role) })).toMatch(/can view .* but not run/i);
+    for (const role of ["viewer", "runner"]) {
+      expect(runBlockReason({ ...ok, health: hybrid("offline"), session: session(role) })).toMatch(/GPU worker is offline/i);
     }
-    expect(runBlockReason({ ...ok, health: hybrid("offline"), session: session("runner") })).toMatch(/GPU worker is offline/i);
   });
 });
 
@@ -110,20 +109,20 @@ describe("the server's own reference solver", () => {
   const ok = { connectionFailed: false, authConfigured: true };
   const withSolver = (worker: string) => ({ ...hybrid(worker), server_solver_max_points: 100_000 });
 
-  it("lets viewers, and runners without a worker, run references up to the size limit", () => {
-    for (const [role, worker] of [["viewer", "offline"], [null, "online"], ["runner", "offline"]] as const) {
-      const input = { ...ok, health: withSolver(worker), session: session(role) };
+  it("runs references up to the size limit while the worker is offline", () => {
+    for (const role of ["viewer", null, "runner"]) {
+      const input = { ...ok, health: withSolver("offline"), session: session(role) };
       expect(runBlockReason({ ...input, referencePoints: 100_000 })).toBeNull();
       expect(runBlockReason({ ...input, referencePoints: 100_001 })).toMatch(/up to 100,000 grid points.*100,001/i);
       expect(runBlockReason(input)).toMatch(/reference solver/i); // PINN runs stay blocked, and say what works instead
     }
-    // With the workstation online a runner keeps its larger grids.
-    expect(runBlockReason({ ...ok, health: withSolver("online"), session: session("runner"), referencePoints: 500_000 })).toBeNull();
+    // With the workstation online everyone gets its larger grids.
+    expect(runBlockReason({ ...ok, health: withSolver("online"), session: session("viewer"), referencePoints: 500_000 })).toBeNull();
   });
 
   it("changes nothing when the server does not offer it, and still asks for sign-in when it does", () => {
-    expect(runBlockReason({ ...ok, health: hybrid("offline"), session: session("viewer"), referencePoints: 9 })).toMatch(/can view .* but not run/i);
-    expect(runBlockReason({ ...ok, health: withSolver("offline"), session: null, referencePoints: 9 })).toMatch(/sign in to run the reference solver/i);
+    expect(runBlockReason({ ...ok, health: hybrid("offline"), session: session("viewer"), referencePoints: 9 })).toMatch(/GPU worker is offline/i);
+    expect(runBlockReason({ ...ok, health: withSolver("offline"), session: null, referencePoints: 9 })).toMatch(/sign in to start a simulation/i);
   });
 
   it("a viewer with the worker offline switches to the reference solver and runs it", async () => {
@@ -145,7 +144,7 @@ describe("the server's own reference solver", () => {
 describe("compareBlockReason", () => {
   const ok = { connectionFailed: false, authConfigured: true };
 
-  it("needs a sign-in, but neither run access nor the GPU worker, as on the server", () => {
+  it("needs a sign-in, but not the GPU worker, as on the server", () => {
     for (const role of ["viewer", null, "runner"]) {
       expect(compareBlockReason({ ...ok, health: hybrid("offline"), session: session(role) })).toBeNull();
     }
@@ -155,10 +154,10 @@ describe("compareBlockReason", () => {
   });
 });
 
-describe("run buttons follow role and worker state", () => {
+describe("run buttons follow sign-in and worker state", () => {
   it.each([
     ["signed out", null, "online", /sign in/i],
-    ["viewer", session("viewer"), "online", /can view .* but not run/i],
+    ["viewer with the worker offline", session("viewer"), "offline", /GPU worker is offline/i],
     ["runner with the worker offline", session("runner"), "offline", /GPU worker is offline/i],
   ])("%s: New simulation, Run simulation and Run benchmark are disabled with the reason", async (_name, s, worker, reason) => {
     const run = vi.spyOn(apiClient, "runSimulation");
@@ -179,8 +178,8 @@ describe("run buttons follow role and worker state", () => {
     expect(benchBtn).toHaveAccessibleDescription(reason as RegExp);
   }, 30000); // first use loads the lazy Benchmarks chunk, slow on a busy machine
 
-  it("a runner with the worker online can start", async () => {
-    renderApp(hybrid("online"), session("runner"));
+  it.each(["viewer", "runner"])("a %s with the worker online can start", async (role) => {
+    renderApp(hybrid("online"), session(role));
     await waitFor(() => expect(screen.getByRole("button", { name: "New simulation" })).toBeEnabled());
   });
 

@@ -38,9 +38,8 @@ import { applyTheme, readInitialTheme } from "./utils/theme";
 // Bounded exponential backoff: 250ms..4s cap across 11 retries (~31.75s total), spanning >=20s backend restarts.
 const POLL_BACKOFF_SCHEDULE_MS = [250, 500, 1000, 2000, 4000, 4000, 4000, 4000, 4000, 4000, 4000];
 const HEALTH_RECOVERY_INTERVAL_MS = 2500;
-// Bounded cold-start wake schedule for free-tier API hosting (starts take up to a minute; 74.5 s of waiting in all).
-// The host starts a sleeping server only when the first requests come close together, so the first gaps are short.
-const BOOTSTRAP_RETRY_DELAYS_MS = [1500, 3000, 3000, 5000, 5000, 8000, 10000, 12000, 12000, 15000] as const;
+// Bounded cold-start wake schedule for free-tier API hosting (starts take up to a minute; 75.5 s of waiting in all).
+const BOOTSTRAP_RETRY_DELAYS_MS = [1500, 3000, 5000, 8000, 10000, 12000, 12000, 12000, 12000] as const;
 const BOOTSTRAP_WAKING_AFTER_MS = 3500;
 
 export type BackendConnectionState = "connecting" | "waking" | "ready" | "reconnecting" | "unavailable";

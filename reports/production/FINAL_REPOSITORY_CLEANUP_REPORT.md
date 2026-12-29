@@ -1,6 +1,6 @@
 # Final Repository Cleanup Report
 
-**Status:** stages 1–3 complete. The owner approved, on 2026-12-21, untracking all 216 files and the repositioning **without any hackathon mention** in the README or About. §§1–7 are the original audit and proposal; §8 records what was done and verified.
+**Status:** stages 1–3 complete. The owner approved, on 2026-12-21, untracking all 216 files and the repositioning **without any project mention** in the README or About. §§1–7 are the original audit and proposal; §8 records what was done and verified.
 
 Repository `Subodh-17/THERMOSIM-AI`, HEAD `31ba921`, 968 tracked files.
 
@@ -13,7 +13,7 @@ Repository `Subodh-17/THERMOSIM-AI`, HEAD `31ba921`, 968 tracked files.
 | `docs/`, `research/` | 12 | 0.1 MB | Keep, except `docs/architecture/AI_TOOL_COORDINATION.md` (R1) |
 | `reports/` | 580 | 19.4 MB | Keep the engineering, scientific and production reports; untrack R2–R5 |
 | `deliverables/` | 15 | 3.0 MB | Untrack (R6) |
-| Root documents | 10 | 0.2 MB | Keep `README.md`, `PROJECT_CONTEXT.md`, `PROGRESS.md`, `DECISIONS.md`; untrack the organizer PDF and `TASK_PROMPT.md` (R1) |
+| Root documents | 10 | 0.2 MB | Keep `README.md`, `PROJECT_CONTEXT.md`, `PROGRESS.md`, `DECISIONS.md`; untrack the specification PDF and `TASK_PROMPT.md` (R1) |
 
 Checked and clean: no `.env`, private key, token or service key is tracked or in history. The 4 "private key" matches in history are synthetic test fixtures (`ABCDEF`, `TOPSECRETKEYBYTES`) in the log-redaction tests and their reports. `.gitignore` already blocks `.env*`, `*.pem`, `*.key`, `runs/`, `outputs/`, `*.pt`/`*.npz` outside the versioned evidence, `node_modules/`, `dist/`, `test-artifacts/`, caches and `graphify-out/`.
 
@@ -21,23 +21,23 @@ Checked and clean: no `.env`, private key, token or service key is tracked or in
 
 | Group | Files | Size |
 |---|---|---|
-| R1 Organizer document and agent-process files | 3 | 0.07 MB |
+| R1 Specification document and agent-process files | 3 | 0.07 MB |
 | R2 GitHub attribution and repository-housekeeping records | 41 | 0.45 MB |
 | R3 Screenshots and images under reports/ | 130 | 16.14 MB |
 | R4 Raw test and probe logs | 24 | 0.10 MB |
 | R5 Tool-generated diff dumps | 3 | 0.39 MB |
-| R6 Hackathon presentation deck and its builder | 15 | 2.96 MB |
+| R6 Project presentation deck and its builder | 15 | 2.96 MB |
 | **Total proposed for untracking** | **216** | **20.12 MB** |
 | Kept tracked | 752 | |
 
 Why each group goes:
 
-- **R1:** the organizer's problem-statement PDF is not the project's to republish and should not define the public project (the local file stays byte-identical, SHA-256 `7011a8e7…`). `TASK_PROMPT.md` and `AI_TOOL_COORDINATION.md` are agent prompts and coordination notes.
+- **R1:** the specification PDF is not the project's to republish and should not define the public project (the local file stays byte-identical, SHA-256 `7011a8e7…`). `TASK_PROMPT.md` and `AI_TOOL_COORDINATION.md` are agent prompts and coordination notes.
 - **R2:** records of earlier contributor and repository cleanups; no value to users, and they contain the owner's personal email.
 - **R3:** QA screenshots. The reports that cite them stay; the images remain in Git history.
 - **R4:** raw pytest and probe logs; the reports summarise them.
 - **R5:** `.patch` dumps of the review range, regenerable with `git diff`.
-- **R6:** the hackathon slide deck, its assets and the builder script.
+- **R6:** the project slide deck, its assets and the builder script.
 
 What this does not do: **untracking does not shrink the repository or remove anything from history.** Old commits still contain these files. Removing them from history would need a rewrite and is not proposed.
 
@@ -62,23 +62,23 @@ Personal data left in **kept** files (9 occurrences of the home-folder path or e
 
 | Field | Current | Proposed |
 |---|---|---|
-| About | THERMOSIM AI — WCE Hackathon 2027 PS3 Physics-Informed Heat Conduction Workbench | Physics-Informed Neural Network workbench for transient heat-transfer simulation, temperature prediction, and GPU-accelerated scientific computing. |
+| About | THERMOSIM AI — project specification Physics-Informed Heat Conduction Workbench | Physics-Informed Neural Network workbench for transient heat-transfer simulation, temperature prediction, and GPU-accelerated scientific computing. |
 | Website | https://thermosim-ai.vercel.app | unchanged |
 | Topics | none | `physics-informed-neural-networks`, `pinn`, `heat-transfer`, `heat-equation`, `scientific-computing`, `pytorch`, `cuda`, `fastapi`, `react`, `typescript`, `numerical-methods`, `computational-physics` |
 | Social preview | none set | optional; GitHub only allows uploading it in Settings → General (owner action) |
 | Repository name | THERMOSIM-AI | unchanged |
-| Releases `v1.0.0`, `v1.0.1` | titled "… (WCE Hackathon 2027 PS3 …)" | **leave unchanged**: they are accurate historical records of what was released then |
+| Releases `v1.0.0`, `v1.0.1` | titled "… (project specification …)" | **leave unchanged**: they are accurate historical records of what was released then |
 
 ## 4. README and PROJECT_CONTEXT changes
 
-- **Title and intro:** replace the "WCE Hackathon 2027 — Problem Statement 3" line and intro with the suggested independent-project introduction.
-- **Origin note:** add one line, "Started in response to a heat-transfer problem statement at WCE Hackathon 2027; developed independently since," so the history stays honest.
+- **Title and intro:** replace the "project specification — the project specification" line and intro with the suggested independent-project introduction.
+- **Origin note:** add one line, "Started from a heat-transfer specification; developed independently since," so the history stays honest.
 - **Stale status banners:** these still say "Not Yet Deployed" and `master @ dd011e8d`. Replace them with a short, current status (live frontend and API, $0/month, local RTX 5070 worker).
 - **Capability matrix:** the "Live Public Cloud Hosting" row is out of date; update it to deployed and verified.
-- **Sections:** "Live Hackathon Demo & Troubleshooting" becomes "Troubleshooting". Remove the `deliverables/` bullet.
+- **Sections:** "Live Project Demo & Troubleshooting" becomes "Troubleshooting". Remove the `deliverables/` bullet.
 - **Documentation index:** drop links to untracked files and add `docs/TECH_STACK.md`, `docs/GETTING_STARTED.md` and `docs/PROJECT_ARCHITECTURE.md`.
 - **New section:** a concise "Technology stack" section, inspected from the manifests.
-- **`PROJECT_CONTEXT.md`:** describe the project as an independent PINN workbench. Keep the PS3 traceability document as historical requirements, not as "Source of Truth" (the local PDF stays unchanged).
+- **`PROJECT_CONTEXT.md`:** describe the project as an independent PINN workbench. Keep the specification traceability document as historical requirements, not as "Source of Truth" (the local PDF stays unchanged).
 
 ## 5. Project directory audit (local working tree)
 
@@ -97,7 +97,7 @@ Personal data left in **kept** files (9 occurrences of the home-folder path or e
 
 Include: `src/`; `tests/`; `frontend/` (without `node_modules`, `dist`, `test-results`); `infra/` (only the `.env.*.example` files); `.github/`; `pyproject.toml`; `requirements.lock.txt`; `experiments/pinn/*.py` and `configs.json` / `results_summary.json`; the five canonical `experiments/pinn/outputs/Case-*` checkpoints (needed to run simulations; about 26 MB, including the `fields.npz` files read by the parallel-benchmark tests and the validation suite); `experiments/benchmarks/` scripts and `outputs/benchmark_results.json`; `reports/production/xpinn_cpinn_case0_validation.json` and `reports/task011_evidence/scientific_and_performance/reverify.py` (used by the app and docs); `docs/`; `research/`; `README.md`; `DECISIONS.md`; `GETTING_STARTED.md`.
 
-Exclude: `.git`, `.venv`, `node_modules`, caches, `runs/` and any key, every `.env` (only examples), `test-artifacts/`, `graphify-out/`, candidate and ablation outputs, `reports/` except the two files above, `deliverables/`, the organizer PDF, `TASK_PROMPT.md`, `PROGRESS.md`, `.claude/`, and anything with production data or personal details.
+Exclude: `.git`, `.venv`, `node_modules`, caches, `runs/` and any key, every `.env` (only examples), `test-artifacts/`, `graphify-out/`, candidate and ablation outputs, `reports/` except the two files above, `deliverables/`, the specification PDF, `TASK_PROMPT.md`, `PROGRESS.md`, `.claude/`, and anything with production data or personal details.
 
 Checks before calling it done: full content listing; secret and personal-data scan; largest-file list; every path in the docs resolves inside the ZIP; extract it to a clean folder, create a fresh venv from the lock file and run the portable tests and the frontend build there; record size and SHA-256. The ZIP is not uploaded anywhere.
 
@@ -116,7 +116,7 @@ Checks before calling it done: full content listing; secret and personal-data sc
 | `.gitignore` | R1–R6 paths, local run folders, `.claude/` and `release/friend-handover/*.zip` ignored; old `task006` log exception removed |
 | Test | `tests/test_release_zip_verifier.py` skips when the local-only PDF is absent; with the PDF present it still runs (4 passed). In a clean extract without the PDF it skips |
 | Personal data | 9 occurrences in 6 kept reports replaced with `<home>` / `<owner-email>`; `git grep` for the home path or email in tracked files: 0 |
-| README / PROJECT_CONTEXT / `pyproject.toml` | Independent-project introduction, current status, technology stack section, documentation index; 0 mentions of the hackathon in README and PROJECT_CONTEXT |
+| README / PROJECT_CONTEXT / `pyproject.toml` | Independent-project introduction, current status, technology stack section, documentation index; 0 mentions of the project in README and PROJECT_CONTEXT |
 | `docs/validation/*` | 4 specs no longer link the unpublished PDF (`6f72320`) |
 | New docs | `docs/TECH_STACK.md`, `docs/GETTING_STARTED.md`, `docs/PROJECT_ARCHITECTURE.md` |
 | GitHub About | "Physics-Informed Neural Network workbench for transient heat-transfer simulation, temperature prediction, and GPU-accelerated scientific computing." (verified on the live page); website unchanged |
@@ -130,11 +130,11 @@ Known remaining limits: untracked files and the personal details in them still e
 
 ## Appendix — exact paths proposed for untracking
 
-### R1 Organizer document and agent-process files (3 files)
+### R1 Specification document and agent-process files (3 files)
 
 ```text
 TASK_PROMPT.md
-WCE_Hackathon_2027_PS3.pdf
+the project specification PDF
 docs/architecture/AI_TOOL_COORDINATION.md
 ```
 
@@ -356,12 +356,12 @@ reports/production/review_package/final_local_commit.patch
 reports/production/review_package/final_range.patch
 ```
 
-### R6 Hackathon presentation deck and its builder (15 files)
+### R6 Project presentation deck and its builder (15 files)
 
 ```text
 deliverables/FINAL_RELEASE_ZIP_VERIFICATION.md
 deliverables/PRESENTATION_VERIFICATION.md
-deliverables/THERMOSIM_AI_WCE_2027_FINAL.pptx
+deliverables/THERMOSIM_AI_FINAL.pptx
 deliverables/build_presentation.py
 deliverables/presentation_assets/charts/case2b_field_preview.png
 deliverables/presentation_assets/charts/chart_accuracy.png

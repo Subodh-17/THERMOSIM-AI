@@ -25,6 +25,12 @@ describe("ContextStrip (TASK 011 A-L-4)", () => {
     expect(screen.getByText("No active run")).toBeInTheDocument();
   });
 
+  it("leaves the selected case out when none applies (sample page)", () => {
+    render(<ContextStrip selectedCaseId={null} activeJob={null} activeJobCaseId={null} activeJobMode={null} pollingState={{ phase: "idle" }} />);
+    expect(screen.getByTestId("context-strip")).not.toHaveTextContent("Selected case");
+    expect(screen.getByText("No active run")).toBeInTheDocument();
+  });
+
   it("shows a short run id, case, readable mode, stage and a compact validation label", () => {
     render(
       <ContextStrip selectedCaseId="Case-2B" activeJob={job} activeJobCaseId="Case-2A" activeJobMode="pinn_pretrained" pollingState={{ phase: "polling", simulationId: "sim_abc123" }} />,

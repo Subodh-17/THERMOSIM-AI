@@ -1,6 +1,6 @@
 # TASK 004 — Core PyTorch PINN Scientific Engine Report
 
-**Project:** THERMOSIM AI (WCE Hackathon 2027 — Problem Statement 3)  
+**Project:** THERMOSIM AI (project specification — the project specification)  
 **Workspace:** `<repo>/`  
 **Date:** 2026-12-14  
 **Status:** Complete (PINN Core Engine Implemented, Verified on CUDA/CPU, Phase F Parallel Blueprint Prepared, Phase G Independent Audits Completed & Remediated; Parallel Benchmarking & Web UI Deferred to Next Milestones)
@@ -50,4 +50,4 @@ All four available independent reviewers audited `src/thermosim/pinn/`, `tests/t
 
 - **Completed in Task 004:** Core PyTorch dimensionless PINN (`src/thermosim/pinn/`), GPU/CPU verification, scientific validation across `Case-0`, `Case-1A`, `Case-1B`, `Case-2A`, and `Case-2B`, Phase G independent audits, and Phase F concrete parallelization blueprint.
 - **Not Yet Completed (Deferred to Next Milestones):** Sequential vs multi-thread/multi-process/CUDA speedup benchmarking (`src/thermosim/parallel/`, `REQ-3.3-MH-06`, `REQ-3.4-MH-03/04`, `Case-1C` PINN & `Case-2B` Adam-only baseline) and optional FastAPI + React web UI (`Phase 5`).
-- **Organizer PDF Integrity:** [WCE_Hackathon_2027_PS3.pdf](../WCE_Hackathon_2027_PS3.pdf) (`69,179` bytes) verified unmodified.
+- **specification PDF Integrity:** the project specification PDF (`69,179` bytes) verified unmodified.

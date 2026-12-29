@@ -234,12 +234,12 @@ describe("Package 4 core React components", () => {
     };
 
     render(<ValidationAssessmentPanel assessment={assessment} />);
-    const toggleBtn = screen.getByRole("button", { name: /Inspect Axis Details/i });
+    const toggleBtn = screen.getByRole("button", { name: /Show details/i });
     expect(toggleBtn).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText("L2 = 0.04%")).not.toBeInTheDocument();
 
     fireEvent.click(toggleBtn);
-    expect(screen.getByRole("button", { name: /Compact View/i })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: /Hide details/i })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("L2 = 0.04%")).toBeInTheDocument();
   });
 
@@ -278,7 +278,7 @@ describe("Package 4 core React components", () => {
       />,
     );
 
-    const nxInput = screen.getByLabelText("Spatial nx (odd)");
+    const nxInput = screen.getByLabelText("Points in x (odd)");
     fireEvent.change(nxInput, { target: { value: "100" } });
     expect(screen.getByText(/nx must be an odd integer in \[3, 201\]\./)).toBeInTheDocument();
 

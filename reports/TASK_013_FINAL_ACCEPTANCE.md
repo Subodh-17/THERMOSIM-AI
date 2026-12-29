@@ -3,7 +3,7 @@
 **Scope:** Independent Review Remediation & Production Engineering Hardening (`master`)  
 **Baseline Commit:** `f57faf2a0fc759a61f817c9d0eae782d56507735` (`f57faf2`)  
 **Verified Code & Test Head:** `9f9123b` (`e4e94ed` + `a85ab48` + `f32fd62` + `2006f1d` + `9f9123b`)  
-**Overall Verdict:** **`PASS — WORKSTATION & HACKATHON DEMO READY (WITH DOCUMENTED REMOTE DEPLOYMENT BOUNDARY)`**
+**Overall Verdict:** **`PASS — WORKSTATION DEMO READY (WITH DOCUMENTED REMOTE DEPLOYMENT BOUNDARY)`**
 
 ---
 
@@ -44,4 +44,4 @@ All verification gates were executed cleanly after the final code/test commit (`
    - **Enforced Today:** Loopback-only default bind (`127.0.0.1` / `localhost` / `::1`, overridable only with `THERMOSIM_ALLOW_REMOTE=1`), explicit local CORS origins (`allow_credentials=False`), grid/RAM/VRAM/queue/compare admission caps, `allow_pickle=False` + SHA-256 verification (`409` on corruption), SQLite WAL persistence with `backend.lock`, and zero traceback leakage.
    - **Gated Before Internet / Shared Exposure (Design Only in `TASK_013_PRODUCTION_SECURITY_DESIGN.md`):** External OIDC/JWT authentication, DB-backed RBAC & tenant isolation (`SCHEMA_VERSION = 2` `owner_sub`), TLS 1.3 reverse proxy termination, per-identity rate limiting, narrowed CORS headers, Prometheus/OTel metrics, container/CI packaging, and isolated `.venv` without `--system-site-packages` (`P-ENV-01`).
 2. **Remaining `SimulationManager` Refactoring (`A-M-MOD` Phase 2–5):** `CanonicalCaseCatalog` extraction is complete (`2,816` lines remaining in `services.py`); extraction of `ProblemResolver`, `ReferenceComparator`, `ResultsPresenter`, and `SimulationExecutor` remains queued for future cleanup sprints per [TASK_013_SIMULATION_MANAGER_REFACTOR.md](TASK_013_SIMULATION_MANAGER_REFACTOR.md).
-3. **Previously Deferred Non-Blocking Items Preserved in `reports/TASK_006_PACKAGE_3_RISK_REGISTER.md`:** `P3-L-2`, `P3-L-3`, `L-4` part (2), `R-12`/`L-1`, `D-10`, `G-23`/`L-1` legacy `init_weights_sha256`, and `PS3-3.3-GH-01` (domain decomposition `NOT DEMONSTRATED`).
+3. **Previously Deferred Non-Blocking Items Preserved in `reports/TASK_006_PACKAGE_3_RISK_REGISTER.md`:** `P3-L-2`, `P3-L-3`, `L-4` part (2), `R-12`/`L-1`, `D-10`, `G-23`/`L-1` legacy `init_weights_sha256`, and `SPEC-3.3-GH-01` (domain decomposition `NOT DEMONSTRATED`).

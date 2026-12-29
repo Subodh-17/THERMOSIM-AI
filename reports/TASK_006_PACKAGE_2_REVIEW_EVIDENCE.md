@@ -12,7 +12,7 @@ All commands were run from the workspace root on Windows 11, with Python 3.11.0 
 | HEAD | `git log --oneline -1` | `17f40a4 TASK 006 Package 1 …` | OK |
 | Package 2 change set | `git status --short`, `git diff --stat HEAD` | 12 modified: `PROGRESS.md`, 5 frontend files, `reports/TASK_006_GAP_AND_RISK_REGISTER.md`, 4 backend files, `tests/test_frontend_e2e.py`. 6 new: `src/thermosim/backend/validation.py`, `tests/test_package2_scientific_integrity.py`, 4 Package 2 reports. Total +954/−76 in tracked files | — |
 | Scientific modules untouched | `git diff --quiet HEAD -- src/thermosim/physics src/thermosim/pinn src/thermosim/reference src/thermosim/parallel experiments` | exit 0, no diff | PASS |
-| Organiser PDF | `sha256sum WCE_Hackathon_2027_PS3.pdf` | `7011a8e7fc28b11e…` (matches the recorded hash) | PASS |
+| specification PDF | `sha256sum the project specification PDF | `7011a8e7fc28b11e…` (matches the recorded hash) | PASS |
 
 ## 2. Tests and build actually executed
 

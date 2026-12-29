@@ -144,9 +144,9 @@ test_backend_scientific_integration.py (4 tests) PASSED
 ============================= 22 passed in 57.89s =============================
 ```
 
-`certutil -hashfile WCE_Hackathon_2027_PS3.pdf SHA256` → `7011a8e7fc28b11e97426488b4785c0573d0dce86ccd58a3bd3d43033b7a35cf`. This **matches** `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`.
+`certutil -hashfile the project specification PDF SHA256` → `7011a8e7fc28b11e97426488b4785c0573d0dce86ccd58a3bd3d43033b7a35cf`. This **matches** `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`.
 
-`git status --short -- WCE_Hackathon_2027_PS3.pdf experiments/ src/thermosim/pinn src/thermosim/physics src/thermosim/reference` → no entries (only CRLF warnings for other files). Checkpoints, canonical `metrics.json`, PINN, physics and reference modules are unmodified.
+`git status --short -- the project specification PDF experiments/ src/thermosim/pinn src/thermosim/physics src/thermosim/reference` → no entries (only CRLF warnings for other files). Checkpoints, canonical `metrics.json`, PINN, physics and reference modules are unmodified.
 
 ---
 

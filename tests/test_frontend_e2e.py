@@ -132,8 +132,8 @@ def test_frontend_real_backend_e2e_and_visual_qa() -> None:
             # 1. Load Overview Dashboard & verify backend connectivity + 6 canonical cases
             t_nav0 = time.perf_counter()
             page.goto(fe_url, wait_until="networkidle")
-            page.get_by_role("heading", name="THERMOSIM AI", exact=True).wait_for(timeout=10000)
-            page.get_by_text("Physics-informed temperature prediction and heat-transfer simulation.").wait_for(timeout=5000)
+            page.get_by_role("heading", name="See how heat moves through metal", exact=True).wait_for(timeout=10000)
+            page.get_by_text("check them against a numerical or exact solution.").wait_for(timeout=5000)
             page.get_by_text("API v0.2.0").wait_for(timeout=10000)
             page.get_by_text("Connected").wait_for(timeout=10000)
             browser_metrics["overview_load_s"] = round(time.perf_counter() - t_nav0, 3)
@@ -152,18 +152,18 @@ def test_frontend_real_backend_e2e_and_visual_qa() -> None:
             # 3. Navigate to Workspace from Case-2B Configure button & verify input validation
             case2b_card = page.locator("article", has=page.get_by_role("heading", name="Case-2B", exact=True))
             case2b_card.get_by_role("button", name="Configure").click()
-            page.get_by_text("Canonical Configuration (Locked)").wait_for(timeout=5000)
+            page.get_by_text("Preset values (locked)").wait_for(timeout=5000)
 
-            nt_input = page.get_by_label("Time steps nt (odd)")
+            nt_input = page.get_by_label("Time steps (odd)")
             nt_input.fill("20")
             page.get_by_text("nt must be an odd integer").wait_for(timeout=5000)
-            assert page.get_by_role("button", name="Run Simulation").is_disabled()
+            assert page.get_by_role("button", name="Run simulation").is_disabled()
             nt_input.fill("21")
             page.screenshot(path=str(shot_dir / "02_workspace_case2b_desktop.png"), full_page=True)
 
             # 4. Submit real canonical Case-2B StepLiftedHeatPINN simulation & wait for completion -> Results tab
             t_run0 = time.perf_counter()
-            page.get_by_role("button", name="Run Simulation").click()
+            page.get_by_role("button", name="Run simulation").click()
             page.get_by_test_id("primary-temperature-plot").wait_for(timeout=30000)
             badge = page.get_by_test_id("overall-validation-badge")
             badge.wait_for(timeout=5000)
@@ -183,12 +183,12 @@ def test_frontend_real_backend_e2e_and_visual_qa() -> None:
             time.sleep(0.6)
             page.get_by_role("button", name="Pause animation").click()
 
-            page.get_by_role("button", name="Switch to 3D Surface").click()
+            page.get_by_role("button", name="Show 3D surface").click()
             page.locator('[data-testid="primary-temperature-plot"] .plot-container').wait_for(timeout=5000)
-            page.get_by_role("button", name="Switch to 2D Heatmap").click()
+            page.get_by_role("button", name="Show 2D map").click()
 
             # 6. Scientific Charts tab (T vs t, Spatial Slices, Energy Balance, Boundary Flux)
-            page.get_by_role("tab", name="Scientific Charts").click()
+            page.get_by_role("tab", name="Charts").click()
             page.get_by_test_id("temp-vs-time-chart").wait_for(timeout=5000)
             page.get_by_test_id("spatial-slice-chart").wait_for(timeout=5000)
             page.get_by_test_id("energy-conservation-chart").wait_for(timeout=5000)
@@ -196,23 +196,23 @@ def test_frontend_real_backend_e2e_and_visual_qa() -> None:
             page.screenshot(path=str(shot_dir / "04_scientific_charts_desktop.png"), full_page=True)
 
             # 7. PINN vs Reference comparison tab (real Crank-Nicolson solve on Case-2B)
-            page.get_by_role("tab", name="PINN vs Reference").click()
+            page.get_by_role("tab", name="Compare").click()
             t_cmp0 = time.perf_counter()
-            page.get_by_role("button", name="Run Reference Comparison").click()
+            page.get_by_role("button", name="Compare with the reference").click()
             page.get_by_test_id("compare-error-heatmap").wait_for(timeout=30000)
-            page.get_by_text("Relative L2 (Delta T)").wait_for(timeout=5000)
+            page.get_by_text("Relative L2 (ΔT)").wait_for(timeout=5000)
             page.get_by_test_id("coarse-vs-validated-panel").wait_for(timeout=5000)
             page.get_by_test_id("canonical-baseline-panel").wait_for(timeout=5000)
             browser_metrics["case2b_compare_render_s"] = round(time.perf_counter() - t_cmp0, 3)
             page.screenshot(path=str(shot_dir / "05_pinn_vs_reference_desktop.png"), full_page=True)
 
             # 8. Provenance & Export tab check
-            page.get_by_role("tab", name="Metadata & Export").click()
+            page.get_by_role("tab", name="Details and export").click()
             page.get_by_text("step_lifted").wait_for(timeout=5000)
             page.get_by_text("67861bf81e55").wait_for(timeout=5000)
-            page.get_by_text("Evaluation Metric Definitions").wait_for(timeout=5000)
+            page.get_by_text("How the errors are calculated").wait_for(timeout=5000)
             with page.expect_download() as dl_info:
-                page.get_by_role("button", name="Export Full JSON").click()
+                page.get_by_role("button", name="Export JSON").click()
             dl_path = dl_info.value.path()
             import json as _json
             with open(dl_path, encoding="utf-8") as _fh:
@@ -232,10 +232,10 @@ def test_frontend_real_backend_e2e_and_visual_qa() -> None:
             assert len(csv_lines) == 4 + 51 * 51
 
             # 9. Workflow D: Custom Copper + Gaussian + Reference simulation -> Unvalidated results
-            page.get_by_role("button", name="Simulation Workspace").click()
-            page.get_by_role("button", name="Canonical Configuration (Locked)").click()
-            page.get_by_text("Custom Configuration Warning:").wait_for(timeout=5000)
-            assert page.get_by_text("Custom Overrides Active (Unvalidated)").is_visible()
+            page.get_by_role("button", name="Simulation", exact=True).click()
+            page.get_by_role("button", name="Preset values (locked)").click()
+            page.get_by_text("Custom values are not validated.").wait_for(timeout=5000)
+            assert page.get_by_text("Custom values (not validated)").is_visible()
 
             page.locator("#mat-name").fill("Copper Custom")
             page.locator("#mat-k").fill("400.0")
@@ -244,11 +244,11 @@ def test_frontend_real_backend_e2e_and_visual_qa() -> None:
             page.locator("#ic-kind").select_option("gaussian_hotspot")
             page.locator("#grid-nx").fill("31")
             page.locator("#grid-ny").fill("31")
-            page.get_by_label("Time steps nt (odd)").fill("11")
+            page.get_by_label("Time steps (odd)").fill("11")
             page.locator("#exec-mode").select_option("reference")
 
             t_cust0 = time.perf_counter()
-            page.get_by_role("button", name="Run Simulation").click()
+            page.get_by_role("button", name="Run simulation").click()
             page.get_by_test_id("primary-temperature-plot").wait_for(timeout=30000)
             page.get_by_text("Unvalidated Custom / On-Demand").wait_for(timeout=5000)
             page.get_by_text("Reference Solver (2D Sparse Crank-Nicolson (splu))").wait_for(timeout=5000)
@@ -256,14 +256,14 @@ def test_frontend_real_backend_e2e_and_visual_qa() -> None:
             page.screenshot(path=str(shot_dir / "07_custom_results_desktop.png"), full_page=True)
 
             # 10. Workflow E1: Live Job Cancellation via Workspace UI
-            page.get_by_role("button", name="Simulation Workspace").click()
+            page.get_by_role("button", name="Simulation", exact=True).click()
             page.locator("#compute-device").select_option("cpu")
             page.locator("#exec-mode").select_option("pinn_train")
             page.locator("#train-steps").fill("350")
             page.locator("#train-nint").fill("1024")
             page.locator("#grid-nx").fill("15")
             page.locator("#grid-ny").fill("15")
-            page.get_by_role("button", name="Run Simulation").click()
+            page.get_by_role("button", name="Run simulation").click()
             cancel_btn = page.locator("button", has_text="Cancel (")
             cancel_btn.wait_for(timeout=10000)
             cancel_btn.click()
@@ -301,7 +301,7 @@ def test_frontend_real_backend_e2e_and_visual_qa() -> None:
             servers.remove(be)
 
             page.get_by_role("button", name="API v0.2.0").click()
-            page.get_by_role("button", name="Backend Offline").wait_for(timeout=10000)
+            page.get_by_role("button", name="Server offline").wait_for(timeout=10000)
             page.screenshot(path=str(shot_dir / "10_backend_offline_desktop.png"), full_page=True)
 
             # Restart backend on same port and recover
@@ -310,7 +310,7 @@ def test_frontend_real_backend_e2e_and_visual_qa() -> None:
             servers.append(be)
             wait_http_ok(f"http://127.0.0.1:{api_port}/api/health", be)
 
-            page.get_by_role("button", name="Backend Offline").click()
+            page.get_by_role("button", name="Server offline").click()
             page.get_by_text("Connected").wait_for(timeout=10000)
             page.get_by_text("API v0.2.0").wait_for(timeout=10000)
             page.screenshot(path=str(shot_dir / "11_backend_reconnected_desktop.png"), full_page=True)

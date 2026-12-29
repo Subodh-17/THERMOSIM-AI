@@ -1,7 +1,7 @@
 # TASK 005A — Pre-Implementation & Backend Architecture Report
 
 **Date:** 2026-12-15  
-**Project:** THERMOSIM AI (WCE Hackathon 2027 Problem Statement 3)  
+**Project:** THERMOSIM AI (project specification  
 **Scope:** Preflight safety verification and production FastAPI backend architecture (`src/thermosim/backend/`) built around the validated PINN, reference-solver, physics, and parallel compute engine.
 
 ---
@@ -11,11 +11,11 @@
 1. **Git State (`HEAD`, Branch, & Uncommitted Changes Preservation):**
    - Active branch: `master`
    - Base commit (`HEAD`): `ce98ffbcadf2ffb91eb8095bd00d1014a994dcd0`
-   - Working tree status prior to TASK 005A: contains verified uncommitted Task 004F.5–004F.8 deliverables (`M` across `src/thermosim/{pinn,parallel}/`, `experiments/`, `tests/`, `DECISIONS.md` (`ADR-025`), `PROGRESS.md`, `PS3_REQUIREMENTS_TRACEABILITY.md`, and untracked canonical evidence under `experiments/pinn/outputs/`, `experiments/benchmarks/outputs/`, `tests/test_pinn/test_step_lifted_integration.py`, and `reports/TASK_004F*`).
+   - Working tree status prior to TASK 005A: contains verified uncommitted Task 004F.5–004F.8 deliverables (`M` across `src/thermosim/{pinn,parallel}/`, `experiments/`, `tests/`, `DECISIONS.md` (`ADR-025`), `PROGRESS.md`, `REQUIREMENTS_TRACEABILITY.md`, and untracked canonical evidence under `experiments/pinn/outputs/`, `experiments/benchmarks/outputs/`, `tests/test_pinn/test_step_lifted_integration.py`, and `reports/TASK_004F*`).
    - Governance compliance: all pre-existing uncommitted files and historical checkpoints (`Case-2B_p1_previous_canonical` `384763f4b6cb95e6`, `Case-2B_p15` `61c57249ff90c0d9`, `C1..C3`, `outputs_legacy_mlp_backup/`) are preserved untouched; no `git commit`, `git push`, or deployment actions are performed.
 
 2. **Controlling Primary Source Verification:**
-   - [`WCE_Hackathon_2027_PS3.pdf`](../WCE_Hackathon_2027_PS3.pdf) SHA-256: `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF` (verified identical, unaltered).
+   - the project specification PDF SHA-256: `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF` (verified identical, unaltered).
    - Requirement classification strictly preserves MUST-HAVE (PINN physics/equations/BCs/conservation/prediction/parallel computation + temperature prediction/propagation visuals/parallel training/benchmarking + §3.5 metadata) vs GOOD-TO-HAVE (PINN-based application, interactive inputs, animated heat propagation, reference comparison plots, multiple physical configurations, 2D/3D visualizations).
 
 3. **Canonical Engine & Checkpoints Inventory:**

@@ -1,7 +1,7 @@
 # TASK 014 — Production-Readiness Gap Assessment (Phase 3)
 
 **Target State:** `master @ 3b5bd13`  
-**Overall Classification:** **Workstation / Hackathon Demo Ready (`PASS`); Multi-User / Internet-Exposed Production Blocked (`NOT READY`)**
+**Overall Classification:** **Workstation / Project Demo Ready (`PASS`); Multi-User / Internet-Exposed Production Blocked (`NOT READY`)**
 
 > [!CAUTION]
 > **Deployment Boundary Fact Check:** Enabling `THERMOSIM_ALLOW_REMOTE=1` only disables the loopback bind check (`src/thermosim/backend/core.py:128-134`); it provides **zero** authentication, authorization, encryption, rate limiting, or tenant isolation.

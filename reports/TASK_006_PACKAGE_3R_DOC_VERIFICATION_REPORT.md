@@ -25,7 +25,7 @@
 
 - Traceability verified line-by-line against `TASK_006_PACKAGE_3_FINAL_INDEPENDENT_REVIEW.md` (§2 Low/Info), `TASK_006_PACKAGE_3_FINAL_INDEPENDENT_EVIDENCE.md`, `TASK_006_PACKAGE_3R_FINAL_INDEPENDENT_REVIEW.md` (§8), and `TASK_006_PACKAGE_3R_FINAL_INDEPENDENT_EVIDENCE.md` (§E-8).
 - Checked for duplicate or contradictory risk IDs: `L-1` remains linked to `R-12`, `L-2..L-5` and `I-3` occupy dedicated §2b tables, and Package 2S's `L-1..L-4` in `TASK_006_GAP_AND_RISK_REGISTER.md` are untouched and distinct.
-- Zero code, test, configuration, checkpoint, or PDF modifications: verified `git diff` touches only Markdown documentation/registers since `3R` independent test run; `WCE_Hackathon_2027_PS3.pdf` SHA-256 unchanged (`7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`), branch `master`, `HEAD` `cd6a6761eace95bb5b6d8d373cbe0075b6ee3335`, `runs/` absent.
+- Zero code, test, configuration, checkpoint, or PDF modifications: verified `git diff` touches only Markdown documentation/registers since `3R` independent test run; the project specification PDF SHA-256 unchanged (`7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`), branch `master`, `HEAD` `cd6a6761eace95bb5b6d8d373cbe0075b6ee3335`, `runs/` absent.
 
 ---
 

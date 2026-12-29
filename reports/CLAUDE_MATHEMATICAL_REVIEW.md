@@ -100,4 +100,4 @@
 - **Training parity:** the $|\Delta e_{L_2}| \le 0.5\%$ gate between CPU and GPU training will be noisy, because the two runs follow different floating-point paths. Use a statistic over several seeds rather than single runs.
 - **TF32 flags:** recent PyTorch is moving these to a newer `fp32_precision` API, and runtime verification should confirm TF32 is actually off on `torch 2.14`.
 
-*(Scope note from Claude Pro: Did not audit `WCE_Hackathon_2027_PS3.pdf`, `PS3_REQUIREMENTS_TRACEABILITY.md`, or `MATHEMATICAL_RISK_REGISTER.md` in depth; Robin estimate in item 2 has roughly $\pm 30\%$ margin, leaving the conclusion unchanged.)*
+*(Scope note from Claude Pro: Did not audit the project specification PDF, `REQUIREMENTS_TRACEABILITY.md`, or `MATHEMATICAL_RISK_REGISTER.md` in depth; Robin estimate in item 2 has roughly $\pm 30\%$ margin, leaving the conclusion unchanged.)*

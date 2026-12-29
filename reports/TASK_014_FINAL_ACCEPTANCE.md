@@ -2,7 +2,7 @@
 
 **Target Baseline:** `master @ 3b5bd13817460ae8b6b2065b12c81b98f89bd701` (`3b5bd13`)  
 **Release-Gate Code Commit:** `9f9123b` (`0` source/test/science commits or working-tree changes after `9f9123b`)  
-**Overall Audit Verdict:** **`PASS — REPOSITORY INTEGRITY VERIFIED; WORKSTATION/HACKATHON-READY, MULTI-USER PRODUCTION GATED`**
+**Overall Audit Verdict:** **`PASS — REPOSITORY INTEGRITY VERIFIED; WORKSTATION-READY, MULTI-USER PRODUCTION GATED`**
 
 ---
 

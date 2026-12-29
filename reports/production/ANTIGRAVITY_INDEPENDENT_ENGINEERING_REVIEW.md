@@ -2,7 +2,7 @@
 
 **Reviewer:** Antigravity (independent read-only audit; separate from implementing agent Claude Code)
 **Date:** 2026-12-21 (IST / UTC)
-**Project Root:** `F:\wce 2027 thermosim AI\`
+**Project Root:** `<repo>`
 **Exact Git Range Reviewed:** `f6bda9440b097d695e5c0915894045c738f7397f..54e130d0b1b4588ee1a30c30ec7afbc4198ad2b2` (`HEAD = 54e130d`)
 **Note on Review Package Drift:** `reports/production/INDEPENDENT_REVIEW_PACKAGE.md` pins `f6bda94..db30f39`; this review inspects the full actual range through `HEAD` (`54e130d`), which additionally includes `7c25d05`, `744b94e`, `2becd42`, `2d68bb2`, `4ec02af` (`B-01` nav fix), and `54e130d`.
 
@@ -188,7 +188,7 @@ Clearly separated verification levels:
 
 ## 13. Final Acceptance Recommendation
 
-**Accept `54e130d` as `PASS WITH LIMITATIONS`** for the current `$0/month` hackathon/demo production release: no Critical or High defect was found, all MUST-HAVE scientific/security/isolation properties hold, and live production endpoints + CI are healthy.
+**Accept `54e130d` as `PASS WITH LIMITATIONS`** for the current `$0/month` project/demo production release: no Critical or High defect was found, all MUST-HAVE scientific/security/isolation properties hold, and live production endpoints + CI are healthy.
 
 **Before any high-volume or slow-uplink multi-user rollout**, prioritize fixing **`IR-MED-01`** (upload client timeout/fresh-URL retry alignment) and **`IR-LOW-02`** / **`IR-LOW-03`** (`artifact_store_auth_error` retry wording and `audit_log` index), and run `pip-audit` in a clean environment.
 

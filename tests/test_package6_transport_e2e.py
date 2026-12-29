@@ -115,10 +115,10 @@ def test_package6_binary_2d_transport_full_resolution_and_comparison_e2e() -> No
             page.get_by_text("Connected").wait_for(timeout=10000)
 
             # 1. Run 2D canonical Case-2B (101x101x101) -> auto-downsampled binary float32 preview
-            page.get_by_role("button", name="Simulation Workspace", exact=True).click()
+            page.get_by_role("button", name="Simulation", exact=True).click()
             page.locator("#case-select").select_option("Case-2B")
-            page.get_by_role("button", name="Use Validated Grid", exact=False).click()
-            page.get_by_role("button", name="Run Simulation").click()
+            page.get_by_role("button", name="Use validated grid", exact=False).click()
+            page.get_by_role("button", name="Run simulation").click()
             page.get_by_test_id("primary-temperature-plot").wait_for(timeout=60000)
             page.get_by_text("binary/float32").wait_for(timeout=5000)
             page.get_by_text("101x101x101 full evaluation").wait_for(timeout=5000)
@@ -129,21 +129,21 @@ def test_package6_binary_2d_transport_full_resolution_and_comparison_e2e() -> No
             assert preview_res[0]["content_length"] is not None and preview_res[0]["content_length"] < 700_000
 
             # 2. Switch to Scientific Charts -> line cuts render from typed arrays without error
-            page.get_by_role("tab", name="Scientific Charts").click()
+            page.get_by_role("tab", name="Charts").click()
             page.get_by_test_id("spatial-slice-chart").wait_for(timeout=10000)
 
             # 3. Run Comparison (include_fields=true) -> binary float32 (< 1.2 MB vs 5.1 MB JSON)
-            page.get_by_role("tab", name="PINN vs Reference").click()
-            page.get_by_role("button", name="Run Reference Comparison").click()
-            page.get_by_text("Relative L2 (Delta T)").wait_for(timeout=45000)
+            page.get_by_role("tab", name="Compare").click()
+            page.get_by_role("button", name="Compare with the reference").click()
+            page.get_by_text("Relative L2 (ΔT)").wait_for(timeout=45000)
 
             cmp_obs = [r for r in observed if "/compare" in r["url"]]
             assert cmp_obs and cmp_obs[0]["content_type"] == "application/octet-stream"
             assert cmp_obs[0]["encoding_hdr"] == "tsim-v1-float32"
             assert cmp_obs[0]["content_length"] is not None and cmp_obs[0]["content_length"] < 1_200_000
 
-            # 4. On-demand Load Full Resolution -> upgrades to lossless float64 binary (101x101x101)
-            page.get_by_role("button", name="Load Full Resolution").click()
+            # 4. On-demand Load full resolution -> upgrades to lossless float64 binary (101x101x101)
+            page.get_by_role("button", name="Load full resolution").click()
             page.get_by_text("binary/float64").wait_for(timeout=25000)
             full_obs = [r for r in observed if "/results" in r["url"] and "dtype=float64" in r["url"]]
             assert full_obs and full_obs[0]["content_type"] == "application/octet-stream"

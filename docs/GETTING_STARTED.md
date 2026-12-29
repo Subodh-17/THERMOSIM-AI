@@ -79,10 +79,10 @@ Open <http://127.0.0.1:5173>. The dev server forwards `/api` to the backend on p
 
 ## 7. Run a simulation
 
-1. Open **Simulation Workspace**.
+1. Open **Simulation**.
 2. Pick a canonical case (for example **Case-0**) and keep the pretrained PINN model.
-3. Press **Run**. The run appears in *Session Simulation History*.
-4. Open **Results & Visualisation** to see the temperature field, the PINN vs reference comparison and the energy audit.
+3. Press **Run**. The run appears in *Simulation history* on the Overview page.
+4. Open **Results** to see the temperature field, the PINN vs reference comparison and the energy audit.
 
 Custom inputs are allowed within limits (for a run: at most 401 time steps and 250,000 grid values; for training a small network: at most 2,000 training steps and 4,096 training points) and are always labelled **unvalidated**: only the five canonical cases have audited accuracy. Case-1C is reference-only (Crank–Nicolson), with no pretrained PINN.
 

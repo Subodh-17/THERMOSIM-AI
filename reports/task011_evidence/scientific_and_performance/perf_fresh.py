@@ -1,7 +1,7 @@
 """TASK 011 fresh, small-scope performance probe (in-process TestClient, scratch runs dir). Not comparable to historical benchmarks."""
 import json, statistics, sys, time
 from pathlib import Path
-sys.path.insert(0, r"F:/wce 2027 thermosim AI")
+sys.path.insert(0, r"<repo>")
 from fastapi.testclient import TestClient
 from thermosim.backend.app import create_app
 from thermosim.backend.core import BackendSettings

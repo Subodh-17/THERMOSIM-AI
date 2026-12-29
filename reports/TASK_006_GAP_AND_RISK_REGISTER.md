@@ -13,7 +13,7 @@
 
 **Result (Initial Baseline): 0 Critical · 7 High · 15 Medium · 9 Low.**  
 **Current Open Status (Post-Package 8 Commit `97b2db5` & TASK 009 Acceptance Audit):** **0 Critical · 0 High · 0 Medium · 0 Actionable Low · 6 Recorded / Non-Blocking / Deferred Low (`G-23`, `L-1`, `L-P4-03`, `L-P7-01..L-P7-03`).**  
-*(Final PS3 audit outcome in `reports/TASK_009_FINAL_READINESS_VERDICT.md`: `10/10 MUST-HAVE PASS`, `10/11 GOOD-TO-HAVE PASS` with `PS3-3.3-GH-01` domain decomposition `NOT DEMONSTRATED`; Package 8 `self` subagent hit `429` quota, verified via full diff audit + fresh `216 passed in 1281.16s`.)*
+*(Final specification audit outcome in `reports/TASK_009_FINAL_READINESS_VERDICT.md`: `10/10 MUST-HAVE PASS`, `10/11 GOOD-TO-HAVE PASS` with `SPEC-3.3-GH-01` domain decomposition `NOT DEMONSTRATED`; Package 8 `self` subagent hit `429` quota, verified via full diff audit + fresh `216 passed in 1281.16s`.)*
 
 Every finding below was reproduced from code or a live run. None is taken from a previous report.
 
@@ -78,7 +78,7 @@ Every finding below was reproduced from code or a live run. None is taken from a
 | A-L-1..A-L-5 (new) | Raw enums in UI, locked-field affordance, header/mobile nav, no global run context, generic palette | **Fixed** (TASK 011 design system v2) | `TASK_011_UI_UX_DESIGN_AUDIT.md` |
 | A-L-6 (new) | `services.py` size (2,827 lines) | **Deferred** (no defect; refactor not justified) | `TASK_011_FORENSIC_AUDIT.md` |
 | P3 L-4 (1) / L-5 | Startup store-lock leak; evict unlink before commit | **Fixed** (TASK 011) | `TASK_011_BACKEND_QUALITY_REPORT.md` |
-| P3 L-2, L-3, L-4 (2), R-12, D-10, G-23/L-1, PS3-3.3-GH-01 | Carried items | **Unchanged** (Open / Deferred / Accepted / Not demonstrated) | `TASK_006_PACKAGE_3_RISK_REGISTER.md`, `TASK_009_FINAL_READINESS_VERDICT.md` |
+| P3 L-2, L-3, L-4 (2), R-12, D-10, G-23/L-1, SPEC-3.3-GH-01 | Carried items | **Unchanged** (Open / Deferred / Accepted / Not demonstrated) | `TASK_006_PACKAGE_3_RISK_REGISTER.md`, `TASK_009_FINAL_READINESS_VERDICT.md` |
 | A-INFO-1 (new) | Node is v22.18.0 / npm 10.9.3, not the 24.14.0 / 11.9.0 in the TASK 011 brief | Recorded | `TASK_011_FORENSIC_AUDIT.md` |
 
 ## 4. Prioritised remediation plan (bounded work packages)

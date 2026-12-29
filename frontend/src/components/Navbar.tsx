@@ -40,8 +40,8 @@ export function Navbar({
 }: NavbarProps) {
   const navItems: { id: ActiveTab; label: string; icon: typeof Layers; disabled?: boolean }[] = [
     { id: "overview", label: "Overview", icon: Layers },
-    { id: "workspace", label: "Simulation Workspace", icon: SlidersHorizontal },
-    { id: "results", label: "Results & Visualisation", icon: Activity, disabled: !hasResults },
+    { id: "workspace", label: "Simulation", icon: SlidersHorizontal },
+    { id: "results", label: "Results", icon: Activity, disabled: !hasResults },
     { id: "benchmarks", label: "Benchmarks", icon: Gauge },
   ];
 
@@ -132,11 +132,11 @@ export function Navbar({
         <div className="flex h-14 shrink-0 items-center gap-2.5">
           <Flame className="h-5 w-5 shrink-0" style={{ color: "var(--accent-fg)" }} aria-hidden="true" />
           <div className="leading-tight">
-            <span className="text-[15px] font-semibold tracking-wide" style={{ color: "var(--text-primary)" }}>
+            <span className="text-base font-semibold tracking-wide" style={{ color: "var(--text-primary)" }}>
               THERMOSIM AI
             </span>
             <p className="hidden text-xs 2xl:block" style={{ color: "var(--text-muted)" }}>
-              Physics-Informed Heat Transfer Simulation
+              Heat transfer simulation
             </p>
           </div>
         </div>
@@ -179,16 +179,16 @@ export function Navbar({
                 key={item.id}
                 type="button"
                 disabled={item.disabled}
-                title={item.disabled ? "Run a simulation, or open one from Session History, first" : undefined}
+                title={item.disabled ? "Run a simulation, or open one from your simulation history, first" : undefined}
                 onClick={() => onSelectTab(item.id)}
                 aria-current={active ? "page" : undefined}
-                className="-mb-px flex h-11 shrink-0 items-center gap-1.5 border-b-2 px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 lg:h-14"
+                className="-mb-px flex h-11 shrink-0 items-center gap-1.5 border-b-2 px-2.5 text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 lg:h-14"
                 style={{
                   borderColor: active ? "var(--accent-fg)" : "transparent",
                   color: active ? "var(--text-primary)" : item.disabled ? "var(--text-muted)" : "var(--text-secondary)",
                 }}
               >
-                <Icon className="h-4 w-4 shrink-0" style={active ? { color: "var(--accent-fg)" } : undefined} aria-hidden="true" />
+                <Icon className="hidden h-4 w-4 shrink-0 sm:block" style={active ? { color: "var(--accent-fg)" } : undefined} aria-hidden="true" />
                 <span>{item.label}</span>
               </button>
             );
@@ -231,7 +231,7 @@ export function Navbar({
                   <span className="max-w-[140px] truncate">{authSession.email ?? authSession.subject ?? "Signed in"}</span>
                   {authSession.role && (
                     <span
-                      className="rounded border px-1 text-[10px] uppercase"
+                      className="rounded border px-1 text-xs"
                       style={{ borderColor: "var(--border-strong)", color: "var(--text-muted)" }}
                     >
                       {authSession.role}
@@ -274,14 +274,14 @@ export function Navbar({
             ) : (
               <span
                 data-testid="auth-unconfigured-badge"
-                className="hidden rounded border px-2 py-1 text-[11px] font-medium sm:inline-flex"
+                className="hidden rounded border px-2 py-1 text-xs font-medium sm:inline-flex"
                 style={{
                   backgroundColor: "var(--warn-bg)",
                   borderColor: "var(--warn-border)",
                   color: "var(--warn-fg)",
                 }}
               >
-                Auth Unconfigured
+                Sign-in not set up
               </span>
             )
           )}
@@ -322,7 +322,7 @@ export function Navbar({
                     ? "Connecting…"
                     : connectionState === "reconnecting"
                       ? "Reconnecting…"
-                      : "Backend Offline";
+                      : "Server offline";
             const badgeStyle = isConnected
               ? { backgroundColor: "var(--pass-bg)", borderColor: "var(--pass-border)", color: "var(--pass-fg)" }
               : isTransitional
@@ -333,7 +333,7 @@ export function Navbar({
               <button
                 type="button"
                 onClick={onRefreshHealth}
-                title="Refresh backend connectivity status"
+                title="Check the server connection again"
                 className="inline-flex h-11 items-center gap-2 rounded border px-2.5 text-xs font-medium transition-colors sm:h-8"
                 style={badgeStyle}
               >

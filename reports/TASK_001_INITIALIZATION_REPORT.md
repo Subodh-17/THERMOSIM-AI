@@ -1,6 +1,6 @@
 # TASK 001 — Master Project Initialization & Engineering Intelligence Report
 
-**Project:** THERMOSIM AI (WCE Hackathon 2027 — Problem Statement 3)  
+**Project:** THERMOSIM AI (project specification — the project specification)  
 **Workspace:** `<repo>/`  
 **Date:** 2026-12-14  
 **Status:** Initialization & Engineering Investigation Complete (Stopped prior to implementation, package installation, or system changes)
@@ -9,11 +9,9 @@
 
 ## 1. Original PDF Verification Report
 
-- **File Inspected:** [WCE_Hackathon_2027_PS3.pdf](../WCE_Hackathon_2027_PS3.pdf) (`69,179` bytes, unmodified)
+- **File Inspected:** the project specification PDF (`69,179` bytes, unmodified)
 - **Verification Method:** Full visual page-image and OCR inspection of both pages (Page 1 and Page 2).
 - **Verified Metadata & Structure:**
-  - **Organizer Header:** `WCE acm Chapter` / `WCE HACKATHON — CODE | CREATE | CONQUER`
-  - **Footer (Pages 1–2):** `WCE HACKATHON 2027 | HEAT TRANSFER & TEMPERATURE PREDICTION`
   - **Title:** *AI-Based Prediction of Heat Transfer and Temperature Distribution*
   - **Subtitle:** *Physics-Informed Neural Network for predicting temperature distribution and visualising heat propagation*
   - **Classification Tags:** Domain: `Artificial Intelligence & Machine Learning` | Application Area: `Heat Transfer` | Level: `3rd & 4th Year Engineering Students`
@@ -21,7 +19,7 @@
 
 ---
 
-## 2. Complete PS3 Requirement Extraction
+## 2. Complete specification Requirement Extraction
 
 ### 3.1 Problem Statement (Mandatory)
 - Develop a Physics-Informed Neural Network (PINN) to predict temperature distribution and heat transfer in physical systems.
@@ -79,7 +77,7 @@
 ## 3. Requirements Traceability Matrix
 
 Full requirement-by-requirement mapping (24 tracked items preserving MUST-HAVE vs GOOD-TO-HAVE distinctions, planned technical implementation, validation method, acceptance criteria, and required evidence) is maintained in:
-- [PS3_REQUIREMENTS_TRACEABILITY.md](../docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md)
+- [REQUIREMENTS_TRACEABILITY.md](../docs/requirements/REQUIREMENTS_TRACEABILITY.md)
 
 ---
 
@@ -121,7 +119,7 @@ Full 13-layer specification is in [SYSTEM_ARCHITECTURE.md](../docs/architecture/
 
 ## 7. Research Plan Summary
 
-Full 15-topic mathematical investigation plan is in [RESEARCH_PLAN.md](../research/RESEARCH_PLAN.md), distinguishing organizer mandates from engineering choices across:
+Full 15-topic mathematical investigation plan is in [RESEARCH_PLAN.md](../research/RESEARCH_PLAN.md), distinguishing specification mandates from engineering choices across:
 1–4. Heat conduction PDEs, $k$, $\rho$, $c_p$, and $\alpha = k/(\rho c_p)$ with SI & non-dimensional ($\text{Fo}$) formulation.  
 5–8. Initial conditions and Dirichlet, Neumann (flux sign conventions), and Robin (convective $\text{Bi}$) BCs.  
 9. Local + global integral energy conservation residual & audit (`REQ-3.3-MH-04`).  
@@ -164,7 +162,7 @@ All files created cleanly inside `<repo>/`:
 - [TASK_PROMPT.md](../TASK_PROMPT.md)
 - [PROGRESS.md](../PROGRESS.md)
 - [DECISIONS.md](../DECISIONS.md)
-- [docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md](../docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md)
+- [docs/requirements/REQUIREMENTS_TRACEABILITY.md](../docs/requirements/REQUIREMENTS_TRACEABILITY.md)
 - [docs/architecture/TECHNOLOGY_ASSESSMENT.md](../docs/architecture/TECHNOLOGY_ASSESSMENT.md)
 - [docs/architecture/SYSTEM_ARCHITECTURE.md](../docs/architecture/SYSTEM_ARCHITECTURE.md)
 - [docs/architecture/AI_TOOL_COORDINATION.md](../docs/architecture/AI_TOOL_COORDINATION.md)

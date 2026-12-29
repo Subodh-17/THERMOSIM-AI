@@ -20,7 +20,7 @@ Companion reports:
 |---|---|---|
 | Branch / HEAD | `master` @ `ce98ffb` ("Complete Task 004F …") | `git log` |
 | Working tree | **97 changed/untracked entries.** Everything from Task 004F.5 to Task 005D is uncommitted: the whole `frontend/`, `src/thermosim/backend/`, `tests/test_backend/`, the E2E/integration tests, ~60 reports, and the canonical checkpoints (89 MB in `experiments/pinn/outputs/`) | `git status --short` |
-| Organiser PDF | `WCE_Hackathon_2027_PS3.pdf` SHA-256 `7011a8e7…b7a35cf`. **Matches** the value in the TASK 006 brief. Not modified | `sha256sum` |
+| specification PDF | the project specification PDF SHA-256 `7011a8e7…b7a35cf`. **Matches** the value in the TASK 006 brief. Not modified | `sha256sum` |
 | Python | 3.11.0 (`.venv`) | `python --version` |
 | Node / npm | 22.18.0 / 10.9.3 | `node --version` |
 | PyTorch / CUDA | 2.14.0+cu130, CUDA available, RTX 5070 Laptop GPU, TF32 off | `/api/system/info` on a live server |
@@ -74,7 +74,7 @@ There is no endpoint to list jobs or history, and none for benchmarks or export.
 | C-5 | Live browser E2E, zero console errors, 3 viewports | E2E passed on re-run (Edge, headless). Console-error assertions are inside that test | **Confirmed (by test)**. Screenshots were reviewed for the UX baseline |
 | C-6 | GPU serialisation, 429 queue limit, thread cleanup | Covered by `test_fullstack_integration`. The live probe saw a stable thread count (85) and **no RSS growth** over 30 repeated runs (1,531 → 1,539 MB) | **Confirmed** |
 | C-7 | Cancellation works | Proven only for **queued** jobs (the unit test mocks execution). The training loop checks `cancel_check`. Inference, reference solve and energy audit are not interruptible (see the register) | **Partially confirmed** |
-| C-8 | "READY FOR HACKATHON DEMO" | The brief explicitly rejects demo-readiness as the success criterion. Restart recovery, run history, a light theme, frontend tests and locked backend dependencies are all absent | **Not applicable to TASK 006** |
+| C-8 | "READY FOR DEMO" | The brief explicitly rejects demo-readiness as the success criterion. Restart recovery, run history, a light theme, frontend tests and locked backend dependencies are all absent | **Not applicable to TASK 006** |
 
 Run-order caveat: the TASK 005D runbook requires `npm run build` before `pytest`, and the E2E test hard-fails if `dist/` is absent. That is correct behaviour, but it means the suite is not self-contained (see the register).
 

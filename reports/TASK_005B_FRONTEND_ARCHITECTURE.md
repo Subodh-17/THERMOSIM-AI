@@ -1,15 +1,15 @@
 # TASK 005B — Pre-Implementation & Frontend Architecture Report
 
 **Date:** 2026-12-15  
-**Project:** THERMOSIM AI (WCE Hackathon 2027 Problem Statement 3)  
+**Project:** THERMOSIM AI (project specification  
 **Scope:** Preflight safety verification and modular React + TypeScript frontend architecture consuming the validated Task 005A FastAPI backend without duplicating scientific physics in the browser.
 
 ---
 
 ## 1. Controlling Primary Source & Preflight Verification
 
-1. **Original Problem Statement ([`WCE_Hackathon_2027_PS3.pdf`](../WCE_Hackathon_2027_PS3.pdf)) Inspection:**
-   - Directly inspected both pages of the organizer PDF (`SHA-256: 7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`).
+1. **Original Problem Statement (the project specification PDF) Inspection:**
+   - Directly inspected both pages of the specification PDF (`SHA-256: 7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`).
    - Exact GOOD-TO-HAVE (Optional) UI deliverables mapped to Task 005B:
      - **§3.2 Problem Focus / §3.4 GH-01:** PINN-based software application predicting temperature distribution and visualising predicted heat propagation.
      - **§3.3 GH-02 / §3.4 GH-02:** Interactive simulation inputs / controls for changing material properties, initial temperatures, or thermal boundary conditions.
@@ -17,7 +17,7 @@
      - **§3.3 GH-04 / §3.4 GH-05:** Multiple physical configurations (1D/2D geometries, materials, Dirichlet/Neumann/Robin BCs).
      - **§3.3 GH-05 / §3.4 GH-04:** Prediction comparison against available analytical or numerical reference solution.
      - **§3.3 GH-06:** Additional visualisation (2D/3D temperature plots and temperature profiles at selected locations).
-   - Strict separation maintained: MUST-HAVE core engine items remain verified in `src/thermosim/{physics,pinn,reference,parallel}/` (`70 passed` in Task 005A) and UI conveniences/UX additions are labeled clearly outside organizer PDF wording.
+   - Strict separation maintained: MUST-HAVE core engine items remain verified in `src/thermosim/{physics,pinn,reference,parallel}/` (`70 passed` in Task 005A) and UI conveniences/UX additions are labeled clearly outside specification PDF wording.
 
 2. **Environment & Repository Safety:**
    - Git branch: `master`, `HEAD = ce98ffbcadf2ffb91eb8095bd00d1014a994dcd0`; existing uncommitted Task 004F.5–005A changes preserved untouched; zero commits/pushes executed.

@@ -1,7 +1,7 @@
 # TASK 005A — Original PDF Requirements Traceability Matrix
 
-**Controlling Primary Source:** [`WCE_Hackathon_2027_PS3.pdf`](../WCE_Hackathon_2027_PS3.pdf) (SHA-256 `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`, unaltered).  
-**Policy:** Organizer section structure, exact wording, and MUST-HAVE vs GOOD-TO-HAVE classification are preserved strictly. Proposed backend/engineering additions beyond explicit organizer requirements are labeled separately.
+**Controlling Primary Source:** the project specification PDF (SHA-256 `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`, unaltered).  
+**Policy:** Specification section structure, exact wording, and MUST-HAVE vs GOOD-TO-HAVE classification are preserved strictly. Proposed backend/engineering additions beyond explicit specification requirements are labeled separately.
 
 ---
 
@@ -26,7 +26,7 @@
 
 ## 2. Proposed Engineering Additions (Labeled Explicitly Outside PDF Text)
 
-The following items are architectural/production engineering safeguards added by our team beyond explicit organizer PDF text:
+The following items are architectural/production engineering safeguards added by our team beyond explicit specification PDF text:
 - `CheckpointCache` lazy multi-device weight caching & `gpu_lock` CUDA serialization (`src/thermosim/backend/core.py`)
 - Background `ThreadPoolExecutor` async job queue, `/status`, `/cancel`, timeout enforcement, and LRU eviction (`services.py`)
 - Pre-allocation grid/training caps (`max_total_grid_points`, `max_train_adam_steps`) & HTTP `422` / `429` resource rejection (`schemas.py`, `services.py`)

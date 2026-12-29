@@ -1,6 +1,6 @@
 # TASK 022 — Scientific Accuracy & Physics Re-Verification Report
 
-**Evidence Source:** [`reports/task022_evidence/scientific_and_parallel_verification.json`](file:///f:/wce%202027%20thermosim%20AI/reports/task022_evidence/scientific_and_parallel_verification.json)  
+**Evidence Source:** [`reports/task022_evidence/scientific_and_parallel_verification.json`](../reports/task022_evidence/scientific_and_parallel_verification.json)  
 **Hardware / Precision:** `NVIDIA GeForce RTX 5070 Laptop GPU` (`cuda:0`), `torch.backends.cuda.matmul.allow_tf32 = False`, `cudnn.allow_tf32 = False`.
 
 ---

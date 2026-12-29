@@ -28,8 +28,8 @@
 
 ---
 
-## 2. Repository & Organizer PDF Integrity
+## 2. Repository & specification PDF Integrity
 
 - **Git Initialization:** Initialized `.git` repository with `.gitignore` excluding `.venv/`, `__pycache__/`, `runs/`, `outputs/`, `.pytest_cache/`, `node_modules/`, and binary artifacts (`*.pt`, `*.npz`, `*.h5`).
-- **Original PDF Preserved:** `WCE_Hackathon_2027_PS3.pdf` (`69,179` bytes, timestamp `2026-12-09 13:19:22`) verified unchanged.
+- **Original PDF Preserved:** the project specification PDF (`69,179` bytes, timestamp `2026-12-09 13:19:22`) verified unchanged.
 - **Uninstalled Optional / Deferred Packages:** Neither `deepxde`, `mlflow`, nor unrelated packages were installed.

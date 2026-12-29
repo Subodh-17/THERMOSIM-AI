@@ -182,7 +182,7 @@ describe("App cold-start recovery UX", () => {
     expect(healthSpy).toHaveBeenCalledTimes(10);
     expect(screen.queryByTestId("backend-waking-banner")).not.toBeInTheDocument();
     expect(screen.getByTestId("backend-retry-button")).toBeInTheDocument();
-    expect(screen.getByText("Backend Offline")).toBeInTheDocument();
+    expect(screen.getByText("Server offline")).toBeInTheDocument();
 
     // Manual retry triggers a fresh attempt sequence.
     healthSpy.mockResolvedValueOnce(HEALTH_OK);

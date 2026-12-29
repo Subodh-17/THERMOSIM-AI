@@ -38,4 +38,4 @@
   1. **PostgreSQL 16 vs 18.6:** All live PostgreSQL verification ran against local `PostgreSQL 18.6`; `PostgreSQL 16` was not installed or tested on this host (`TASK_020_FINAL_TEST_EVIDENCE.md` §6).
   2. **Docker Image Build:** Blocked locally because Docker Desktop (`npipe:////./pipe/dockerDesktopLinuxEngine`) is not running.
   3. **Live Cloud Services (`Supabase`, `Render`, `Cloudflare Pages/R2`):** Manifests and migrations (`001` & `002`) are ready and verified locally, but cloud hosting and OIDC identity providers are not yet provisioned (`BLOCKED BY EXTERNAL PREREQUISITE`).
-  4. **PS3 Good-to-Have Scope:** Spatial/temporal domain-decomposition Distributed PINN (`PS3-3.3-GH-01`) remains planned future work (`Case-2A`/`Case-2B` subdomain extension), distinct from implemented sample-parallel DDP (`TASK_019_PS3_SCOPE_CLOSURE.md`).
+  4. **specification Good-to-Have Scope:** Spatial/temporal domain-decomposition Distributed PINN (`SPEC-3.3-GH-01`) remains planned future work (`Case-2A`/`Case-2B` subdomain extension), distinct from implemented sample-parallel DDP (`TASK_019_SCOPE_CLOSURE.md`).

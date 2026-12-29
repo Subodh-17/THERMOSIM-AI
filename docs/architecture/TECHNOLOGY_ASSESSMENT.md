@@ -65,7 +65,7 @@
 
 ### 7. DeepXDE
 - **Recommendation:** **BENCHMARK / REFERENCE ONLY (Not Core Engine)**
-- **Technical Justification:** Explicitly cited in PDF Section 3.6 (`heat.html` and docs). However, `deepxde` is **not installed** in any local Python environment, wraps multiple backends with extra abstraction, and makes custom energy-conservation integrals, custom multi-process/CUDA-stream benchmarking, and interactive parametric serving harder to instrument transparently. Installing `deepxde` later in an isolated benchmark check is valuable solely to reproduce/verify the organizer's DeepXDE heat-equation baseline.
+- **Technical Justification:** Explicitly cited in PDF Section 3.6 (`heat.html` and docs). However, `deepxde` is **not installed** in any local Python environment, wraps multiple backends with extra abstraction, and makes custom energy-conservation integrals, custom multi-process/CUDA-stream benchmarking, and interactive parametric serving harder to instrument transparently. Installing `deepxde` later in an isolated benchmark check is valuable solely to reproduce/verify the specified DeepXDE heat-equation baseline.
 - **Disadvantages if used as core:** Coupling our application engine to DeepXDE's internal `Model`/`Callback` lifecycle limits fine-grained parallel benchmarking and custom conservation loss research.
 - **Alternatives:** Clean, modular custom PyTorch PINN engine (recommended) + standalone DeepXDE comparison script if helpful.
 
@@ -86,7 +86,7 @@
 
 ### 10. PostgreSQL
 - **Recommendation:** **REJECT for MVP / Phase 2–3 (Use SQLite + Artifact Files instead)**
-- **Technical Justification:** THERMOSIM AI is a single-node scientific simulation & hackathon engineering workstation app, not a multi-tenant OLTP SaaS. Running PostgreSQL adds database administration, connection-pool config, and migration overhead without helping PINN accuracy or parallel speedup. A lightweight local **SQLite** index + immutable run directories (`runs/<run_id>/manifest.json`, `metrics.json`, `fields.npz`, `checkpoint.pt`) satisfies full reproducibility with zero external daemon. (PostgreSQL can be reconsidered only if multi-user hosted deployment is requested later.)
+- **Technical Justification:** THERMOSIM AI is a single-node scientific simulation & engineering workstation app, not a multi-tenant OLTP SaaS. Running PostgreSQL adds database administration, connection-pool config, and migration overhead without helping PINN accuracy or parallel speedup. A lightweight local **SQLite** index + immutable run directories (`runs/<run_id>/manifest.json`, `metrics.json`, `fields.npz`, `checkpoint.pt`) satisfies full reproducibility with zero external daemon. (PostgreSQL can be reconsidered only if multi-user hosted deployment is requested later.)
 - **Disadvantages of SQLite/files:** Limited concurrent multi-writer scale across separate hosts (irrelevant for single-machine architecture).
 - **Alternatives:** PostgreSQL (`psycopg 3.3.6` is present in Py3.11 if ever needed later), Supabase (installed plugin, unnecessary for local simulation).
 
@@ -98,7 +98,7 @@
 
 ### 12. Docker
 - **Recommendation:** **OPTIONAL / DEFER TO PACKAGING PHASE**
-- **Technical Justification:** Docker `29.8.2` (Linux containers) is running on the host. However, developing and benchmarking CUDA PINNs inside Windows Docker adds WSL2 GPU passthrough complexity during rapid iteration. Native isolated `uv`/venv Python + Vite frontend is faster for development and hardware-accurate GPU benchmarking; Docker Compose (`backend` + `frontend` static build) can be added cleanly in the final packaging phase for judge reproducibility.
+- **Technical Justification:** Docker `29.8.2` (Linux containers) is running on the host. However, developing and benchmarking CUDA PINNs inside Windows Docker adds WSL2 GPU passthrough complexity during rapid iteration. Native isolated `uv`/venv Python + Vite frontend is faster for development and hardware-accurate GPU benchmarking; Docker Compose (`backend` + `frontend` static build) can be added cleanly in the final packaging phase for reproducibility.
 - **Disadvantages:** GPU container support requires NVIDIA Container Toolkit configuration inside WSL2.
 - **Alternatives:** Reproducible `pyproject.toml` + `uv.lock` + `package-lock.json` + one-command dev launcher.
 

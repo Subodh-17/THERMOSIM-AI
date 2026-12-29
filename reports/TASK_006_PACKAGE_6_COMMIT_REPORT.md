@@ -13,7 +13,7 @@
 - Confirmed `HEAD` prior to commit matched Package 5 (`3483dd8ba003bfc530068a88ad0a52f227043a6a`).
 - Audited full `git diff --stat` and untracked file list: verified only Package 6 backend (`binary_protocol.py`, `services.py`, `api.py`, `app.py`), frontend (`types/api.ts`, `binaryTransport.ts`, `client.ts`, `fieldAnalytics.ts`, `csvExport.ts`, `VisualisationSuite.tsx`, `ComparisonPanel.tsx`, `BenchmarkLab.tsx`, `App.tsx`), test (`test_binary_transport.py`, `binaryTransport.test.ts`, `test_package6_transport_e2e.py`), and report files were staged (`23 files changed, 1862 insertions(+), 107 deletions(-)`).
 - Verified protected boundaries untouched:
-  - `WCE_Hackathon_2027_PS3.pdf` SHA-256 unchanged: `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`
+  - the project specification PDF SHA-256 unchanged: `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`
   - `src/thermosim/{physics,pinn,reference,parallel}/` & `experiments/`: zero modifications
   - Root `runs/` directory absent (`False`).
 - Verified test & review gates post-final-edit:

@@ -61,6 +61,7 @@
   --scrollbar-thumb-hover: #3b4450;
 
   /* Signature rule: the Inferno colour map used for temperature fields. */
+  --thermal-scale: linear-gradient(90deg, #000004, #1b0c41, #4a0c6b, #781c6d, #a52c60, #cf4446, #ed6925, #fb9b06, #f7d13d, #fcffa4);
   --thermal-rule: linear-gradient(90deg, #1b0c41 0%, #6a176e 25%, #bb3754 50%, #f98c0a 75%, #fcffa4 100%);
 }
 

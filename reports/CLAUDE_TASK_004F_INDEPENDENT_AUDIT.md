@@ -1,6 +1,6 @@
 # TASK 004F.5 — Independent Scientific, Numerical & Performance Audit
 
-**Project:** THERMOSIM AI (WCE Hackathon 2027, PS3)
+**Project:** THERMOSIM AI (project specification
 **Audited commit:** `ce98ffbcadf2ffb91eb8095bd00d1014a994dcd0` (`master`), working tree clean apart from the two `TASK_004F5_*` hand-off files
 **Audit mode:** independent, adversarial, read-only. No source, spec, threshold, artifact or environment was changed. All diagnostics ran from a temporary directory outside the project with `PYTHONDONTWRITEBYTECODE=1`. Afterwards `find -newer` and `git status` showed no project file had changed.
 **Auditor:** Claude (Opus 5.5), Claude Code desktop
@@ -32,7 +32,7 @@ This verdict is about Task 004F's claims. It does not say the engine is broken. 
 - **Test suite:** 51 of 51 tests pass live (143.7 s).
 - **Accuracy:** four of the five canonical cases are robustly accurate and conservative.
 
-**PDF compliance:** every PS3 §3.3 MUST-HAVE is functionally implemented. The §3.4 "Performance Benchmarking" MUST-HAVE is met by the prediction benchmarks. As reported, it is only partially met for training (§8).
+**PDF compliance:** every specification §3.3 MUST-HAVE is functionally implemented. The §3.4 "Performance Benchmarking" MUST-HAVE is met by the prediction benchmarks. As reported, it is only partially met for training (§8).
 
 | Severity | Count | IDs |
 |---|---:|---|
@@ -46,9 +46,9 @@ This verdict is about Task 004F's claims. It does not say the engine is broken. 
 ## 2. Methodology
 
 ### 2.1 Sources read
-- `WCE_Hackathon_2027_PS3.pdf` (both pages, read directly)
+- the project specification PDF (both pages, read directly)
 - `PROJECT_CONTEXT.md`, `PROGRESS.md`, `DECISIONS.md` (ADR-001 to ADR-019)
-- `docs/requirements/PS3_REQUIREMENTS_TRACEABILITY.md`
+- `docs/requirements/REQUIREMENTS_TRACEABILITY.md`
 - The four `docs/validation/*_SPECIFICATION.md` files
 - All five `reports/TASK_004F_*.md` reports, plus the two `TASK_004F5_*` hand-off files
 
@@ -405,7 +405,7 @@ All of these are arithmetically correct for the denominator each one states.
 
 ## 8. PDF sentence-level compliance (Investigation F)
 
-This section quotes from `WCE_Hackathon_2027_PS3.pdf`, which I read directly. The PDF's MUST-HAVE and GOOD-TO-HAVE classes are kept as the PDF states them; I have not reinterpreted any requirement.
+This section quotes from the project specification PDF, which I read directly. The PDF's MUST-HAVE and GOOD-TO-HAVE classes are kept as the PDF states them; I have not reinterpreted any requirement.
 
 ### 8.1 Page 1
 
@@ -414,7 +414,7 @@ This section quotes from `WCE_Hackathon_2027_PS3.pdf`, which I read directly. Th
 | HDR | Title, subtitle, domain / application / level | Info | N/A | — |
 | 3.1-S1 | "Develop a PINN to predict temperature distribution and heat transfer in physical systems." | Problem statement | **PASS** | `pinn/`; 5 cases with relL2 < 1%; R-T 51/51 |
 | 3.1-S2 | "The model should incorporate heat conduction equations, material properties, thermal boundary conditions and energy conservation principles to estimate temperature variations over time and space." | Problem statement | **PASS WITH CONDITION** | Conduction PDE, k/ρ/c_p (through Fo and Bi), and Dirichlet/Neumann/Robin are all in the loss. Energy conservation enters **locally** through the PDE, which is the differential first law, and through flux BCs. **Global** conservation is only audited after training (ADR-009), and for Case-2B that audit fails at converged quadrature (F-01). The claim needs restating accordingly (F-11). |
-| 3.2-S1 | "Build a PINN-based software application … and visualises the predicted heat propagation." | Problem focus (no MUST/GOOD tag) | **PARTIAL** | Delivered as a library plus experiment scripts and static PNGs. The traceability doc's "Packaged CLI (`python -m thermosim.parallel._cli`)" is a private JSON-payload benchmark worker, not a user application (F-13). PS3 §3.4 separately lists "PINN-based application" as GOOD-TO-HAVE. That tension is in the PDF itself and is flagged, not resolved, here. |
+| 3.2-S1 | "Build a PINN-based software application … and visualises the predicted heat propagation." | Problem focus (no MUST/GOOD tag) | **PARTIAL** | Delivered as a library plus experiment scripts and static PNGs. The traceability doc's "Packaged CLI (`python -m thermosim.parallel._cli`)" is a private JSON-payload benchmark worker, not a user application (F-13). specification §3.4 separately lists "PINN-based application" as GOOD-TO-HAVE. That tension is in the PDF itself and is flagged, not resolved, here. |
 | 3.3-MH-1 | "Physics-Informed Neural Network: … incorporates the governing heat-transfer physics." | MUST | **PASS** | `model.py`, `losses.py`; autograd tests |
 | 3.3-MH-2 | "Heat conduction equations: Include the heat conduction equations in the model." | MUST | **PASS** | `losses.compute_pinn_losses` residual; MMS tests |
 | 3.3-MH-3 | "Material properties and boundary conditions: Incorporate relevant material properties and thermal boundary conditions." | MUST | **PASS** | `ProblemSpec`, `sampling.py`; three BC types; Bi = 2 Robin cases; signs verified (§4.1) |
@@ -644,11 +644,11 @@ Each finding gives: (1) file and function, (2) evidence, (3) explanation, (4) re
 
 #### F-13 — "Packaged CLI" evidence for the application requirement is overstated · Verified (documentation)
 
-1. **Location:** `PS3_REQUIREMENTS_TRACEABILITY.md` `REQ-3.2-01`; `parallel/_cli.py`.
+1. **Location:** `REQUIREMENTS_TRACEABILITY.md` `REQ-3.2-01`; `parallel/_cli.py`.
 2. **Evidence:** `_cli` needs a JSON payload file and is a private worker.
 3. **Explanation:** It is not a user-facing application.
 4. **Reproduction:** read the code.
-5. **Impact:** Over-claims PS3 §3.2.
+5. **Impact:** Over-claims specification §3.2.
 6. **Remediation:** Re-word the claim, or add a minimal user CLI (choose case → predict → plot).
 7. **Tests:** a CLI smoke test.
 

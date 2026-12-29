@@ -1,6 +1,7 @@
 """Export the recorded result behind the home page's "View sample result" button.
 
-Reads committed evidence (never re-runs anything) and writes ``frontend/public/samples/case-1b.json``.
+Reads committed evidence (never re-runs anything) and writes ``frontend/public/samples/case-1b.json``,
+plus the start page pictures ``plate-<seconds>s.webp`` from the recorded Case-2B prediction.
 ``tests/test_sample_fields_export.py`` fails if the published copy drifts from that evidence.
 
 Case-1B is used because its recorded accuracy is the best of the canonical cases in physical units
@@ -24,6 +25,8 @@ OUT = ROOT / "frontend" / "public" / "samples" / "case-1b.json"
 T_STRIDE = 2
 X_STRIDE = 2
 DECIMALS = 3
+PLATE_FIELDS = CASE_DIR.parent / "Case-2B" / "fields.npz"
+PLATE_SECONDS = (0, 100, 400)
 
 
 def build() -> dict:
@@ -78,7 +81,21 @@ def render(data: dict) -> str:
     return json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n"
 
 
+def write_plates() -> None:
+    """Network prediction on the plate, Inferno colours, one fixed 300-400 K scale for every picture."""
+    from matplotlib import colormaps
+    from PIL import Image
+
+    with np.load(PLATE_FIELDS, allow_pickle=False) as z:
+        pinn, t = z["T_pinn"], z["t"]
+    for seconds in PLATE_SECONDS:
+        field = pinn[int(np.argmin(np.abs(t - seconds)))].T[::-1]  # rows = y, top edge first
+        rgb = colormaps["inferno"](np.clip((field - 300) / 100, 0, 1), bytes=True)[..., :3]
+        Image.fromarray(rgb).resize((400, 300), Image.Resampling.BICUBIC).save(OUT.with_name(f"plate-{seconds}s.webp"), quality=85)
+
+
 if __name__ == "__main__":
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(render(build()), encoding="utf-8", newline="\n")
+    write_plates()
     print(f"wrote {OUT.relative_to(ROOT)} ({OUT.stat().st_size} bytes)")

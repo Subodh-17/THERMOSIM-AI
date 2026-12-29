@@ -23,7 +23,7 @@
 3. **Torch-Free Cloud Boundary & Docker/CI (`PASS`):**
    - `infra/requirements-cloud.txt` (`10` pure-CPU packages, `0` PyTorch), `infra/Dockerfile.api` non-root (`UID 10001`), `.dockerignore`, and `.github/workflows/ci.yml`.
 4. **Secret, Repo & Scientific Scope Honesty (`PASS WITH CONDITIONS` -> Closed below):**
-   - `Case-1C` strictly `Reference-Only`; custom runs capped and tagged `unvalidated`; historical `a181693` vs fresh `2026-12-16` clearly separated; `PS3-3.3-GH-01` domain decomposition disclosed as not implemented.
+   - `Case-1C` strictly `Reference-Only`; custom runs capped and tagged `unvalidated`; historical `a181693` vs fresh `2026-12-16` clearly separated; `SPEC-3.3-GH-01` domain decomposition disclosed as not implemented.
 
 ---
 
@@ -35,7 +35,7 @@
 | **M-2** | Medium | `README.md` referenced non-existent `THERMOSIM_WORKER_PUBLIC_KEYS` / `_CLOCK_SKEW_S`, wrote `120` instead of `60` default for `THERMOSIM_RATE_LIMIT_PER_MIN`, and omitted `keygen` / `run` worker CLI subcommands. | Fixed [README.md](../README.md) to match PostgreSQL `workers` table registration (`±30s` fixed skew), default `60` rate limit, and exact `python -m thermosim.worker keygen ...` + `run` commands. | **CLOSED** |
 | **L-1** | Low | Slide 13 & `TASK_019_DEPLOYMENT_VERIFICATION.md` mentioned `"CSP"` whereas `frontend/public/_headers` sets HSTS + security headers without a `Content-Security-Policy` directive. | Removed `"CSP"` claim in `deliverables/build_presentation.py` Slide 13 and [TASK_019_DEPLOYMENT_VERIFICATION.md](TASK_019_DEPLOYMENT_VERIFICATION.md); rebuilt PPTX (`1,522,300` B) and re-verified `Slide13.PNG`. | **CLOSED** |
 | **L-4 (docs)** | Low | `infra/DEPLOYMENT_AND_ROLLBACK_RUNBOOK.md:24` retained stale pre-Phase-2 text stating interactive PKCE login UI remained a follow-on PR. | Updated runbook line 24 to reflect implemented `frontend/src/auth/pkceAuth.ts`. | **CLOSED** |
-| **L-2 / L-3 / L-4 (code)** | Low | Deferrable defense-in-depth notes: (a) silent loopback CORS fallback if `THERMOSIM_CORS_ORIGINS` unset in `hybrid_api` (mitigated by `allow_credentials=False` + Bearer tokens); (b) `SQLiteHybridRepository.complete_job()` missing explicit commit before `409` error (test harness only; Postgres commits cleanly); (c) idle bucket eviction on `_rate_buckets` + `https://` check on non-local `jwks_url`. | Recorded explicitly as Low deferred backlog items for post-hackathon hardening (`src/` untouched post-full-test-run). | **LOGGED / DEFERRED** |
+| **L-2 / L-3 / L-4 (code)** | Low | Deferrable defense-in-depth notes: (a) silent loopback CORS fallback if `THERMOSIM_CORS_ORIGINS` unset in `hybrid_api` (mitigated by `allow_credentials=False` + Bearer tokens); (b) `SQLiteHybridRepository.complete_job()` missing explicit commit before `409` error (test harness only; Postgres commits cleanly); (c) idle bucket eviction on `_rate_buckets` + `https://` check on non-local `jwks_url`. | Recorded explicitly as Low deferred backlog items for post-project hardening (`src/` untouched post-full-test-run). | **LOGGED / DEFERRED** |
 
 ---
 

@@ -57,9 +57,9 @@ deliverables/slide_previews/
 frontend/test-results/
 playwright-report/
 
-# Kept locally but not published: organizer document, agent-process notes, repository-housekeeping records,
+# Kept locally but not published: specification document, agent-process notes, repository-housekeeping records,
 # QA screenshots, raw logs, diff dumps and the old slide deck (repository cleanup, 2026-12-21)
-/WCE_Hackathon_2027_PS3.pdf
+/*.pdf
 /TASK_PROMPT.md
 docs/architecture/AI_TOOL_COORDINATION.md
 reports/TASK_020_GITHUB_REPOSITORY_AUDIT.md

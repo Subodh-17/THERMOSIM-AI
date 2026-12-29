@@ -1,4 +1,4 @@
-# Organizer References Review — THERMOSIM AI
+# Specification References Review — THERMOSIM AI
 
 **Authority:** the project specification PDF, Section 3.6 (*References & Resources*)  
 **Verification Date:** 2026-12-14  

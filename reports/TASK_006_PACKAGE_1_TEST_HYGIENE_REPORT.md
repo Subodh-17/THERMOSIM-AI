@@ -73,7 +73,7 @@ Logs are in `reports/task006_package1_evidence/`: `pytest_full.log`, `failure.lo
 - The result was **0 changed in every scenario**, including the failure and hard-kill runs.
 - `git status` shows no change under either folder.
 - The test `test_retained_historical_qa_evidence_is_unchanged` enforces this on every suite run. It also fails if a file is added to or removed from those folders.
-- Organiser PDF SHA-256 is unchanged (`7011a8e7fc28b11e…`).
+- Specification PDF SHA-256 is unchanged (`7011a8e7fc28b11e…`).
 
 ## 5. Process-tree cleanup evidence
 
@@ -123,4 +123,4 @@ Re-verification on the fixed code:
 |---|---|
 | Full suite | **86 passed**, 184.6 s (`pytest_full_after_review_fixes.log`) |
 | Standalone E2E (normal6) | 1 passed, 45.2 s; 0 leaks, 0 bystanders killed, 17/17 historical hashes unchanged (`normal6.json`) |
-| Organiser PDF | SHA-256 unchanged |
+| Specification PDF | SHA-256 unchanged |

@@ -119,7 +119,7 @@ Full 13-layer specification is in [SYSTEM_ARCHITECTURE.md](../docs/architecture/
 
 ## 7. Research Plan Summary
 
-Full 15-topic mathematical investigation plan is in [RESEARCH_PLAN.md](../research/RESEARCH_PLAN.md), distinguishing organizer mandates from engineering choices across:
+Full 15-topic mathematical investigation plan is in [RESEARCH_PLAN.md](../research/RESEARCH_PLAN.md), distinguishing specification mandates from engineering choices across:
 1–4. Heat conduction PDEs, $k$, $\rho$, $c_p$, and $\alpha = k/(\rho c_p)$ with SI & non-dimensional ($\text{Fo}$) formulation.  
 5–8. Initial conditions and Dirichlet, Neumann (flux sign conventions), and Robin (convective $\text{Bi}$) BCs.  
 9. Local + global integral energy conservation residual & audit (`REQ-3.3-MH-04`).  

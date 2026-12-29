@@ -65,7 +65,7 @@
 
 ### 7. DeepXDE
 - **Recommendation:** **BENCHMARK / REFERENCE ONLY (Not Core Engine)**
-- **Technical Justification:** Explicitly cited in PDF Section 3.6 (`heat.html` and docs). However, `deepxde` is **not installed** in any local Python environment, wraps multiple backends with extra abstraction, and makes custom energy-conservation integrals, custom multi-process/CUDA-stream benchmarking, and interactive parametric serving harder to instrument transparently. Installing `deepxde` later in an isolated benchmark check is valuable solely to reproduce/verify the organizer's DeepXDE heat-equation baseline.
+- **Technical Justification:** Explicitly cited in PDF Section 3.6 (`heat.html` and docs). However, `deepxde` is **not installed** in any local Python environment, wraps multiple backends with extra abstraction, and makes custom energy-conservation integrals, custom multi-process/CUDA-stream benchmarking, and interactive parametric serving harder to instrument transparently. Installing `deepxde` later in an isolated benchmark check is valuable solely to reproduce/verify the specified DeepXDE heat-equation baseline.
 - **Disadvantages if used as core:** Coupling our application engine to DeepXDE's internal `Model`/`Callback` lifecycle limits fine-grained parallel benchmarking and custom conservation loss research.
 - **Alternatives:** Clean, modular custom PyTorch PINN engine (recommended) + standalone DeepXDE comparison script if helpful.
 

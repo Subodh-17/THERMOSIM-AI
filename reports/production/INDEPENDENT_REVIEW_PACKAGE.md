@@ -59,7 +59,7 @@ All results are from 2026-12-21 on the implementer's workstation (Windows 11, RT
 | Mutation check, worker-health test | Removing the interval cleanup makes the App-level test fail |
 | Canonical checkpoints | 5/5 `model.pt` SHA-256 equal to `eval_manifest.json`; `experiments/pinn/outputs` unchanged in git. Full numeric re-evaluation: `final_campaign_evidence/reverify_checkpoints.json` (5/5 pass, \|Δ rel-L2\| ≤ 7.2e-9) |
 | GPU | CUDA available, RTX 5070 Laptop GPU; GPU PINN and parallel suites are part of the 315 |
-| Protected evidence | Organizer PDF `7011a8e7…` (both copies) and `pg_rtx5070_e2e.json` `2526cd6e…` unchanged |
+| Protected evidence | Specification PDF `7011a8e7…` (both copies) and `pg_rtx5070_e2e.json` `2526cd6e…` unchanged |
 | Secret scan (pushed range and working tree) | no private keys, JWTs, signed URLs, service keys, DB passwords or email |
 | `npm audit --omit=dev` | 0 vulnerabilities (`pip-audit` not installed; not run) |
 | CI on pushed `df0476c` | GitHub Actions run `50793296393`: success. `db30f39` has not been through CI (not pushed). |

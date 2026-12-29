@@ -19,7 +19,7 @@
 
 ---
 
-## 2. Organizer Reference Verification (`research/REFERENCES_REVIEW.md`)
+## 2. Specification Reference Verification (`research/REFERENCES_REVIEW.md`)
 
 Full details are documented in [REFERENCES_REVIEW.md](../research/REFERENCES_REVIEW.md):
 1. **ASME Paper:** *Physics-Informed Neural Networks for Heat Transfer Problems* — S. Cai, Z. Wang, S. Wang, P. Perdikaris, G. E. Karniadakis (*ASME J. Heat Transfer*, 143(6), `060801`, 2021, DOI `10.1115/1.4050542`). Motivates mesh-free thermal PINNs and convective BC handling; publisher URL returned `403` to automated HTTP checks.

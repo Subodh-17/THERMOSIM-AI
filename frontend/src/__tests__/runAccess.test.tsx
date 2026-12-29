@@ -124,7 +124,6 @@ describe("the server's own reference solver", () => {
   it("changes nothing when the server does not offer it, and still asks for sign-in when it does", () => {
     expect(runBlockReason({ ...ok, health: hybrid("offline"), session: session("viewer"), referencePoints: 9 })).toMatch(/can view .* but not run/i);
     expect(runBlockReason({ ...ok, health: withSolver("offline"), session: null, referencePoints: 9 })).toMatch(/sign in to run the reference solver/i);
-    expect(compareBlockReason({ ...ok, health: withSolver("offline"), session: session("viewer") })).toMatch(/cannot run comparisons/i);
   });
 
   it("a viewer with the worker offline switches to the reference solver and runs it", async () => {
@@ -146,12 +145,13 @@ describe("the server's own reference solver", () => {
 describe("compareBlockReason", () => {
   const ok = { connectionFailed: false, authConfigured: true };
 
-  it("needs run access but not the GPU worker, as on the server", () => {
-    expect(compareBlockReason({ ...ok, health: hybrid("offline"), session: session("runner") })).toBeNull();
-    expect(compareBlockReason({ ...ok, health: health(), session: null })).toBeNull();
-    for (const role of ["viewer", null]) {
-      expect(compareBlockReason({ ...ok, health: hybrid("online"), session: session(role) })).toMatch(/can view .* but not run/i);
+  it("needs a sign-in, but neither run access nor the GPU worker, as on the server", () => {
+    for (const role of ["viewer", null, "runner"]) {
+      expect(compareBlockReason({ ...ok, health: hybrid("offline"), session: session(role) })).toBeNull();
     }
+    expect(compareBlockReason({ ...ok, health: health(), session: null })).toBeNull();
+    expect(compareBlockReason({ ...ok, health: hybrid("online"), session: null })).toMatch(/sign in/i);
+    expect(compareBlockReason({ ...ok, connectionFailed: true, health: hybrid("online"), session: session("viewer") })).toMatch(/not responding/i);
   });
 });
 

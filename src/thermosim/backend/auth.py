@@ -52,7 +52,7 @@ def _extract_role(claims: dict[str, Any], default_role: str) -> str:
             if norm in ALLOWED_USER_ROLES:
                 return norm
     # Any signed-in identity without an explicit THERMOSIM role (e.g. Supabase's generic "authenticated")
-    # gets the configured default, "viewer" unless the deployer opts in: GPU access is granted, not assumed.
+    # gets the configured default, "viewer" unless the deployer opts in: it may run everything, with tighter limits than "runner".
     return default_role
 
 

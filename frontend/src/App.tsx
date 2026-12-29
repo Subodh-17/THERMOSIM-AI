@@ -1266,7 +1266,7 @@ export default function App() {
               <div style={{ color: "var(--text-secondary)" }}>
                 The test problems and a recorded sample result are open to everyone.{" "}
                 {authConfigured
-                  ? "Sign in to see your own simulation history. Starting a simulation also needs run access; new accounts can only view."
+                  ? "Sign in to start simulations and see your own history."
                   : "Configure VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY (or VITE_OIDC_* PKCE settings) to enable browser sign-in."}
               </div>
             </div>

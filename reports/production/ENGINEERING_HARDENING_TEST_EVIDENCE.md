@@ -53,7 +53,7 @@ Fresh re-evaluation of every committed canonical checkpoint with the project's o
 | Case-2A | `4f3faa2575fb` | yes | 0.0852% | 5.2e-09 | 2% | 4.000e-04 | 0.01 | yes | – | full interval [0, 1000] s | yes |
 | Case-2B | `67861bf81e55` | yes | 0.3052% | 0 | 3% | 4.188e-03 | 0.015 | yes | 3.98e-03 | post-step window t ≥ 20 s (documented caveat kept) | yes |
 
-These are the production HeatPINN checkpoints only. XPINN/cPINN results stay separate and experimental (unchanged recorded comparison: single-domain 0.220% ± 0.081% vs XPINN 0.472% ± 0.051%). Energy-conservation, analytical, Crank–Nicolson and MMS tests are part of the full pytest run. Organizer PDF SHA-256 `7011a8e7…a35cf` (both copies) and `reports/task019_evidence/pg_rtx5070_e2e.json` `2526cd6e…` unchanged. No checkpoint, benchmark value or scientific model was changed.
+These are the production HeatPINN checkpoints only. XPINN/cPINN results stay separate and experimental (unchanged recorded comparison: single-domain 0.220% ± 0.081% vs XPINN 0.472% ± 0.051%). Energy-conservation, analytical, Crank–Nicolson and MMS tests are part of the full pytest run. Specification PDF SHA-256 `7011a8e7…a35cf` (both copies) and `reports/task019_evidence/pg_rtx5070_e2e.json` `2526cd6e…` unchanged. No checkpoint, benchmark value or scientific model was changed.
 
 ## 5. Not run locally
 

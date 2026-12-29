@@ -49,7 +49,7 @@ entries.sort()
 files: dict[str, bytes] = {p: git("cat-file", "blob", o) for p, o in entries}
 excluded = sorted(set(git("ls-files").decode().splitlines()) - set(files))
 manifest = {
-    "name": "THERMOSIM AI — WCE Hackathon 2027 PS3 final release",
+    "name": "THERMOSIM AI — final release",
     "git_commit": head,
     "file_count": len(files),
     "total_bytes": sum(len(b) for b in files.values()),

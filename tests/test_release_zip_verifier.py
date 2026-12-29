@@ -15,16 +15,17 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 VERIFIER_PATH = REPO_ROOT / "reports" / "task020_evidence" / "release" / "verify_release_zip.py"
-PPTX_PATH = REPO_ROOT / "deliverables" / "THERMOSIM_AI_WCE_2027_FINAL.pptx"
-PDF_PATH = REPO_ROOT / "WCE_Hackathon_2027_PS3.pdf"
+PPTX_PATH = next((REPO_ROOT / "deliverables").glob("THERMOSIM_AI_*FINAL.pptx"), None)
+PDF_SHA = "7011a8e7fc28b11e97426488b4785c0573d0dce86ccd58a3bd3d43033b7a35cf"
+PDF_PATH = next((p for p in REPO_ROOT.glob("*.pdf") if hashlib.sha256(p.read_bytes()).hexdigest() == PDF_SHA), None)
 
-# The verifier pins the organizer PDF's SHA-256; the PDF is kept locally but not published in Git.
-pytestmark = pytest.mark.skipif(not PDF_PATH.is_file(), reason="organizer PDF is local-only (not tracked in Git)")
+# The verifier pins the specification PDF's SHA-256; the PDF is kept locally but not published in Git.
+pytestmark = pytest.mark.skipif(PDF_PATH is None, reason="specification PDF is local-only (not tracked in Git)")
 TOP = "THERMOSIM_AI_FINAL_RELEASE"
 
 
 def _minimal_15_slide_pptx_bytes() -> bytes:
-    if PPTX_PATH.is_file():
+    if PPTX_PATH:
         return PPTX_PATH.read_bytes()
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
@@ -39,7 +40,7 @@ def _baseline_release_files() -> dict[str, bytes]:
         "README.md": b"# THERMOSIM AI\n\nSee [Runbook](infra/DEPLOYMENT_AND_ROLLBACK_RUNBOOK.md).\n",
         "pyproject.toml": b"[project]\nname = 'thermosim'\n",
         "requirements.lock.txt": b"# locked\n",
-        "WCE_Hackathon_2027_PS3.pdf": PDF_PATH.read_bytes(),
+        "specification.pdf": PDF_PATH.read_bytes(),
         ".github/workflows/ci.yml": b"name: CI\n",
         "src/thermosim/backend/app.py": b"app = None\n",
         "src/thermosim/backend/hybrid_api.py": b"router = None\n",
@@ -53,7 +54,7 @@ def _baseline_release_files() -> dict[str, bytes]:
         "infra/DEPLOYMENT_AND_ROLLBACK_RUNBOOK.md": b"# Runbook\n",
         "infra/migrations/001_hybrid_schema_v2.sql": b"-- v2\n",
         "infra/migrations/002_lock_down_data_api.sql": b"-- rls\n",
-        "deliverables/THERMOSIM_AI_WCE_2027_FINAL.pptx": _minimal_15_slide_pptx_bytes(),
+        "deliverables/THERMOSIM_AI_FINAL.pptx": _minimal_15_slide_pptx_bytes(),
         "deliverables/build_presentation.py": b"# builder\n",
         "reports/task011_evidence/scientific_and_performance/reverify.py": b"# reverify\n",
         "reports/task020_evidence/release/verify_release_zip.py": VERIFIER_PATH.read_bytes(),
@@ -131,7 +132,7 @@ def test_verifier_passes_standalone_from_extracted_directory(tmp_path: Path) -> 
     assert res["failed"] == []
     assert res["forbidden_files"] == []  # infra/.env.*.example allowed cleanly
     assert res["deck_slides"] == 15
-    assert res["organizer_pdf_sha256_ok"] is True
+    assert res["specification_pdf_sha256_ok"] is True
 
 
 def test_verifier_rejects_corrupt_checksum_and_manifest_mismatch(tmp_path: Path) -> None:

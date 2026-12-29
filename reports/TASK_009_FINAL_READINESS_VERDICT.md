@@ -12,7 +12,7 @@
 **VERDICT: `DEMO-READY (PASS WITH EXPLICITLY DOCUMENTED SCOPE & DEPLOYMENT BOUNDARIES)`**
 
 **Evidence Basis:**
-- **10 / 10 MUST-HAVE** organizer requirements and deliverables (`§§3.3–3.4`) **PASS** with fresh, reproducible verification on `97b2db5`.
+- **10 / 10 MUST-HAVE** specification requirements and deliverables (`§§3.3–3.4`) **PASS** with fresh, reproducible verification on `97b2db5`.
 - **10 / 11 GOOD-TO-HAVE** optional features/deliverables **PASS**; **`1 / 11`** (`SPEC-3.3-GH-01`: spatial/temporal domain-decomposition *Distributed PINN Architecture*) is **NOT DEMONSTRATED** (honestly recorded).
 - **Zero Critical, Zero High, Zero Medium, and Zero Actionable Low** open engineering gaps (`TASK_006_GAP_AND_RISK_REGISTER.md`).
 - All fresh TASK 009 verification suites passed on `97b2db5`:

@@ -1,4 +1,4 @@
-# TASK 009 — Organizer Requirement Traceability Matrix
+# TASK 009 — Specification Requirement Traceability Matrix
 
 **Audit Date:** 2026-12-16  
 **Controlling Primary Source:** the project specification PDF (`2` pages, SHA-256 `7011A8E7FC28B11E97426488B4785C0573D0DCE86CCD58A3BD3D43033B7A35CF`)  
@@ -18,7 +18,7 @@
 
 ## 2. Verbatim Traceability Matrix (`§§3.1–3.6`)
 
-| ID | PDF § | Classification | Verbatim Organizer Requirement | Implementation Modules | Verification Method | Evidence / Test References | Status | Remaining Limitation / Honesty Note |
+| ID | PDF § | Classification | Verbatim Specification Requirement | Implementation Modules | Verification Method | Evidence / Test References | Status | Remaining Limitation / Honesty Note |
 |---|---|---|---|---|---|---|---|---|
 | `SPEC-3.1-01` | 3.1 | Mandatory Framing | *"Develop a Physics-Informed Neural Network (PINN) to predict temperature distribution and heat transfer in physical systems."* | `src/thermosim/pinn/{model,losses,trainer,evaluate}.py` (`HeatPINN`, `StepLiftedHeatPINN`) | Live evaluation of 5 canonical trained checkpoints + on-demand custom training tests | `experiments/pinn/outputs/Case-{0,1A,1B,2A,2B}/`, `tests/test_pinn/`, `verify_case2b_c3_physics.py` | **PASS** | `Case-1C` is Reference-Only (`model.pt` intentionally absent); custom on-demand PINN runs are labeled `unvalidated`. |
 | `SPEC-3.1-02` | 3.1 | Mandatory Framing | *"The model should incorporate heat conduction equations, material properties, thermal boundary conditions and energy conservation principles to estimate temperature variations over time and space."* | `src/thermosim/physics/{problem,cases,conservation,metrics}.py`, `src/thermosim/pinn/losses.py` | MMS `< 1e-12`, canonical conservation tests (`201` vs `401` refinement), `verify_case2b_c3_physics.py` | `tests/test_mms_and_convergence.py`, `tests/test_energy_conservation.py`, `Case-2B` `eps_E=0.419%` | **PASS** | Energy conservation is enforced via PDE/flux BC training + post-hoc Simpson/flux audit rather than a hard integral loss penalty. |

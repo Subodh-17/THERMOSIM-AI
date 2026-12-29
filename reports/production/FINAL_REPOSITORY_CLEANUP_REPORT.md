@@ -21,7 +21,7 @@ Checked and clean: no `.env`, private key, token or service key is tracked or in
 
 | Group | Files | Size |
 |---|---|---|
-| R1 Organizer document and agent-process files | 3 | 0.07 MB |
+| R1 Specification document and agent-process files | 3 | 0.07 MB |
 | R2 GitHub attribution and repository-housekeeping records | 41 | 0.45 MB |
 | R3 Screenshots and images under reports/ | 130 | 16.14 MB |
 | R4 Raw test and probe logs | 24 | 0.10 MB |
@@ -32,7 +32,7 @@ Checked and clean: no `.env`, private key, token or service key is tracked or in
 
 Why each group goes:
 
-- **R1:** the organizer's problem-statement PDF is not the project's to republish and should not define the public project (the local file stays byte-identical, SHA-256 `7011a8e7…`). `TASK_PROMPT.md` and `AI_TOOL_COORDINATION.md` are agent prompts and coordination notes.
+- **R1:** the specification PDF is not the project's to republish and should not define the public project (the local file stays byte-identical, SHA-256 `7011a8e7…`). `TASK_PROMPT.md` and `AI_TOOL_COORDINATION.md` are agent prompts and coordination notes.
 - **R2:** records of earlier contributor and repository cleanups; no value to users, and they contain the owner's personal email.
 - **R3:** QA screenshots. The reports that cite them stay; the images remain in Git history.
 - **R4:** raw pytest and probe logs; the reports summarise them.
@@ -72,7 +72,7 @@ Personal data left in **kept** files (9 occurrences of the home-folder path or e
 ## 4. README and PROJECT_CONTEXT changes
 
 - **Title and intro:** replace the "project specification — the project specification" line and intro with the suggested independent-project introduction.
-- **Origin note:** add one line, "Started in response to a heat-transfer problem statement at project specification; developed independently since," so the history stays honest.
+- **Origin note:** add one line, "Started from a heat-transfer specification; developed independently since," so the history stays honest.
 - **Stale status banners:** these still say "Not Yet Deployed" and `master @ dd011e8d`. Replace them with a short, current status (live frontend and API, $0/month, local RTX 5070 worker).
 - **Capability matrix:** the "Live Public Cloud Hosting" row is out of date; update it to deployed and verified.
 - **Sections:** "Live Project Demo & Troubleshooting" becomes "Troubleshooting". Remove the `deliverables/` bullet.
@@ -130,7 +130,7 @@ Known remaining limits: untracked files and the personal details in them still e
 
 ## Appendix — exact paths proposed for untracking
 
-### R1 Organizer document and agent-process files (3 files)
+### R1 Specification document and agent-process files (3 files)
 
 ```text
 TASK_PROMPT.md

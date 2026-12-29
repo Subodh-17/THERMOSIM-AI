@@ -436,7 +436,7 @@ def train_ddp_cpu(
                     p.join(timeout=30)
                     if p.exitcode != 0:
                         raise RuntimeError(f"DDP worker exited with code {p.exitcode}.")
-            except Exception:
+            except BaseException:  # Ctrl+C too: a worker left behind would wait for its peers for ever
                 for p in procs:
                     if p.is_alive():
                         p.terminate()

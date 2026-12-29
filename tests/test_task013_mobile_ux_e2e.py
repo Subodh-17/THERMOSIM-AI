@@ -123,6 +123,8 @@ def test_task013_mobile_nav_affordances_themes_and_benchmark_context_sync() -> N
             overflow_390 = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
             assert overflow_390 <= 0, f"Horizontal overflow on 390px overview: {overflow_390}px"
 
+            # All four tabs can fit at 390px, so the scroll affordance is checked at 320px.
+            page.set_viewport_size({"width": 320, "height": 844})
             right_btn = page.get_by_testId("nav-scroll-right") if hasattr(page, "get_by_testId") else page.get_by_test_id("nav-scroll-right")
             right_btn.wait_for(timeout=5000)
             assert right_btn.is_visible()
@@ -145,10 +147,10 @@ def test_task013_mobile_nav_affordances_themes_and_benchmark_context_sync() -> N
             assert all(h >= 44 for h in nav_metrics["navBtnHeights"])
             assert nav_metrics["themeBtnHeight"] >= 44
             assert nav_metrics["themeBtnWidth"] >= 44
-            manifest["probes"]["mobile_390_dark"] = nav_metrics
+            manifest["probes"]["mobile_320_dark"] = nav_metrics
 
-            _run_axe_audit(page, "mobile_390_dark", manifest["axe"])
-            page.screenshot(path=str(shot_dir / "mobile_390_dark_overview.png"))
+            _run_axe_audit(page, "mobile_320_dark", manifest["axe"])
+            page.screenshot(path=str(shot_dir / "mobile_320_dark_overview.png"))
 
             # Click right scroll affordance -> reveals Benchmarks and nav-scroll-left
             right_btn.click()
@@ -162,6 +164,7 @@ def test_task013_mobile_nav_affordances_themes_and_benchmark_context_sync() -> N
             assert page.evaluate("document.documentElement.dataset.theme") == "light"
             page.get_by_test_id("nav-scroll-left").click()
             page.wait_for_timeout(300)
+            page.set_viewport_size({"width": 390, "height": 844})
             page.get_by_role("button", name="Overview", exact=True).focus()
             page.keyboard.press("ArrowRight")
             page.keyboard.press("ArrowRight")

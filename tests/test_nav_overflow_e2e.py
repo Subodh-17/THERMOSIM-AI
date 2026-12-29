@@ -1,4 +1,4 @@
-"""IR-LOW-04 Playwright E2E: nav scroll arrows without hysteresis, signed out and signed in, 390-1440 px.
+"""IR-LOW-04 Playwright E2E: nav scroll arrows without hysteresis, signed out and signed in, 320-1440 px.
 
 The production header shows "Sign in" (signed out) or the user badge + "Sign out" (signed in) only in
 hybrid mode with OAuth configured. This test builds the frontend with placeholder OAuth settings (no
@@ -31,8 +31,8 @@ from _e2e_support import (
 playwright = pytest.importorskip("playwright.sync_api")
 
 BROWSER_CHANNEL = os.environ.get("THERMOSIM_E2E_BROWSER_CHANNEL", "msedge")
-WIDTHS = (390, 768, 1024, 1040, 1056, 1070, 1280, 1440)
-SWEEP = list(range(400, 1145, 15))
+WIDTHS = (320, 390, 768, 1024, 1040, 1056, 1070, 1280, 1440)
+SWEEP = list(range(310, 1145, 15))
 AUTH_ENV = {"VITE_SUPABASE_URL": "https://auth.e2e.invalid", "VITE_SUPABASE_ANON_KEY": "e2e-placeholder-not-a-key"}
 SEEDED_SESSION = {
     "accessToken": "e2e.placeholder.token",
@@ -141,8 +141,8 @@ def test_nav_arrows_are_stable_and_benchmarks_reachable_signed_out_and_in() -> N
                     assert after["pageOverflow"] <= 0 and _consistent(after), (state, w, after)
                     report["fresh"][f"{state}_{w}"] = {**m, "right_clicks_to_benchmarks": clicks}
 
-                # The arrow must actually be exercised: the menu does not fit on a phone.
-                assert report["fresh"][f"{state}_390"]["right"] is True
+                # The arrow must actually be exercised: the menu does not fit on the smallest phones.
+                assert report["fresh"][f"{state}_320"]["right"] is True
                 assert report["fresh"][f"{state}_1024"]["signIn" if state == "signed_out" else "signedIn"] is True
 
                 # Hysteresis sweep without reloads: same width, same nav width, whichever way we got there.

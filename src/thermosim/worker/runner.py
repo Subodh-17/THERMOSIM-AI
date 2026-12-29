@@ -79,11 +79,18 @@ def upload_with_fresh_urls(
 
     The URL lives no longer than the lease (L1), so a URL is never reused. Re-requesting a URL for the same
     attempt targets the same object key and re-sets (not adds) the quota reservation, so retries cannot
-    duplicate the artifact or double-count storage. Permanent rejections and API errors are raised at once.
+    duplicate the artifact or double-count storage. Permanent rejections and API errors are raised at once, except that
+    the file of an earlier attempt could not be deleted yet: that is asked again.
     """
     last: WorkerAPIError | None = None
     for try_idx in range(max_tries):
-        up = client.request_upload_url(simulation_id, attempt=attempt, result_bytes=result_bytes, result_sha256=result_sha256)
+        try:
+            up = client.request_upload_url(simulation_id, attempt=attempt, result_bytes=result_bytes, result_sha256=result_sha256)
+        except WorkerAPIError as exc:
+            if exc.code != "earlier_upload_not_removed" or try_idx == max_tries - 1:
+                raise
+            sleep(2.0 * (try_idx + 1))
+            continue
         ttl = float(up.get("expires_in_s") or 0)
         expires_at = time.monotonic() + ttl if ttl > 0 else None
         try:

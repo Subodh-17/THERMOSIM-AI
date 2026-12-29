@@ -124,6 +124,9 @@ class ServerSolver:
                 raw, sha256_hex, size = serialize_npz_uncompressed_bytes(x=snap.x, y=snap.y, t=snap.t, T_field=snap.T_field)
             settings = self._svc.settings
             object_key = build_attempt_object_key(str(job["owner_sub"]), sim_id, attempt)
+            row = self._svc.repo.get_job_for_worker(sim_id, SERVER_WORKER_ID)
+            if row is not None:
+                self._svc.remove_earlier_upload(row, attempt)
             self._svc.repo.mark_uploading(
                 simulation_id=sim_id,
                 worker_id=SERVER_WORKER_ID,

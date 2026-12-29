@@ -258,6 +258,7 @@ class _BaseHybridRepository:
         simulation_id: str,
         worker_id: str,
         attempt: int,
+        object_key: str,
         reserved_bytes: int | None,
     ) -> int:
         if row is None:
@@ -268,6 +269,14 @@ class _BaseHybridRepository:
             raise BackendError(409, "simulation_cancelled", "Cancellation requested; aborting upload.")
         if row.get("deletion_requested_at") is not None:
             raise BackendError(409, "deletion_in_progress", "Simulation deletion in progress; aborting upload.")
+        if row.get("result_object_key") not in (None, object_key):
+            # The row is the only record of that file and of the space it holds. Naming another one would lose both.
+            raise BackendError(
+                503,
+                "earlier_upload_not_removed",
+                "The file of an earlier attempt is still in storage. It must be deleted before this attempt can upload.",
+                details={"retry_safe": True},
+            )
         return int(reserved_bytes) if reserved_bytes is not None else int(row.get("reserved_upload_bytes") or 0)
 
     @staticmethod
@@ -882,6 +891,7 @@ class PostgresHybridRepository(_BaseHybridRepository):
                 simulation_id=simulation_id,
                 worker_id=worker_id,
                 attempt=attempt,
+                object_key=object_key,
                 reserved_bytes=reserved_bytes,
             )
             if reserved_bytes is not None and (max_storage_bytes is not None or max_user_storage_bytes is not None):
@@ -896,7 +906,7 @@ class PostgresHybridRepository(_BaseHybridRepository):
                 )
                 if not ok_q:
                     cur.execute(
-                        "UPDATE jobs SET reserved_upload_bytes = 0 WHERE simulation_id = %s",
+                        "UPDATE jobs SET reserved_upload_bytes = 0 WHERE simulation_id = %s AND result_object_key IS NULL",
                         (simulation_id,),
                     )
                     cur.connection.commit()
@@ -1821,6 +1831,7 @@ class SQLiteHybridRepository(_BaseHybridRepository):
                     simulation_id=simulation_id,
                     worker_id=worker_id,
                     attempt=attempt,
+                    object_key=object_key,
                     reserved_bytes=reserved_bytes,
                 )
                 if reserved_bytes is not None and (max_storage_bytes is not None or max_user_storage_bytes is not None):
@@ -1833,7 +1844,10 @@ class SQLiteHybridRepository(_BaseHybridRepository):
                         at_cap_reject=False,
                     )
                     if not ok_q:
-                        self._conn.execute("UPDATE jobs SET reserved_upload_bytes = 0 WHERE simulation_id = ?", (simulation_id,))
+                        self._conn.execute(
+                            "UPDATE jobs SET reserved_upload_bytes = 0 WHERE simulation_id = ? AND result_object_key IS NULL",
+                            (simulation_id,),
+                        )
                         self._conn.commit()
                         raise self._quota_exceeded_error(msg_q, usage_q, reserve_val)
                 self._conn.execute(

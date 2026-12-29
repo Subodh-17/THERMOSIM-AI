@@ -235,6 +235,15 @@ export default function App() {
     isHybridRef.current = systemInfo?.deployment_mode === "hybrid_api";
   }, [systemInfo]);
 
+  // The GPU worker can connect or drop after the page loaded; the device options come from systemInfo, so read it again then.
+  useEffect(() => {
+    if (systemInfo?.deployment_mode !== "hybrid_api" || typeof health?.worker_cuda_available !== "boolean") return;
+    if (health.worker_cuda_available === systemInfo.cuda_available) return;
+    // A failed read changes nothing on screen; the next health answer tries again.
+    apiClient.getSystemInfo().then(setSystemInfo, () => undefined);
+    // Only on a new health answer: also depending on systemInfo would loop if the two endpoints disagreed.
+  }, [health]);
+
   // Hybrid only: the GPU worker can come and go while no job is polling, so keep its status in the strip current.
   const hybridHealth = health?.deployment_mode === "hybrid_api";
   const [healthUnreachable, setHealthUnreachable] = useState(false);

@@ -46,11 +46,7 @@ export function runBlockReason({
   return null;
 }
 
-/** Same for a reference comparison: the API computes it itself, so the GPU worker does not matter. */
+/** Every signed-in user may compare their own runs: the API computes it itself, so neither run access nor the GPU worker matters. */
 export function compareBlockReason(input: Parameters<typeof runBlockReason>[0]): string | null {
-  const { health, session, connectionFailed } = input;
-  const reason = runBlockReason({ ...input, health: health && { ...health, worker_status: "online" } });
-  return reason && session && !connectionFailed && health?.server_solver_max_points
-    ? "This account cannot run comparisons. Ask the site owner for run access."
-    : reason;
+  return input.session && input.health && !input.connectionFailed ? null : runBlockReason(input);
 }

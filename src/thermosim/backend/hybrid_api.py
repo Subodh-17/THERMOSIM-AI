@@ -127,7 +127,7 @@ async def get_case(case_id: str, svc: HybridSimulationService = Depends(get_hybr
 @hybrid_router.get("/simulations", response_model=SimulationListResponse)
 async def list_simulations(
     limit: int = Query(default=25, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
+    offset: int = Query(default=0, ge=0, le=2**31 - 1),
     user: AuthenticatedUser = Depends(require_user),
     svc: HybridSimulationService = Depends(get_hybrid_service),
 ) -> SimulationListResponse:

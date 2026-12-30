@@ -990,7 +990,7 @@ export function SimulationWorkspace({
           <div className="grid grid-cols-2 gap-3 border-t pt-3" style={{ borderColor: "var(--border-subtle)" }}>
             <div>
               <label htmlFor="geom-lx" className="flex justify-between text-xs" style={{ color: "var(--text-muted)" }}>
-                <span>Length Lₓ</span>
+                <span>Length L<sub className="text-xs">x</sub></span>
                 <span className="mono-num">{unitLabels.length}</span>
               </label>
               <input
@@ -1007,7 +1007,7 @@ export function SimulationWorkspace({
             {dim === 2 && (
               <div>
                 <label htmlFor="geom-ly" className="flex justify-between text-xs" style={{ color: "var(--text-muted)" }}>
-                  <span>Height L_y</span>
+                  <span>Height L<sub className="text-xs">y</sub></span>
                   <span className="mono-num">{unitLabels.length}</span>
                 </label>
                 <input

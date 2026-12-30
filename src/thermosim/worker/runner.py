@@ -174,8 +174,8 @@ class WorkerRunner:
         if res.get("cancel_requested") and local_id is not None:
             try:
                 self._manager.cancel_simulation(local_id)
-            except Exception:
-                pass
+            except Exception as exc:
+                log.warning("worker_cancel_failed job_id=%s err=%s", remote_id, type(exc).__name__)
         return res
 
     def _run_claimed_job(self, claimed: dict[str, Any]) -> None:
@@ -209,8 +209,8 @@ class WorkerRunner:
                         try:
                             if local_id is not None:
                                 self._manager.cancel_simulation(local_id)
-                        except Exception:
-                            pass
+                        except Exception as exc:
+                            log.warning("worker_cancel_failed job_id=%s err=%s", remote_id, type(exc).__name__)
                         break
                     try:
                         self.send_heartbeat()
@@ -219,8 +219,8 @@ class WorkerRunner:
                             try:
                                 if local_id is not None:
                                     self._manager.cancel_simulation(local_id)
-                            except Exception:
-                                pass
+                            except Exception as exc:
+                                log.warning("worker_cancel_failed job_id=%s err=%s", remote_id, type(exc).__name__)
                             break
                         log.warning("worker_heartbeat_rejected job_id=%s status=%d", remote_id, api_err.status_code)
                     except Exception as exc:  # the next beat tries again; three missed beats lose the lease
@@ -235,8 +235,8 @@ class WorkerRunner:
                 if self.stop_event.is_set():
                     try:
                         self._manager.cancel_simulation(local_id)
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        log.warning("worker_cancel_failed job_id=%s err=%s", remote_id, type(exc).__name__)
 
             # Keep heartbeating (lease renewal) through serialization, upload and /complete: a 32 MiB upload on a
             # home uplink can outlast the 30 s lease. The `finally` below stops it.
@@ -328,8 +328,8 @@ class WorkerRunner:
                         error_code=exc.code,
                         error_message=exc.message,
                     )
-                except Exception:
-                    pass
+                except Exception as report_exc:
+                    log.warning("worker_fail_report_not_sent job_id=%s err=%s", remote_id, type(report_exc).__name__)
         except Exception as exc:
             log.warning("worker_job_exception job_id=%s err_type=%s", remote_id, type(exc).__name__)
             try:
@@ -339,8 +339,8 @@ class WorkerRunner:
                     error_code="worker_execution_error",
                     error_message=f"Worker execution failed ({type(exc).__name__}).",
                 )
-            except Exception:
-                pass
+            except Exception as report_exc:
+                log.warning("worker_fail_report_not_sent job_id=%s err=%s", remote_id, type(report_exc).__name__)
         finally:
             stop_hb.set()
             if hb_thread is not None and hb_thread.is_alive():

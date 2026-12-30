@@ -38,8 +38,8 @@ import { applyTheme, readInitialTheme } from "./utils/theme";
 // Bounded exponential backoff: 250ms..4s cap across 11 retries (~31.75s total), spanning >=20s backend restarts.
 const POLL_BACKOFF_SCHEDULE_MS = [250, 500, 1000, 2000, 4000, 4000, 4000, 4000, 4000, 4000, 4000];
 const HEALTH_RECOVERY_INTERVAL_MS = 2500;
-// Bounded cold-start wake schedule for free-tier API hosting (starts take up to a minute; 75.5 s of waiting in all).
-const BOOTSTRAP_RETRY_DELAYS_MS = [1500, 3000, 5000, 8000, 10000, 12000, 12000, 12000, 12000] as const;
+// Bounded cold-start wake schedule for free-tier API hosting (usually under a minute, 178 s measured once; 219.5 s of waiting in all).
+const BOOTSTRAP_RETRY_DELAYS_MS: readonly number[] = [1500, 3000, 5000, 8000, 10000, ...Array<number>(16).fill(12000)];
 const BOOTSTRAP_WAKING_AFTER_MS = 3500;
 
 export type BackendConnectionState = "connecting" | "waking" | "ready" | "reconnecting" | "unavailable";
@@ -1305,7 +1305,7 @@ export default function App() {
               <RefreshCw className="mt-0.5 h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
               <span>
                 {connectionState === "waking"
-                  ? `Backend server is waking up (attempt ${bootstrapAttempt}/${BOOTSTRAP_RETRY_DELAYS_MS.length + 1}). Free-tier hosting sleeps when idle and usually takes 30–60 seconds to start. This page will connect automatically — the sample result is available right now.`
+                  ? `Backend server is waking up (attempt ${bootstrapAttempt}/${BOOTSTRAP_RETRY_DELAYS_MS.length + 1}). Free-tier hosting sleeps when idle and usually takes 30–60 seconds to start, sometimes about three minutes. This page will connect automatically — the sample result is available right now.`
                   : `Reconnecting to backend server (attempt ${bootstrapAttempt}/${BOOTSTRAP_RETRY_DELAYS_MS.length + 1})…`}
               </span>
             </div>

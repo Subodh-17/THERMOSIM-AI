@@ -207,10 +207,12 @@ def test_concurrency_gpu_serialization_limits_and_thread_cleanup() -> None:
         for sid in (r1.json()["simulation_id"], r2.json()["simulation_id"]):
             tight_tc.post(f"/api/simulations/{sid}/cancel")
 
-    # Give runtime executor a moment to finalize worker exit & verify no leaked worker threads
-    time.sleep(0.2)
-    after_threads = threading.active_count()
-    assert after_threads <= before_threads + 1, f"Thread leak suspected: before={before_threads}, after={after_threads}"
+    # Shutdown does not wait for the helper executors, so give their threads the app's own grace period to end; a leaked one never does.
+    deadline = time.monotonic() + settings.shutdown_grace_s
+    while threading.active_count() > before_threads + 1 and time.monotonic() < deadline:
+        time.sleep(0.05)
+    left = [t.name for t in threading.enumerate()]
+    assert len(left) <= before_threads + 1, f"Thread leak suspected: before={before_threads}, after={left}"
 
 
 def test_section7_performance_telemetry_smoke(client: TestClient) -> None:

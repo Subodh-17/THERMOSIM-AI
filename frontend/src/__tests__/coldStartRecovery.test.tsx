@@ -172,14 +172,20 @@ describe("App cold-start recovery UX", () => {
 
     render(<App />);
 
-    // Flush all 9 retry delays (75.5 s).
-    for (let i = 0; i < 10; i++) {
+    // A server that needs three minutes is still waited for.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(180_000);
+    });
+    expect(screen.getByTestId("backend-waking-banner")).toBeInTheDocument();
+
+    // Flush the rest of the 21 retry delays (219.5 s).
+    for (let i = 0; i < 5; i++) {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(13_000);
       });
     }
 
-    expect(healthSpy).toHaveBeenCalledTimes(10);
+    expect(healthSpy).toHaveBeenCalledTimes(22);
     expect(screen.queryByTestId("backend-waking-banner")).not.toBeInTheDocument();
     expect(screen.getByTestId("backend-retry-button")).toBeInTheDocument();
     expect(screen.getByText("Server offline")).toBeInTheDocument();

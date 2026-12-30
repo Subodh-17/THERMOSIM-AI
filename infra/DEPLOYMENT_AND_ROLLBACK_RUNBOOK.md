@@ -22,7 +22,7 @@
    - Migration 002 enables row-level security, with no policies, on every table and revokes the Supabase `anon` and `authenticated` roles. Without it, anyone holding the public anon key could read and write jobs and workers through `https://<ref>.supabase.co/rest/v1/`.
    - The Cloud API's `DATABASE_URL` must connect as the role that ran the migrations (the table owner), because an owner bypasses RLS. Do not use a role that only has granted privileges.
    - Smoke check: `curl -H "apikey: <anon key>" https://<ref>.supabase.co/rest/v1/workers` must be refused (HTTP 401 or 403, or a permission-denied error), never a JSON row list.
-2. **Backups (PITR / Snapshots):** Enable Supabase automated daily backups (and Point-in-Time Recovery on paid tiers). Enable Cloudflare R2 bucket versioning and one lifecycle rule, `abort incomplete multipart uploads = 1 day`; keep zero public bucket access.
+2. **Backups:** The Supabase free plan has no automatic backups. Before every migration, and once a week otherwise, copy the database with `pg_dump -Fc --no-owner --no-acl --schema=public` through the session pooler, then restore the copy into an empty local database and compare the rows. Daily backups and Point-in-Time Recovery need a paid plan. Enable Cloudflare R2 bucket versioning and one lifecycle rule, `abort incomplete multipart uploads = 1 day`; keep zero public bucket access.
    - Do **not** add an age-based delete rule on `results/`. R2 cannot tell an orphaned object from a live result, so such a rule would delete completed results that the database still lists.
    - Orphaned objects (corrupt, expired or failed uploads) are deleted by the Cloud API's reaper.
    - Phase G implements an `850 MiB` (`891,289,600` B) DB-backed soft quota (`507 storage_quota_exceeded`) and explicit owner-scoped `DELETE /api/simulations/{id}`; completed artifacts are never silently deleted.
@@ -36,6 +36,8 @@
 ---
 
 ## 3. Rollback Procedures
+
+`.github/workflows/uptime.yml` checks the website and the API four times a day. `API ASLEEP` means not confirmed: the host does not start a sleeping server for GitHub. The check fails when nothing healthy was seen for seven days; open the website, then run it again.
 
 - **Worker Compromise / Rogue Behavior:** `UPDATE workers SET status = 'revoked' WHERE worker_id = '<id>';` (or `POST /api/admin/workers/<id>/revoked`). Takes effect immediately across all Cloud API instances.
 - **Cloud API Regression:** Roll back Render deployment to previous immutable image/commit tag (expand-only `001_hybrid_schema_v2.sql` stays backwards-compatible).

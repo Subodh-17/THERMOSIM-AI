@@ -69,11 +69,11 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install torch==2.14.0 --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install -r infra/requirements-cloud.txt matplotlib pytest pytest-asyncio hypothesis
+      - run: pip install -r infra/requirements-cloud.txt matplotlib pytest pytest-asyncio pytest-cov hypothesis
       - run: >
           PYTHONPATH=src:. python -m pytest -q -m "not hardware" tests
           --ignore=tests/test_parallel --ignore=tests/test_dependencies_lock.py
-          --ignore-glob="*e2e*" --ignore-glob="*_frontend*"
+          --ignore-glob="*e2e*" --ignore-glob="*_frontend*" --cov=thermosim --cov-report=term
         env:
           THERMOSIM_TEST_POSTGRES_DSN: postgresql://postgres:ci-only@127.0.0.1:5432/postgres
 
@@ -125,5 +125,6 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npx tsc --noEmit
-      - run: npm test -- --run
+      - run: npm install --no-save --no-audit --no-fund @vitest/coverage-v8@$(node -p "require('vitest/package.json').version")
+      - run: npm test -- --run --coverage.enabled --coverage.include='src/**/*.{ts,tsx}' --coverage.exclude='src/__tests__/**' --coverage.reporter=text
       - run: npm run build

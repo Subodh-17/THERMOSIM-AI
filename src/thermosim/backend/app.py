@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from dataclasses import replace
 import inspect
 import logging
+import math
 import os
 import sys
 import time
@@ -31,6 +32,17 @@ from .core import (
 from .schemas import ErrorDetail, ErrorResponse
 
 log = logging.getLogger("thermosim.backend")
+
+
+def _json_safe(value: Any) -> Any:
+    """A validation error quotes the caller's own value; NaN, Infinity and broken text cannot be sent back as JSON."""
+    if isinstance(value, dict):
+        return {_json_safe(k): _json_safe(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_json_safe(v) for v in value]
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    return value.encode("utf-8", "replace").decode() if isinstance(value, str) else value
 
 
 def _reap_and_delete_leftovers(repo: Any, art_store: Any) -> None:
@@ -352,7 +364,11 @@ def create_app(
                     return JSONResponse(status_code=413, content=body.model_dump())
                 chunks.append(chunk)
             request._body = b"".join(chunks)
-        return await call_next(request)
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        return response
 
     app_inst.add_middleware(
         CORSMiddleware,
@@ -365,7 +381,7 @@ def create_app(
 
     @app_inst.exception_handler(BackendError)
     async def _backend_error_handler(_req: Request, exc: BackendError) -> JSONResponse:
-        body = ErrorResponse(error=ErrorDetail(code=exc.code, message=exc.message, details=exc.details))
+        body = ErrorResponse(error=ErrorDetail(code=exc.code, message=_json_safe(exc.message), details=_json_safe(exc.details)))
         return JSONResponse(status_code=exc.status_code, content=body.model_dump())
 
     @app_inst.exception_handler(RequestValidationError)
@@ -374,7 +390,7 @@ def create_app(
             error=ErrorDetail(
                 code="request_validation_error",
                 message="Invalid request parameters.",
-                details=jsonable_encoder(exc.errors()),
+                details=_json_safe(jsonable_encoder(exc.errors())),
             )
         )
         return JSONResponse(status_code=422, content=body.model_dump())

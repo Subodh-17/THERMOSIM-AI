@@ -48,7 +48,7 @@ function SolverChoice() {
         2D cases and slower in the three 1D cases.
       </p>
       <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Solver comparison table (scrolls horizontally)">
-        <table className="mt-2 w-full min-w-[900px] text-left text-xs">
+        <table className="stack-table mt-2 w-full text-left text-xs lg:min-w-[900px]">
           <thead>
             <tr className="border-b text-xs" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
               <th scope="col" className="py-1.5 pr-3">Case · grid</th>
@@ -85,19 +85,19 @@ function SolverChoice() {
                       )}
                     </td>
                     <td className="py-1.5 pr-3" style={{ color: "var(--text-primary)" }}>{SOLVER_LABELS[method]}</td>
-                    <td className="py-1.5 pr-3 text-right">
+                    <td data-label="Time, median [range]" className="py-1.5 pr-3 text-right">
                       {fmtS(m.median_s)}{" "}
                       <span className="text-xs" style={{ color: "var(--text-muted)" }}>
                         [{fmtS(m.min_s)}–{fmtS(m.max_s)}]
                       </span>
                     </td>
-                    <td className="py-1.5 pr-3 text-right">{fmtPct(m.relative_l2_delta_t, 4)}</td>
-                    <td className="py-1.5 pr-3 text-right">
+                    <td data-label="Rel. L2 (ΔT)" className="py-1.5 pr-3 text-right">{fmtPct(m.relative_l2_delta_t, 4)}</td>
+                    <td data-label="Largest error" className="py-1.5 pr-3 text-right">
                       {m.l_inf.toPrecision(3)}
                       {RECORDED_ACCURACY[c.case_id]?.units === "K" ? " K" : ""}
                     </td>
-                    <td className="py-1.5 pr-3">{method === "pinn_gpu" ? env.gpu_name : env.cpu_name}</td>
-                    <td className="py-1.5 text-right">{method.startsWith("direct") ? "none" : `${c.training_s.toFixed(0)} s`}</td>
+                    <td data-label="Ran on" className="py-1.5 pr-3">{method === "pinn_gpu" ? env.gpu_name : env.cpu_name}</td>
+                    <td data-label="Training first" className="py-1.5 text-right">{method.startsWith("direct") ? "none" : `${c.training_s.toFixed(0)} s`}</td>
                   </tr>
                 );
               }),
@@ -127,7 +127,7 @@ function ParallelTable({ title, scope, rows }: { title: string; scope: string; r
       <p className="mt-0.5 text-xs leading-relaxed" style={{ color: "var(--text-muted)" }}>
         {scope}
       </p>
-      <table className="mt-2 w-full min-w-[1000px] text-left text-xs">
+      <table className="stack-table mt-2 w-full text-left text-xs lg:min-w-[1000px]">
         <thead>
           <tr className="border-b text-xs" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
             <th scope="col" className="py-1.5 pr-3">Case · workload</th>
@@ -174,8 +174,8 @@ function ParallelTable({ title, scope, rows }: { title: string; scope: string; r
                         {mode.kind}
                       </span>
                     </td>
-                    <td className="py-1.5 pr-3 text-right">{fmtS(r.compute_median_s)}</td>
-                    <td className="py-1.5 pr-3 text-right">
+                    <td data-label="Compute (median)" className="py-1.5 pr-3 text-right">{fmtS(r.compute_median_s)}</td>
+                    <td data-label="Speedup [95% CI]" className="py-1.5 pr-3 text-right">
                       <span className="font-semibold" style={{ color: "var(--text-primary)" }}>
                         {fmtX(r.speedup_compute)}
                       </span>{" "}
@@ -183,12 +183,12 @@ function ParallelTable({ title, scope, rows }: { title: string; scope: string; r
                         [{r.speedup_ci95[0].toFixed(2)}–{r.speedup_ci95[1].toFixed(2)}]
                       </span>
                     </td>
-                    <td className="py-1.5 pr-3 text-right">{fmtX(r.speedup_e2e)}</td>
-                    <td className="py-1.5 pr-3 text-right">{fmtPct(r.relative_l2_delta_t)}</td>
-                    <td className="py-1.5 pr-3 text-right">{fmtRecorded(r.cpu_util_pct_mean, "%")}</td>
-                    <td className="py-1.5 pr-3 text-right">{fmtRecorded(r.gpu_util_pct_mean, "%")}</td>
-                    <td className="py-1.5 pr-3 text-right">{fmtRecorded(r.peak_ram_rss_mb, " MB")}</td>
-                    <td className="py-1.5 text-right">{fmtRecorded(r.peak_vram_allocated_mb, " MB")}</td>
+                    <td data-label="End-to-end speedup" className="py-1.5 pr-3 text-right">{fmtX(r.speedup_e2e)}</td>
+                    <td data-label="Rel. L2 (ΔT)" className="py-1.5 pr-3 text-right">{fmtPct(r.relative_l2_delta_t)}</td>
+                    <td data-label="CPU (mean)" className="py-1.5 pr-3 text-right">{fmtRecorded(r.cpu_util_pct_mean, "%")}</td>
+                    <td data-label="GPU (mean)" className="py-1.5 pr-3 text-right">{fmtRecorded(r.gpu_util_pct_mean, "%")}</td>
+                    <td data-label="Peak RAM" className="py-1.5 pr-3 text-right">{fmtRecorded(r.peak_ram_rss_mb, " MB")}</td>
+                    <td data-label="Peak GPU memory" className="py-1.5 text-right">{fmtRecorded(r.peak_vram_allocated_mb, " MB")}</td>
                   </tr>
                 );
               }),
@@ -248,7 +248,7 @@ export function RecordedBenchmarks() {
             single-domain HeatPINN of similar size under the same budget ({dd.protocol.adam_steps} Adam +{" "}
             {dd.protocol.lbfgs_max_iter} L-BFGS steps, float64), mean ± std over {dd.xpinn.seeds} seeds.
           </p>
-          <table className="mt-2 w-full min-w-[560px] text-left text-xs">
+          <table className="stack-table mt-2 w-full text-left text-xs lg:min-w-[560px]">
             <thead>
               <tr className="border-b text-xs" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
                 <th scope="col" className="py-1.5 pr-3">Metric</th>
@@ -264,8 +264,8 @@ export function RecordedBenchmarks() {
               {metrics.map(([label, key, fmt]) => (
                 <tr key={key} className="border-t" style={{ borderColor: "var(--border-subtle)", color: "var(--text-secondary)" }}>
                   <td className="py-1.5 pr-3">{label}</td>
-                  <td className="py-1.5 pr-3 text-right">{fmt(dd.xpinn[key])}</td>
-                  <td className="py-1.5 text-right">{fmt(dd.single_domain[key])}</td>
+                  <td data-label="XPINN/cPINN" className="py-1.5 pr-3 text-right">{fmt(dd.xpinn[key])}</td>
+                  <td data-label="Single-domain HeatPINN" className="py-1.5 text-right">{fmt(dd.single_domain[key])}</td>
                 </tr>
               ))}
             </tbody>

@@ -70,7 +70,7 @@ async def list_simulation_cases(manager: SimulationManager = Depends(get_manager
 @router.get("/simulations", response_model=SimulationListResponse, summary="List paginated simulation history")
 async def list_simulations(
     limit: int = Query(default=25, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
+    offset: int = Query(default=0, ge=0, le=2**31 - 1),
     manager: SimulationManager = Depends(get_manager),
 ) -> SimulationListResponse:
     return await _run_in_pool(manager.runtime.control_executor, manager.list_simulations, limit=limit, offset=offset)

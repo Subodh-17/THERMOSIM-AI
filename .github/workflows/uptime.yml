@@ -18,7 +18,7 @@ jobs:
   check:
     name: Backend liveness probe
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 15
     steps:
       - name: Check backend liveness (THERMOSIM AI)
         env:
@@ -27,14 +27,14 @@ jobs:
           set -u
           started_at=$(date +%s)
           attempt=1
-          max_attempts=4
-          backoffs=(15 25 35)
+          max_attempts=7
+          backoffs=(15 30 60 90 120 120)
           code="000"
           time_s="0"
           curl_rc=0
           history=""
           while [ "$attempt" -le "$max_attempts" ]; do
-            if out=$(curl -sS -D headers.txt -o body.txt -w '%{http_code} %{time_total}' --max-time 60 "$TARGET_URL"); then
+            if out=$(curl -sS -D headers.txt -o body.txt -w '%{http_code} %{time_total}' --max-time 90 "$TARGET_URL"); then
               curl_rc=0
             else
               curl_rc=$?

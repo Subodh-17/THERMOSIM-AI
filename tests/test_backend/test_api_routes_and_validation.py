@@ -43,6 +43,25 @@ def test_health_system_info_and_openapi_docs(client: TestClient) -> None:
     assert "/api/simulations/run" in r_doc.json()["paths"]
 
 
+def test_unreadable_input_is_a_clear_refusal_not_a_server_fault(client: TestClient) -> None:
+    """Values that cannot be written back as JSON (NaN, Infinity, half a character) and huge page offsets answered 500."""
+    json_type = {"content-type": "application/json"}
+    for raw in (b"NaN", b'{"case_id": NaN}', b"Infinity", b'{"case_id": "Case-1A", "execution_mode": "\\ud800"}'):
+        r = client.post("/api/simulations/run", content=raw, headers=json_type)
+        assert r.status_code == 422, raw
+        assert r.json()["error"]["code"] == "request_validation_error"
+    r = client.post("/api/simulations/x/compare", content=b'{"expected_simulation_id": "\\ud800"}', headers=json_type)
+    assert 400 <= r.status_code < 500
+    assert client.get("/api/simulations?offset=99999999999999999999").status_code == 422
+    assert client.get("/api/simulations?offset=2147483647").json()["items"] == []
+
+
+def test_answers_carry_the_standard_security_headers(client: TestClient) -> None:
+    for path in ("/api/health", "/api/simulations/unknown"):
+        h = client.get(path).headers
+        assert (h["x-content-type-options"], h["x-frame-options"], h["referrer-policy"]) == ("nosniff", "DENY", "no-referrer")
+
+
 def test_case_listing_and_detail_metadata(client: TestClient) -> None:
     """(3) Canonical cases report physical specs, units, model types, and Case-1C reference-only status."""
     r_list = client.get("/api/simulations/cases")

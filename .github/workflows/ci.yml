@@ -39,6 +39,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Lint Python
+        run: |
+          pip install ruff==0.16.9
+          ruff check .
       - name: Verify torch-free Cloud API startup boundary
         run: |
           python -m pip install --upgrade pip

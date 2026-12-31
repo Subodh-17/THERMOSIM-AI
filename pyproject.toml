@@ -57,3 +57,16 @@ markers = [
     "mms: method of manufactured solutions tests",
     "hardware: tests asserting specific local GPU hardware (RTX 5070)",
 ]
+
+[tool.ruff]
+# Saved evidence of past checks: kept as it was run.
+extend-exclude = ["reports"]
+
+[tool.ruff.lint]
+# Syntax errors, undefined names, unused imports and variables.
+select = ["E9", "F"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["F401", "F811", "F841"]
+# Passes these names on to other modules.
+"src/thermosim/backend/services.py" = ["F401"]

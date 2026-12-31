@@ -54,6 +54,17 @@ Errors are against the closed-form solution, except `Case-2B`, which has none. S
 - **For one of these problems on its own, use the Crank–Nicolson solver.** It is more accurate than the PINN on all four cases with a closed-form solution, and it needs no training. Each network answers one fixed problem, so a new material, size or boundary value means training again; training for `Case-2B` took 252 s on the GPU.
 - **A trained network is quicker only in some cases, and always at a larger error on the same grid.** On the `Case-2B` grid (101 × 101 points, 201 times), in one run on a laptop (Core i9-14900HX, RTX 5070), the direct solver took 0.35 s and the trained network 0.15 s on the GPU or 0.74 s on the CPU. Allowed the network's average error, the direct solver can use a coarser grid and took 0.13 s, interpolation to the full grid included; its largest error is then 1.9 K. So the GPU network has no speed advantage in the two 2D cases at equal average error; in the 1D cases it does (1 to 4 ms against 4 to 22 ms). All five cases are in [`solver_comparison.json`](experiments/benchmarks/outputs/solver_comparison.json), written by `experiments/benchmarks/run_solver_comparison.py`.
 
+### Check against published benchmarks
+
+NAFEMS, an independent engineering body, publishes heat-transfer problems with target answers that commercial solvers are tested on. The Crank–Nicolson solver was run on two of them ([test](tests/test_nafems_benchmarks.py), part of CI):
+
+| Benchmark | What it tests | Published target | This solver |
+|---|---|---|---|
+| T3 | A bar with one end heated and cooled in a sine wave | 36.60 °C | 36.595 °C |
+| T4 | A plate losing heat to air on two sides, steady state | 18.3 °C | 18.257 °C |
+
+This checks the solver, not the neural networks, and the targets are calculated values, not measurements on a real object.
+
 ### Component Directories
 
 - **`src/thermosim/physics/`, `src/thermosim/reference/`, `src/thermosim/pinn/`, `src/thermosim/parallel/`**: Core governing equations, canonical configurations, analytical/FDM reference solvers, `HeatPINN` / `StepLiftedHeatPINN`, and DDP/CUDA backends.

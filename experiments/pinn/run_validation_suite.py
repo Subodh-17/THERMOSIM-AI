@@ -9,7 +9,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-import torch
 
 from thermosim.physics import energy_refinement_levels, get_canonical_case
 from thermosim.pinn import (

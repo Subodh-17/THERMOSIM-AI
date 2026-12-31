@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import time
 from pathlib import Path
@@ -25,7 +24,7 @@ from thermosim.pinn import (
     set_seed,
 )
 from thermosim.pinn.config import resolve_device
-from thermosim.pinn.evaluate import _eval_boundary_normal_derivs, _predict_T_grid
+from thermosim.pinn.evaluate import _eval_boundary_normal_derivs
 from thermosim.pinn.losses import compute_pinn_losses
 from thermosim.pinn.sampling import (
     CollocationBatch,

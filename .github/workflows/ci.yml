@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [master]
 
+permissions:
+  contents: read
+
 jobs:
   adr-037-commit-check:
     runs-on: ubuntu-latest
@@ -18,15 +21,21 @@ jobs:
           python-version: "3.11"
       - name: Check commit messages for prohibited AI Co-Authored-By trailers (ADR-037)
         shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          COMMIT_SHA: ${{ github.sha }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            RANGE="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            RANGE="${PR_BASE_SHA}..${PR_HEAD_SHA}"
           else
-            BEFORE="${{ github.event.before }}"
+            BEFORE="$PUSH_BEFORE"
             if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
               RANGE="HEAD~1..HEAD"
             else
-              RANGE="${BEFORE}..${{ github.sha }}"
+              RANGE="${BEFORE}..${COMMIT_SHA}"
             fi
           fi
           echo "Checking commit range: $RANGE"

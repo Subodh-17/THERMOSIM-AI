@@ -4,11 +4,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import logging
 import numpy as np
 import torch
 from scipy.stats.qmc import Sobol
 
 from thermosim.physics.problem import BoundaryCondition, ProblemSpec, ScalingInfo
+
+log = logging.getLogger("thermosim.pinn.sampling")
 
 
 @dataclass
@@ -72,8 +75,8 @@ def _eval_bc_safe(bc: BoundaryCondition, coords: np.ndarray, t_phys: np.ndarray)
         vec = _coerce_vectorized(bc.fn(coords, t_phys), coords.shape[0])
         if vec is not None:
             return vec
-    except (TypeError, ValueError):
-        pass
+    except (TypeError, ValueError) as exc:
+        log.debug("the boundary function takes one point at a time (%s)", type(exc).__name__)
     return np.array(
         [float(bc.eval_value(coords[i : i + 1], float(t_phys[i]))[0]) for i in range(coords.shape[0])],
         dtype=np.float64,
@@ -93,8 +96,8 @@ def _eval_source_safe(problem: ProblemSpec, coords: np.ndarray, t_phys: np.ndarr
         vec = _coerce_vectorized(vals, coords.shape[0])
         if vec is not None:
             return vec
-    except (TypeError, ValueError):
-        pass
+    except (TypeError, ValueError) as exc:
+        log.debug("the heat source takes one point at a time (%s)", type(exc).__name__)
     return np.array(
         [
             float(

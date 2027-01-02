@@ -12,8 +12,8 @@ export function readInitialTheme(): ThemeMode {
     if (window.matchMedia?.("(prefers-color-scheme: light)").matches) {
       return "light";
     }
-  } catch {
-    // Ignore storage access restrictions
+  } catch (error) {
+    console.warn("The saved theme could not be read", error);
   }
   return "dark";
 }
@@ -25,8 +25,8 @@ export function applyTheme(theme: ThemeMode): void {
   document.documentElement.classList.toggle("light", theme === "light");
   try {
     window.localStorage.setItem(STORAGE_KEY, theme);
-  } catch {
-    // Ignore storage access restrictions
+  } catch (error) {
+    console.warn("The theme will not be remembered", error);
   }
 }
 

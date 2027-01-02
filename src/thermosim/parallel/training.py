@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 from datetime import timedelta
+import logging
 import multiprocessing as mp
 import os
 from pathlib import Path
@@ -30,12 +31,14 @@ from .config import apply_process_cpu_affinity, detect_cpu_topology, get_process
 from .prediction import _partition_ranges
 from .telemetry import ResourceTelemetry, TelemetryMonitor
 
+log = logging.getLogger("thermosim.parallel.training")
+
 
 def _set_interop_single_thread() -> None:
     try:
         torch.set_num_interop_threads(1)
-    except RuntimeError:
-        pass
+    except RuntimeError as exc:
+        log.debug("the interop thread count was already fixed (%s)", type(exc).__name__)
 
 
 @dataclass
@@ -421,7 +424,7 @@ def train_ddp_cpu(
                             raise RuntimeError(f"DDP training worker error: {msg}")
                         continue
                     except queue.Empty:
-                        pass
+                        pass  # nothing yet: check below that the workers are still alive
                     for p in procs:
                         if p.exitcode not in (None, 0):
                             # Drain any remaining error payload before raising
@@ -450,8 +453,8 @@ def train_ddp_cpu(
         try:
             out_q.close()
             out_q.join_thread()
-        except Exception:
-            pass
+        except Exception as exc:
+            log.warning("the training queue was not closed cleanly (%s)", type(exc).__name__)
 
     t_total1 = time.perf_counter()
     rank0 = next(m for m in msgs if "state_dict" in m)

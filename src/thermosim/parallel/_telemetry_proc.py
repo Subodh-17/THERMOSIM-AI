@@ -10,11 +10,14 @@ from __future__ import annotations
 
 import ctypes
 import json
+import logging
 import sys
 import threading
 import time
 
 import psutil
+
+log = logging.getLogger("thermosim.telemetry")
 
 
 class _Nvml:
@@ -59,8 +62,8 @@ def main() -> None:
     if cpu_id >= 0 and hasattr(me, "cpu_affinity"):
         try:
             me.cpu_affinity([cpu_id])
-        except (psutil.Error, ValueError):
-            pass
+        except (psutil.Error, ValueError) as exc:
+            log.warning("the measuring process could not be moved to its own core (%s)", type(exc).__name__)
     target = psutil.Process(pid)
     nvml = _Nvml() if gpu else None
     cpu_seen: dict[int, float] = {}  # last cumulative user+system CPU seconds per pid (exited ranks keep theirs)
@@ -69,8 +72,8 @@ def main() -> None:
         procs = [target]
         try:
             procs += [c for c in target.children(recursive=True) if c.pid != me.pid]
-        except psutil.Error:
-            pass
+        except psutil.Error as exc:
+            log.debug("child processes were not listed (%s)", type(exc).__name__)
         rss = 0.0
         for pr in procs:
             try:
@@ -78,8 +81,8 @@ def main() -> None:
                     rss += pr.memory_info().rss
                     ct = pr.cpu_times()
                     cpu_seen[pr.pid] = ct.user + ct.system
-            except psutil.Error:
-                pass
+            except psutil.Error as exc:
+                log.debug("a process ended before it was measured (%s)", type(exc).__name__)
         return rss / (1024.0 * 1024.0), sum(cpu_seen.values())
 
     stop = threading.Event()

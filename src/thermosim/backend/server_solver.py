@@ -57,8 +57,8 @@ class ServerSolver:
         """Solve whatever is queued. Safe to call at any time: extra calls find an empty queue."""
         try:
             self._last = self._pool.submit(self._drain)
-        except RuntimeError:
-            pass  # shutting down: the next process takes the queue
+        except RuntimeError as exc:
+            log.info("the queue was not started (%s)", type(exc).__name__)  # shutting down: the next process takes the queue
 
     def shutdown(self) -> None:
         """Stop without reporting: the lease runs out and the next process finishes the run."""

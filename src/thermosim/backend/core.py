@@ -12,6 +12,7 @@ import hashlib
 import io
 import ipaddress
 import json
+import logging
 import math
 import os
 from pathlib import Path
@@ -23,6 +24,8 @@ from typing import TYPE_CHECKING, Any, Literal, Protocol
 import numpy as np
 
 from thermosim.physics import ProblemSpec, get_canonical_case
+
+log = logging.getLogger("thermosim.backend.core")
 
 if TYPE_CHECKING:
     from thermosim.pinn import PINNConfig, PINNModel
@@ -939,8 +942,8 @@ class BoundedFieldCache:
             if slot.pins == 0 and slot.retired:
                 try:
                     self._retired_pinned.remove(slot)
-                except ValueError:
-                    pass
+                except ValueError as exc:
+                    log.warning("a retired result was no longer in the retired list (%s)", type(exc).__name__)
                 self._total_bytes -= slot.snapshot.nbytes
             self._evict_unpinned_locked()
 

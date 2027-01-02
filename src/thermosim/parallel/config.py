@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import ctypes
+import logging
 import sys
 from dataclasses import dataclass
 from typing import Literal
 
 import psutil
 from pydantic import BaseModel, ConfigDict, Field
+
+log = logging.getLogger("thermosim.parallel.config")
 
 PredictionMode = Literal["seq_cpu", "thread_cpu", "mp_cpu", "cuda_gpu"]
 TrainingMode = Literal["train_seq_cpu", "train_ddp_cpu", "train_cuda_gpu"]
@@ -66,8 +69,8 @@ def detect_cpu_topology() -> CpuTopology:
                             e_core_ids=tuple(e_all),
                             detection_method="win32 GetLogicalProcessorInformationEx",
                         )
-        except OSError:
-            pass
+        except OSError as exc:
+            log.info("the processor layout could not be read; cores are treated as equal (%s)", type(exc).__name__)
 
     all_ids = tuple(range(logi))
     step = max(1, logi // phys)
@@ -103,8 +106,8 @@ def restore_cpu_affinity(saved_affinity: list[int] | None) -> None:
     if hasattr(proc, "cpu_affinity"):
         try:
             proc.cpu_affinity(list(saved_affinity))
-        except (psutil.Error, ValueError, OSError):
-            pass
+        except (psutil.Error, ValueError, OSError) as exc:
+            log.warning("the processor cores of this program were not restored (%s)", type(exc).__name__)
 
 
 class ParallelBenchmarkConfig(BaseModel):

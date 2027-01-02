@@ -90,8 +90,8 @@ export function PlotlyChart({
         ? new ResizeObserver(() => {
             try {
               Plotly.Plots.resize(el);
-            } catch {
-              // Ignore resize prior to mount
+            } catch (error) {
+              console.debug("The chart was resized before it was drawn", error);
             }
           })
         : null;
@@ -101,8 +101,8 @@ export function PlotlyChart({
       ro?.disconnect();
       try {
         Plotly.purge(el);
-      } catch {
-        // Ignore purge errors on fast unmount
+      } catch (error) {
+        console.debug("The chart was removed before it was drawn", error);
       }
     };
   }, []);

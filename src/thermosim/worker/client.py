@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import time
 from typing import Any, Callable
 from urllib.parse import urlparse
@@ -11,6 +12,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 import httpx
 
 from .crypto import sign_worker_request
+
+log = logging.getLogger("thermosim.worker.client")
 
 
 # Never start a PUT on a URL this close to expiry; storage checks the signature when the request starts.
@@ -87,8 +90,8 @@ class WorkerAPIClient:
                 err = resp.json().get("error") or {}
                 code = str(err.get("code") or code)
                 msg = str(err.get("message") or msg)
-            except Exception:
-                pass
+            except Exception as exc:
+                log.debug("the error answer was not readable JSON (%s)", type(exc).__name__)
             raise WorkerAPIError(resp.status_code, code, msg)
         return dict(resp.json())
 

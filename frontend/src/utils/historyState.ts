@@ -138,8 +138,8 @@ export function writeStoredActiveSimulationId(simId: string | null): void {
     } else {
       window.sessionStorage.removeItem(ACTIVE_SIM_STORAGE_KEY);
     }
-  } catch {
-    // Ignore storage quota / restricted iframe contexts cleanly.
+  } catch (error) {
+    console.warn("The open run will not be remembered after a reload", error);
   }
 }
 
@@ -149,8 +149,8 @@ export function readStoredActiveTab<T extends string>(allowed: readonly T[]): T 
     if (val && (allowed as readonly string[]).includes(val)) {
       return val as T;
     }
-  } catch {
-    // Ignore restricted sessionStorage.
+  } catch (error) {
+    console.warn("The last open page could not be read", error);
   }
   return null;
 }
@@ -158,7 +158,7 @@ export function readStoredActiveTab<T extends string>(allowed: readonly T[]): T 
 export function writeStoredActiveTab(tab: string): void {
   try {
     window.sessionStorage.setItem(ACTIVE_TAB_STORAGE_KEY, tab);
-  } catch {
-    // Ignore restricted sessionStorage.
+  } catch (error) {
+    console.warn("The open page will not be remembered after a reload", error);
   }
 }

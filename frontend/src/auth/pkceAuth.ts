@@ -177,8 +177,9 @@ function writeStorage(key: string, val: string | null): void {
     } else {
       window.sessionStorage.setItem(key, val);
     }
-  } catch {
-    // Ignore storage quota/private mode failures cleanly
+  } catch (error) {
+    // Private mode or a full store: the sign-in then lasts until the page is reloaded.
+    console.warn("Session storage is unavailable", error);
   }
 }
 
@@ -441,8 +442,9 @@ export class PkceAuthManager {
         };
         if (cfg.anonKey) headers["apikey"] = cfg.anonKey;
         await fetch(cfg.logoutUrl, { method: "POST", headers });
-      } catch {
-        // Best-effort remote logout revocation; local session is already cleared.
+      } catch (error) {
+        // The local session is already cleared; the sign-in service ends its own session later.
+        console.warn("The sign-in service did not confirm the sign-out", error);
       }
     }
   }

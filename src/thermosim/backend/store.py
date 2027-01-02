@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import hashlib
 import io
 import json
+import logging
 import os
 from pathlib import Path
 import sqlite3
@@ -13,6 +14,8 @@ import threading
 from typing import Any
 
 import numpy as np
+
+log = logging.getLogger("thermosim.backend.store")
 
 if os.name == "nt":
     import msvcrt
@@ -84,8 +87,8 @@ def _release_os_lock(fh: Any) -> None:
             msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
         else:  # pragma: no cover - POSIX branch
             fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
-    except OSError:
-        pass
+    except OSError as exc:
+        log.warning("the store lock was not released cleanly (%s)", type(exc).__name__)
     finally:
         fh.close()
 
@@ -473,8 +476,8 @@ class JobStore:
                     try:
                         entry.unlink()
                         orphans_removed += 1
-                    except OSError:
-                        pass
+                    except OSError as exc:
+                        log.warning("an unfinished file could not be removed (%s)", type(exc).__name__)
         return {"recovered_interrupted": interrupted_count, "orphans_removed": orphans_removed}
 
     def evict(
@@ -540,8 +543,8 @@ class JobStore:
                 # Best effort: the rows are committed; a file held open (Windows) is an orphan that recover() sweeps.
                 try:
                     (self.runs_dir / rel).unlink(missing_ok=True)
-                except OSError:
-                    pass
+                except OSError as exc:
+                    log.info("a deleted run's file is still open and will be removed at the next start (%s)", type(exc).__name__)
         if out_evicted_ids is not None:
             out_evicted_ids.extend(dict.fromkeys(evicted_ids))
         return {"results_evicted": results_evicted, "rows_deleted": rows_deleted}

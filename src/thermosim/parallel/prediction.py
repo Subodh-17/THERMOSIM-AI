@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+import logging
 import multiprocessing as mp
 import time
 from typing import Any
@@ -16,12 +17,14 @@ from thermosim.pinn.model import PINNModel, StepLiftedHeatPINN, build_pinn_model
 from .config import apply_process_cpu_affinity, detect_cpu_topology, get_process_cpu_affinity, restore_cpu_affinity
 from .telemetry import ResourceTelemetry, TelemetryMonitor
 
+log = logging.getLogger("thermosim.parallel.prediction")
+
 
 def _set_interop_single_thread() -> None:
     try:
         torch.set_num_interop_threads(1)
-    except RuntimeError:
-        pass
+    except RuntimeError as exc:
+        log.debug("the interop thread count was already fixed (%s)", type(exc).__name__)
 
 # Module-level worker state for Windows 'spawn' multiprocessing pool (never pickled per batch)
 _MP_WORKER_MODEL: PINNModel | None = None

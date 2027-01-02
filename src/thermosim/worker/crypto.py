@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import logging
 import os
 from pathlib import Path
 import time
@@ -19,6 +20,8 @@ from cryptography.hazmat.primitives.serialization import (
 )
 
 from thermosim.backend.auth import build_worker_signing_payload
+
+log = logging.getLogger("thermosim.worker.crypto")
 
 
 @dataclass(frozen=True)
@@ -50,8 +53,8 @@ def save_private_key_secure(key_path: Path, private_key_pem: str) -> Path:
         fh.write(private_key_pem.encode("utf-8"))
     try:
         os.chmod(path, 0o600)  # also tightens a pre-existing file, whose mode O_CREAT does not change
-    except OSError:
-        pass
+    except OSError as exc:
+        log.warning("the private key file could not be made readable for this user only (%s)", type(exc).__name__)
     return path
 
 

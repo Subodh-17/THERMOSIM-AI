@@ -10,6 +10,12 @@ The platform supports temperature prediction across space and time and compariso
 >
 > **Scope:** accuracy figures cover the five audited canonical cases; custom inputs are bounded and labelled *unvalidated*. This is a personal engineering and research project, not a certified industrial simulator.
 
+A standalone native Scilab port (no Python, browser, or server required) is available in [`Subodh-17/thermosim-AI-scilab`](https://github.com/Subodh-17/thermosim-AI-scilab).
+
+| Prediction benchmark charts | Training benchmark charts |
+|---|---|
+| ![Prediction benchmark charts](experiments/benchmarks/outputs/prediction_benchmark_charts.png) | ![Training benchmark charts](experiments/benchmarks/outputs/training_benchmark_charts.png) |
+
 ## Technology Stack
 
 | Layer | Technologies |
